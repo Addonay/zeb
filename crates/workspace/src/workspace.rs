@@ -98,7 +98,6 @@ use postage::stream::Stream;
 use project::{
     DirectoryLister, PathChange, Project, ProjectEntryId, ProjectHost, ProjectPath, ResolvedPath,
     UpdatedEntriesSet, Worktree, WorktreeId, WorktreeSettings,
-    debugger::{breakpoint_store::BreakpointStoreEvent, session::ThreadStatus},
     git_store::{GitStoreEvent, RepositoryEvent},
     project_settings::ProjectSettings,
     toolchain_store::ToolchainStoreEvent,
@@ -354,8 +353,6 @@ pub trait DebuggerProvider {
     fn task_scheduled(&self, cx: &mut App);
     fn debug_scenario_scheduled(&self, cx: &mut App);
     fn debug_scenario_scheduled_last(&self, cx: &App) -> bool;
-
-    fn active_thread_state(&self, cx: &App) -> Option<ThreadStatus>;
 }
 
 /// Opens a file or directory.
@@ -1926,18 +1923,6 @@ impl Workspace {
         })
         .detach();
 
-        cx.subscribe_in(
-            &project.read(cx).breakpoint_store(),
-            window,
-            |workspace, _, event, window, cx| match event {
-                BreakpointStoreEvent::BreakpointsUpdated(_, _)
-                | BreakpointStoreEvent::BreakpointsCleared(_) => {
-                    workspace.serialize_workspace(window, cx);
-                }
-                BreakpointStoreEvent::SetDebugLine | BreakpointStoreEvent::ClearDebugLines => {}
-            },
-        )
-        .detach();
         if let Some(toolchain_store) = project.read(cx).toolchain_store() {
             cx.subscribe_in(
                 &toolchain_store,
@@ -8023,12 +8008,6 @@ impl Workspace {
                         .all_serialized_bookmarks(cx)
                 });
 
-                let mut breakpoints = self.project.update(cx, |project, cx| {
-                    project
-                        .breakpoint_store()
-                        .read(cx)
-                        .all_source_breakpoints(cx)
-                });
                 let user_toolchains = self
                     .project
                     .read(cx)
@@ -8047,9 +8026,6 @@ impl Workspace {
                             bookmark.row
                         });
                     }
-                    add_saved_rows(&mut breakpoints, restoring_from.breakpoints, |breakpoint| {
-                        breakpoint.row
-                    });
                 }
                 let default_docks = (paths.is_empty()
                     && location == SerializedWorkspaceLocation::Local)
@@ -8071,7 +8047,6 @@ impl Workspace {
                     centered_layout: self.centered_layout,
                     session_id: self.session_id.clone(),
                     bookmarks,
-                    breakpoints,
                     window_id: Some(window.window_handle().window_id().as_u64()),
                     user_toolchains,
                     recent_navigation_history,
@@ -8341,16 +8316,6 @@ impl Workspace {
                 .await
                 .log_err();
 
-            let _ = project
-                .update(cx, |project, cx| {
-                    project
-                        .breakpoint_store()
-                        .update(cx, |breakpoint_store, cx| {
-                            breakpoint_store
-                                .with_serialized_breakpoints(serialized_workspace.breakpoints, cx)
-                        })
-                })
-                .await;
             workspace.update(cx, |workspace, _| {
                 workspace.restoring_from.borrow_mut().take();
             })?;
@@ -8396,29 +8361,6 @@ impl Workspace {
         let mut context = KeyContext::new_with_defaults(cx.platform_info().os);
         context.add("Workspace");
         context.set("keyboard_layout", cx.keyboard_layout().name().to_string());
-        if let Some(status) = self
-            .debugger_provider
-            .as_ref()
-            .and_then(|provider| provider.active_thread_state(cx))
-        {
-            match status {
-                ThreadStatus::Running | ThreadStatus::Stepping => {
-                    context.add("debugger_running");
-                }
-                ThreadStatus::Stopped => context.add("debugger_stopped"),
-                ThreadStatus::Exited | ThreadStatus::Ended => {}
-            }
-            // A coarse "there is a live debug session" flag (running, stepping,
-            // or stopped at a breakpoint) used to gate debugger controls like
-            // step/pause/stop. Distinct from `debugger_running`, which is only
-            // true while the program is actually executing.
-            if matches!(
-                status,
-                ThreadStatus::Running | ThreadStatus::Stepping | ThreadStatus::Stopped
-            ) {
-                context.add("debugger_session");
-            }
-        }
 
         if self.left_dock.read(cx).is_open() {
             if let Some(active_panel) = self.left_dock.read(cx).active_panel() {

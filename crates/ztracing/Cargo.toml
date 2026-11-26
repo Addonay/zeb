@@ -14,14 +14,7 @@ doctest = false
 [features]
 tracing-tracy = ["dep:tracing-tracy", "dep:tracing-subscriber", "dep:zlog"]
 tracy = ["tracing-tracy", "tracy-client"]
-web = [
-    "dep:async-channel",
-    "dep:js-sys",
-    "dep:tracing-subscriber",
-    "dep:wasm-bindgen",
-    "dep:web-sys",
-    "dep:zlog",
-]
+web = []
 
 [dependencies]
 zlog = { workspace = true, optional = true }
@@ -35,8 +28,3 @@ ztracing_macro.workspace = true
 tracing-tracy = { version = "0.11", optional = true, features = ["ondemand"] }
 tracy-client = { version = "0.18", optional = true, features = ["ondemand"] }
 
-[target.'cfg(target_family = "wasm")'.dependencies]
-async-channel = { workspace = true, features = ["std"], optional = true }
-js-sys = { workspace = true, optional = true }
-wasm-bindgen = { workspace = true, optional = true }
-web-sys = { workspace = true, features = ["console", "Performance"], optional = true }

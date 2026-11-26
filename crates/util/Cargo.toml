@@ -59,14 +59,6 @@ libc.workspace = true
 nix = { workspace = true, features = ["resource", "user"] }
 tempfile.workspace = true
 
-[target.'cfg(target_os = "macos")'.dependencies]
-mach2.workspace = true
-which.workspace = true
-
-[target.'cfg(windows)'.dependencies]
-which.workspace = true
-windows = { workspace = true, features = ["Win32_System_JobObjects"] }
-
 [dev-dependencies]
 rand.workspace = true
 tempfile.workspace = true

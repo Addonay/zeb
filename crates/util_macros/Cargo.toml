@@ -17,4 +17,3 @@ test = false
 [dependencies]
 quote.workspace = true
 syn = { workspace = true, features = ["full", "extra-traits", "clone-impls", "parsing", "printing"] }
-perf.workspace = true

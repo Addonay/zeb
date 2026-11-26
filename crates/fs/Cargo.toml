@@ -47,15 +47,6 @@ trash = { git = "https://github.com/zed-industries/trash-rs", rev = "41c6c800d88
 [target.'cfg(unix)'.dependencies]
 rustix.workspace = true
 
-[target.'cfg(target_os = "windows")'.dependencies]
-is_executable.workspace = true
-windows.workspace = true
-dunce.workspace = true
-async-std.workspace = true
-
-[target.'cfg(target_os = "macos")'.dependencies]
-unicode-normalization = "0.1"
-
 [package.metadata.cargo-shear]
 ignored = ["async-std"]
 

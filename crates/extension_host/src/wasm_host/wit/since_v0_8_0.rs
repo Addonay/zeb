@@ -927,24 +927,9 @@ impl context_server::Host for WasmState {}
 impl dap::Host for WasmState {
     async fn resolve_tcp_template(
         &mut self,
-        template: dap::TcpArgumentsTemplate,
+        _template: dap::TcpArgumentsTemplate,
     ) -> wasmtime::Result<Result<dap::TcpArguments, String>> {
-        maybe!(async {
-            let (host, port, timeout) =
-                ::dap::configure_tcp_connection(task::TcpArgumentsTemplate {
-                    port: template.port,
-                    host: template.host.map(Into::into),
-                    timeout: template.timeout,
-                })
-                .await?;
-            Ok(dap::TcpArguments {
-                port,
-                host: host.into(),
-                timeout,
-            })
-        })
-        .await
-        .to_wasmtime_result()
+        Ok(Err("debugging is disabled".to_string()))
     }
 }
 

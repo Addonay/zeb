@@ -1,6 +1,6 @@
 use anyhow::Context as _;
 use collections::HashMap;
-use dap::adapters::DebugAdapterName;
+use extension::DebugAdapterName;
 use fs::Fs;
 use futures::StreamExt as _;
 use git::repository::DEFAULT_WORKTREE_DIRECTORY;

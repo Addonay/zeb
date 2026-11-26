@@ -574,16 +574,6 @@
       "z c": "editor::ScrollCursorCenter",
 
       // Debug mode (Helix space G)
-      "space shift-g l": "debugger::Start",
-      "space shift-g r": "debugger::Restart",
-      "space shift-g b": "editor::ToggleBreakpoint",
-      "space shift-g c": "debugger::Continue",
-      "space shift-g h": "debugger::Pause",
-      "space shift-g i": "debugger::StepInto",
-      "space shift-g o": "debugger::StepOut",
-      "space shift-g n": "debugger::StepOver",
-      "space shift-g t": "debugger::Stop",
-      "space shift-g ctrl-l": "editor::EditLogBreakpoint",
 
       // Other
       ":": "command_palette::Toggle",
@@ -1015,14 +1005,6 @@
     "context": "Editor && DebuggerHover && VimControl && (vim_mode == normal || vim_mode == helix_normal)",
     "bindings": {
       "escape": "editor::Cancel",
-      "h": "editor::DebuggerHoverCollapseSelected",
-      "j": "editor::DebuggerHoverSelectNext",
-      "k": "editor::DebuggerHoverSelectPrevious",
-      "l": "editor::DebuggerHoverExpandSelected",
-      "left": "editor::DebuggerHoverCollapseSelected",
-      "down": "editor::DebuggerHoverSelectNext",
-      "up": "editor::DebuggerHoverSelectPrevious",
-      "right": "editor::DebuggerHoverExpandSelected"
     }
   },
   {
@@ -1238,28 +1220,6 @@
       "k": "menu::SelectPrevious",
       "g g": "menu::SelectFirst",
       "shift-g": "menu::SelectLast",
-    },
-  },
-  {
-    "context": "NotebookEditor > Editor && VimControl && vim_mode == normal",
-    "bindings": {
-      "j": "notebook::NotebookMoveDown",
-      "k": "notebook::NotebookMoveUp",
-      "escape": "notebook::EnterCommandMode",
-    },
-  },
-  {
-    "context": "NotebookEditor && notebook_mode == command",
-    "bindings": {
-      "j": "menu::SelectNext",
-      "k": "menu::SelectPrevious",
-      "g g": "menu::SelectFirst",
-      "shift-g": "menu::SelectLast",
-      "i": "notebook::EnterEditMode",
-      "a": "notebook::EnterEditMode",
-      "enter": "notebook::EnterEditMode",
-      "shift-enter": "notebook::RunAndAdvance",
-      "ctrl-enter": "notebook::Run",
     },
   },
 ]

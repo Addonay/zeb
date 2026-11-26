@@ -12,8 +12,6 @@ use std::time::Duration;
 use ui::{CopyButton, ScrollAxes, Scrollbars, TintColor, Tooltip, WithScrollbar, prelude::*};
 
 use crate::parser::{CodeBlockKind, MarkdownEvent, MarkdownTag};
-use settings::Settings as _;
-use theme_settings::ThemeSettings;
 
 use super::{CopyButtonVisibility, Markdown, MarkdownStyle, MermaidZoomCallback, ParsedMarkdown};
 
@@ -207,57 +205,22 @@ impl MermaidState {
 
 impl CachedMermaidDiagram {
     fn new(
-        contents: ParsedMarkdownMermaidDiagramContents,
+        _contents: ParsedMarkdownMermaidDiagramContents,
         zoom: f32,
         fallback_image: Option<(Arc<RenderImage>, f32)>,
-        cx: &mut Context<Markdown>,
+        _cx: &mut Context<Markdown>,
     ) -> Self {
         let render_image = Arc::new(OnceLock::<anyhow::Result<Arc<RenderImage>>>::new());
-        let parsed_svg = Arc::new(OnceLock::<Arc<ParsedSvg>>::new());
-        let svg_renderer = cx.svg_renderer();
-        let mermaid_theme = build_mermaid_theme(cx);
-
-        let task = cx.spawn({
-            let render_image = render_image.clone();
-            let parsed_svg = parsed_svg.clone();
-            let fallback_image = fallback_image.clone();
-            async move |this, cx| {
-                let value = cx
-                    .background_spawn(async move {
-                        let svg_string = mermaid_render::render_to_svg(
-                            &contents.contents,
-                            &mermaid_theme,
-                            &svg_renderer,
-                        )?;
-                        let tree = svg_renderer
-                            .parse_svg(svg_string.as_bytes())
-                            .map_err(|error| anyhow::anyhow!("{error}"))?;
-                        let tree = Arc::new(tree);
-                        let scale = contents.scale as f32 / 100.0 * zoom;
-                        let image = svg_renderer
-                            .render_parsed(&tree, scale)
-                            .map_err(|error| anyhow::anyhow!("{error}"))?;
-                        anyhow::Ok((tree, image))
-                    })
-                    .await;
-                let value = match value {
-                    Ok((tree, image)) => {
-                        parsed_svg.set(tree).ok();
-                        Ok(image)
-                    }
-                    Err(error) => Err(error),
-                };
-                render_image.set(value).ok();
-                Self::on_render_complete(this, fallback_image, cx);
-            }
-        });
+        let _ = render_image.set(Err(anyhow::anyhow!(
+            "Mermaid diagram rendering is disabled"
+        )));
 
         Self {
             render_image,
-            parsed_svg,
+            parsed_svg: Arc::new(OnceLock::new()),
             fallback_image,
             rasterized_scale: zoom,
-            _task: task,
+            _task: Task::ready(()),
         }
     }
 
@@ -344,56 +307,6 @@ impl CachedMermaidDiagram {
             rasterized_scale: 1.0,
             _task: Task::ready(()),
         }
-    }
-}
-
-fn build_mermaid_theme(cx: &Context<Markdown>) -> mermaid_render::MermaidTheme {
-    let colors = cx.theme().colors();
-    let theme_settings = ThemeSettings::get_global(cx);
-    let is_dark = !cx.theme().appearance.is_light();
-
-    let players = cx.theme().players();
-    let git_branch_colors = std::array::from_fn(|i| players.0[i % players.0.len()].cursor);
-    let git_branch_label_colors = git_branch_colors.map(mermaid_render::text_color_for_background);
-
-    mermaid_render::MermaidTheme {
-        dark_mode: is_dark,
-        font_family: gpui::font_name_with_fallbacks(
-            theme_settings.mermaid_font_family().as_ref(),
-            "system-ui",
-        )
-        .to_string(),
-        background: colors.editor_background,
-        primary_color: colors.surface_background,
-        primary_text_color: colors.text,
-        primary_border_color: colors.border,
-        secondary_color: colors.element_background,
-        tertiary_color: colors.ghost_element_hover,
-        line_color: colors.border,
-        text_color: colors.text,
-        edge_label_background: colors.editor_background,
-        cluster_background: colors.panel_background,
-        cluster_border: colors.border_variant,
-        note_background: colors.surface_background,
-        note_border: colors.border_variant,
-        actor_background: colors.element_background,
-        actor_border: colors.border,
-        activation_background: colors.ghost_element_hover,
-        activation_border: colors.border,
-        git_branch_colors,
-        git_branch_label_colors,
-        er_attr_bg_odd: colors.surface_background,
-        er_attr_bg_even: colors.element_background,
-        error_color: cx.theme().status().error,
-        warning_color: cx.theme().status().warning,
-        accent_colors: players
-            .0
-            .iter()
-            .map(|player| mermaid_render::AccentColor {
-                foreground: player.cursor,
-                background: player.background,
-            })
-            .collect(),
     }
 }
 
@@ -1887,37 +1800,5 @@ mod tests {
             assert!(!markdown.has_pending_render());
             assert_eq!(markdown.autoscroll_request, None);
         });
-    }
-
-    #[gpui::test]
-    fn test_has_pending_render_until_diagram_completes(cx: &mut TestAppContext) {
-        ensure_theme_initialized(cx);
-        let markdown = cx.new(|cx| Markdown::new(SharedString::default(), None, None, cx));
-
-        for (source, succeeds) in [("flowchart TD\n  A --> B", true), ("not a diagram", false)] {
-            let contents = mermaid_contents(source);
-            markdown.update(cx, |markdown, cx| {
-                let cached = CachedMermaidDiagram::new(contents.clone(), 1.0, None, cx);
-                markdown
-                    .mermaid_state
-                    .cache
-                    .insert(contents.clone(), Arc::new(cached));
-                assert!(!markdown.is_parsing());
-                assert!(markdown.has_pending_render());
-            });
-            cx.run_until_parked();
-            markdown.read_with(cx, |markdown, _| {
-                assert!(!markdown.has_pending_render());
-                assert_eq!(
-                    markdown
-                        .mermaid_state
-                        .cache
-                        .get(&contents)
-                        .and_then(|cached| cached.render_image.get())
-                        .map(|result| result.is_ok()),
-                    Some(succeeds)
-                );
-            });
-        }
     }
 }

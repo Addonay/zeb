@@ -70,7 +70,6 @@ release_channel.workspace = true
 semver.workspace = true
 settings_ui.workspace = true
 settings.workspace = true
-perf = { workspace = true, features = ["cli"] }
 util = { workspace = true, features = ["test-support"] }
 util_macros.workspace = true
 workspace = { workspace = true, features = ["test-support"] }

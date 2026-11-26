@@ -29,8 +29,6 @@ askpass.workspace = true
 clap.workspace = true
 client.workspace = true
 collections.workspace = true
-dap_adapters.workspace = true
-debug_adapter_extension.workspace = true
 env_logger.workspace = true
 extension.workspace = true
 extension_host.workspace = true
@@ -76,9 +74,6 @@ uuid = { workspace = true, features = ["v4"] }
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
-
-[target.'cfg(windows)'.dependencies]
-gpui = { workspace = true, features = ["windows-manifest"] }
 
 [dev-dependencies]
 client = { workspace = true, features = ["test-support"] }

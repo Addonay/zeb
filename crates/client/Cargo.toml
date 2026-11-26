@@ -59,16 +59,6 @@ rpc = { workspace = true, features = ["test-support"] }
 settings = { workspace = true, features = ["test-support"] }
 util = { workspace = true, features = ["test-support"] }
 
-[target.'cfg(target_os = "windows")'.dependencies]
-semver.workspace = true
-windows = { workspace = true, features = ["Wdk_System_SystemServices", "Win32_System_SystemInformation"] }
-
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2-foundation.workspace = true
-
-[target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
-tokio-native-tls = "0.3"
-
 [target.'cfg(not(any(target_os = "windows", target_os = "macos")))'.dependencies]
 rustls-pki-types = "1.12"
 tokio-rustls = { workspace = true, features = ["tls12", "ring"] }

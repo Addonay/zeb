@@ -16,7 +16,6 @@ tracy = ["ztracing/tracy"]
 track-project-leak = ["gpui/leak-detection"]
 test-support = [
     "gpui/test-support",
-    "gpui_platform/screen-capture",
     "dep:image",
     "workspace/test-support",
     "project/test-support",
@@ -24,12 +23,10 @@ test-support = [
     "terminal_view/test-support",
     "image_viewer/test-support",
     "recent_projects/test-support",
-    "repl/test-support",
     "title_bar/test-support",
 ]
 visual-tests = [
     "gpui/test-support",
-    "gpui_platform/screen-capture",
     "gpui_platform/test-support",
     "dep:image",
     "dep:tempfile",
@@ -62,7 +59,6 @@ askpass.workspace = true
 assets.workspace = true
 auto_update.workspace = true
 auto_update_ui.workspace = true
-breadcrumbs.workspace = true
 call_hierarchy.workspace = true
 chrono.workspace = true
 clap.workspace = true
@@ -71,12 +67,7 @@ client.workspace = true
 clock = { workspace = true, optional = true }
 collections.workspace = true
 command_palette.workspace = true
-component_preview.workspace = true
-dap_adapters.workspace = true
 db.workspace = true
-debug_adapter_extension.workspace = true
-debugger_tools.workspace = true
-debugger_ui.workspace = true
 dev_container.workspace = true
 diagnostics.workspace = true
 editor.workspace = true
@@ -86,7 +77,6 @@ extension.workspace = true
 extension_host.workspace = true
 extensions_ui.workspace = true
 feature_flags.workspace = true
-feedback.workspace = true
 file_finder.workspace = true
 fs.workspace = true
 futures.workspace = true
@@ -97,8 +87,6 @@ git_ui_core.workspace = true
 go_to_line.workspace = true
 gpui = { workspace = true, features = ["profiler", "stacker"] }
 gpui_platform = { workspace = true, features = [
-    "screen-capture",
-    "font-kit",
     "wayland",
     "x11",
 ] }
@@ -113,15 +101,11 @@ tempfile = { workspace = true, optional = true }
 
 http_client.workspace = true
 image_viewer.workspace = true
-input_latency_ui.workspace = true
-inspector_ui.workspace = true
 install_cli.workspace = true
-journal.workspace = true
 json_schema_store.workspace = true
 keymap_editor.workspace = true
 language.workspace = true
 language_extension.workspace = true
-language_onboarding.workspace = true
 language_selector.workspace = true
 language_tools.workspace = true
 languages = { workspace = true, features = ["load-grammars"] }
@@ -134,10 +118,8 @@ markdown_preview.workspace = true
 menu.workspace = true
 migrator.workspace = true
 mimalloc = { version = "0.1", optional = true }
-miniprofiler_ui.workspace = true
 node_runtime.workspace = true
 notifications.workspace = true
-onboarding.workspace = true
 outline.workspace = true
 outline_panel.workspace = true
 parking_lot.workspace = true
@@ -152,7 +134,6 @@ proto.workspace = true
 recent_projects.workspace = true
 release_channel.workspace = true
 remote.workspace = true
-repl.workspace = true
 reqwest = { workspace = true, features = ["multipart"] }
 reqwest_client.workspace = true
 rope.workspace = true
@@ -200,17 +181,6 @@ zlog.workspace = true
 zlog_settings.workspace = true
 ztracing.workspace = true
 
-[target.'cfg(target_os = "macos")'.dependencies]
-nix = { workspace = true, features = ["user"] }
-
-[target.'cfg(target_os = "windows")'.dependencies]
-etw_tracing.workspace = true
-windows = { workspace = true, features = ["Win32_System_Console", "Win32_System_Pipes"] }
-gpui = { workspace = true, features = ["profiler", "windows-manifest"] }
-
-[target.'cfg(target_os = "windows")'.build-dependencies]
-windows_resources.workspace = true
-
 [target.'cfg(target_os = "linux")'.dependencies]
 sandbox_linux.workspace = true
 
@@ -245,7 +215,6 @@ title_bar = { workspace = true, features = ["test-support"] }
 workspace = { workspace = true, features = ["test-support"] }
 image.workspace = true
 search = { workspace = true, features = ["test-support"] }
-repl = { workspace = true, features = ["test-support"] }
 
 
 [package.metadata.bundle-dev]
