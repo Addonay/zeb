@@ -1,6 +1,6 @@
 use anyhow::{Result, anyhow};
 use collections::{HashMap, HashSet};
-use command_palette_hooks::{CommandInterceptItem, CommandInterceptResult};
+use picker::command_palette_hooks::{CommandInterceptItem, CommandInterceptResult};
 use editor::{
     Bias, Editor, EditorSettings, SelectionEffects, ToPoint,
     actions::{SortLinesCaseInsensitive, SortLinesCaseSensitive},
@@ -17,7 +17,7 @@ use multi_buffer::MultiBufferRow;
 use project::ProjectPath;
 use regex::Regex;
 use schemars::JsonSchema;
-use search::{BufferSearchBar, SearchOptions};
+use picker::search::{BufferSearchBar, SearchOptions};
 use serde::Deserialize;
 use settings::{Settings, SettingsStore};
 use std::{
@@ -324,7 +324,7 @@ pub fn register(editor: &mut Editor, cx: &mut Context<Vim>) {
             return;
         };
         workspace.update(cx, |workspace, cx| {
-            command_palette::CommandPalette::toggle(workspace, "'<,'>", window, cx);
+            picker::command_palette::CommandPalette::toggle(workspace, "'<,'>", window, cx);
         })
     });
 
@@ -333,7 +333,7 @@ pub fn register(editor: &mut Editor, cx: &mut Context<Vim>) {
             return;
         };
         workspace.update(cx, |workspace, cx| {
-            command_palette::CommandPalette::toggle(workspace, "'<,'>!", window, cx);
+            picker::command_palette::CommandPalette::toggle(workspace, "'<,'>!", window, cx);
         })
     });
 
@@ -857,7 +857,7 @@ pub fn register(editor: &mut Editor, cx: &mut Context<Vim>) {
             ".".to_string()
         };
         workspace.update(cx, |workspace, cx| {
-            command_palette::CommandPalette::toggle(workspace, &n, window, cx);
+            picker::command_palette::CommandPalette::toggle(workspace, &n, window, cx);
         })
     });
 
@@ -1761,7 +1761,7 @@ fn generate_commands(_: &App) -> Vec<VimCommand> {
         VimCommand::str(("T", "erm"), "terminal_panel::Toggle"),
         VimCommand::str(("G", "it"), "git_panel::ToggleFocus"),
         VimCommand::str(("D", "ebug"), "debug_panel::ToggleFocus"),
-        VimCommand::new(("noh", "lsearch"), search::buffer_search::Dismiss),
+        VimCommand::new(("noh", "lsearch"), picker::search::buffer_search::Dismiss),
         VimCommand::new(("$", ""), EndOfDocument),
         VimCommand::new(("%", ""), EndOfDocument),
         VimCommand::new(("0", ""), StartOfDocument),
@@ -2372,7 +2372,7 @@ impl Vim {
         });
         if let Some(command) = command {
             workspace.update(cx, |workspace, cx| {
-                command_palette::CommandPalette::toggle(workspace, &command, window, cx);
+                picker::command_palette::CommandPalette::toggle(workspace, &command, window, cx);
             });
         }
     }
@@ -2411,7 +2411,7 @@ impl Vim {
         });
         if let Some(command) = command {
             workspace.update(cx, |workspace, cx| {
-                command_palette::CommandPalette::toggle(workspace, &command, window, cx);
+                picker::command_palette::CommandPalette::toggle(workspace, &command, window, cx);
             });
         }
     }

@@ -1,3 +1,5 @@
+pub mod git_ui_core;
+pub mod time_format;
 use anyhow::anyhow;
 use commit_modal::CommitModal;
 use editor::{Editor, actions::DiffClipboardWithSelectionData};
@@ -17,7 +19,7 @@ use gpui::{
     SharedString, Subscription, Task, WeakEntity, Window,
 };
 use menu::{Cancel, Confirm};
-use notifications::status_toast::StatusToast;
+use picker::notifications::status_toast::StatusToast;
 use project::git_store::Repository;
 use project_diff::ProjectDiff;
 use time::OffsetDateTime;
@@ -67,7 +69,7 @@ pub fn init(cx: &mut App) {
     commit_view::init(cx);
     git_graph::init(cx);
 
-    git_ui_core::set_branch_picker_builder(
+    crate::git_ui_core::set_branch_picker_builder(
         |workspace, repository, window, cx| {
             let picker = git_picker::popover(
                 workspace,
@@ -77,12 +79,12 @@ pub fn init(cx: &mut App) {
                 window,
                 cx,
             );
-            cx.new(|cx| git_ui_core::GitPickerPopover::new(picker, cx))
+            cx.new(|cx| crate::git_ui_core::GitPickerPopover::new(picker, cx))
         },
         cx,
     );
 
-    git_ui_core::set_file_history_opener(
+    crate::git_ui_core::set_file_history_opener(
         |workspace, project_path, window, cx| {
             let Some((repo_id, log_source)) =
                 git_graph::resolve_file_history_target_from_project_path(
@@ -118,14 +120,14 @@ pub fn init(cx: &mut App) {
 
         workspace.register_action(
             |workspace, action: &zed_actions::CreateWorktree, window, cx| {
-                git_ui_core::worktree_service::handle_create_worktree(
+                crate::git_ui_core::worktree_service::handle_create_worktree(
                     workspace, action, window, None, cx,
                 );
             },
         );
         workspace.register_action(
             |workspace, action: &zed_actions::SwitchWorktree, window, cx| {
-                git_ui_core::worktree_service::handle_switch_worktree(
+                crate::git_ui_core::worktree_service::handle_switch_worktree(
                     workspace, action, window, None, cx,
                 );
             },
@@ -136,7 +138,7 @@ pub fn init(cx: &mut App) {
             let project = workspace.project().clone();
             let workspace_handle = workspace.weak_handle();
             workspace.toggle_modal(window, cx, |window, cx| {
-                git_ui_core::worktree_picker::WorktreePicker::new_modal(
+                crate::git_ui_core::worktree_picker::WorktreePicker::new_modal(
                     project,
                     workspace_handle,
                     focused_dock,
@@ -148,7 +150,7 @@ pub fn init(cx: &mut App) {
 
         workspace.register_action(
             |workspace, action: &zed_actions::OpenWorktreeInNewWindow, window, cx| {
-                git_ui_core::worktree_picker::open_worktree_paths_in_new_window(
+                crate::git_ui_core::worktree_picker::open_worktree_paths_in_new_window(
                     workspace,
                     vec![action.path.clone()],
                     window,
@@ -870,11 +872,11 @@ impl Render for RefPickerModal {
                 .unwrap_or_else(|_| OffsetDateTime::now_utc());
             let local_offset =
                 time::UtcOffset::current_local_offset().unwrap_or(time::UtcOffset::UTC);
-            let formatted_time = time_format::format_localized_timestamp(
+            let formatted_time = crate::time_format::format_localized_timestamp(
                 commit_time,
                 OffsetDateTime::now_utc(),
                 local_offset,
-                time_format::TimestampFormat::Relative,
+                crate::time_format::TimestampFormat::Relative,
             );
 
             let subject = details.message.lines().next().unwrap_or("").to_string();

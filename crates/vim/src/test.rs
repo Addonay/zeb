@@ -5,7 +5,7 @@ mod vim_test_context;
 use std::{sync::Arc, time::Duration};
 
 use collections::HashMap;
-use command_palette::CommandPalette;
+use picker::command_palette::CommandPalette;
 use editor::{
     AnchorRangeExt, DisplayPoint, Editor, EditorMode, MultiBuffer, MultiBufferOffset,
     actions::{DeleteLine, WrapSelectionsInTag},
@@ -28,8 +28,8 @@ pub use vim_test_context::*;
 use gpui::VisualTestContext;
 use indoc::{formatdoc, indoc};
 use project::FakeFs;
-use search::BufferSearchBar;
-use search::{ProjectSearchView, project_search};
+use picker::search::BufferSearchBar;
+use picker::search::{ProjectSearchView, project_search};
 use serde_json::json;
 #[cfg(target_os = "windows")]
 use workspace::notifications::{NotificationId, simple_message_notification::MessageNotification};

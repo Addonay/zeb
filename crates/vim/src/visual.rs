@@ -9,7 +9,7 @@ use editor::{
 use gpui::{Context, Window, actions};
 use language::{Point, Selection, SelectionGoal};
 use multi_buffer::MultiBufferRow;
-use search::BufferSearchBar;
+use picker::search::BufferSearchBar;
 use text::TransactionId;
 use util::ResultExt;
 use workspace::searchable::Direction;

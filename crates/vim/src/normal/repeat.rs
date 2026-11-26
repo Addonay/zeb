@@ -1000,7 +1000,7 @@ mod test {
         cx.update(|_, cx| {
             cx.bind_keys([gpui::KeyBinding::new(
                 "ctrl-f",
-                search::buffer_search::Deploy::find(),
+                picker::search::buffer_search::Deploy::find(),
                 None,
             )])
         });

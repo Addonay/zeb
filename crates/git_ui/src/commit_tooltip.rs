@@ -6,14 +6,14 @@ use futures::Future;
 use git::blame::BlameEntry;
 use git::repository::{CommitSummary, RepoPath};
 use git::{GitRemote, commit::ParsedCommitMessage};
-use git_ui_core::askpass_modal::AskPassModal;
-use git_ui_core::notifications::show_error_toast;
+use crate::git_ui_core::askpass_modal::AskPassModal;
+use crate::git_ui_core::notifications::show_error_toast;
 use gpui::{
     AbsoluteLength, App, Asset, Element, Entity, MouseButton, ParentElement, Pixels, Render,
     ScrollHandle, StatefulInteractiveElement, Task, WeakEntity, Window, prelude::*,
 };
 use markdown::{Markdown, MarkdownElement};
-use notifications::status_toast::StatusToast;
+use picker::notifications::status_toast::StatusToast;
 use project::git_store::{Repository, UnshallowState};
 use settings::Settings;
 use std::hash::Hash;
@@ -305,7 +305,7 @@ impl Render for CommitTooltip {
         let full_sha = self.commit.sha.to_string();
         let absolute_timestamp = crate::git_timestamp::format_git_timestamp(
             self.commit.commit_time,
-            time_format::TimestampFormat::MediumAbsolute,
+            crate::time_format::TimestampFormat::MediumAbsolute,
             cx,
         );
         let markdown_style = {

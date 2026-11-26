@@ -2,7 +2,7 @@ use editor::{Editor, EditorSettings, MultiBufferOffset, SelectionEffects};
 use gpui::{Action, Context, TaskExt, Window, actions};
 use language::{CharKind, Point};
 use schemars::JsonSchema;
-use search::{BufferSearchBar, SearchOptions, buffer_search};
+use picker::search::{BufferSearchBar, SearchOptions, buffer_search};
 use serde::Deserialize;
 use settings::Settings;
 use std::{iter::Peekable, str::Chars};
@@ -867,7 +867,7 @@ mod test {
 
     use indoc::indoc;
     use itertools::Itertools;
-    use search::BufferSearchBar;
+    use picker::search::BufferSearchBar;
     use settings::SettingsStore;
     use workspace::{ModalView, ToolbarItemView as _};
 
@@ -1782,10 +1782,10 @@ mod test {
             if let Some(search_bar) = pane
                 .toolbar()
                 .read(cx)
-                .item_of_type::<search::BufferSearchBar>()
+                .item_of_type::<picker::search::BufferSearchBar>()
             {
                 search_bar.update(cx, |bar, cx| {
-                    bar.dismiss(&search::buffer_search::Dismiss, window, cx)
+                    bar.dismiss(&picker::search::buffer_search::Dismiss, window, cx)
                 });
             }
         });
@@ -1825,7 +1825,7 @@ mod test {
 
         cx.update_entity(search_bar, |bar, _window, _cx| {
             assert!(
-                !bar.has_search_option(search::SearchOptions::REGEX),
+                !bar.has_search_option(picker::search::SearchOptions::REGEX),
                 "Vim search open without regex mode"
             );
         });
@@ -1854,7 +1854,7 @@ mod test {
 
         cx.update_entity(search_bar, |bar, _window, _cx| {
             assert!(
-                bar.has_search_option(search::SearchOptions::REGEX),
+                bar.has_search_option(picker::search::SearchOptions::REGEX),
                 "Vim search opens with regex mode"
             );
         });

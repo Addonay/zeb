@@ -11,9 +11,9 @@ use futures::future;
 
 use futures::{FutureExt, StreamExt};
 use git_ui::multi_diff_view::MultiDiffView;
-use git_ui_core::file_diff_view::FileDiffView;
+use git_ui::git_ui_core::file_diff_view::FileDiffView;
 use gpui::{App, AsyncApp, Global, TaskExt, WindowHandle};
-use recent_projects::{RemoteSettings, navigate_to_positions, open_remote_project};
+use project_panel::recent_projects::{RemoteSettings, navigate_to_positions, open_remote_project};
 use remote::{RemoteConnectionOptions, WslConnectionOptions};
 use settings::Settings;
 use std::path::{Path, PathBuf};
@@ -2353,7 +2353,7 @@ mod tests {
     #[gpui::test]
     async fn test_dev_container_flag_opens_modal(cx: &mut TestAppContext) {
         let app_state = init_test(cx);
-        cx.update(|cx| recent_projects::init(cx));
+        cx.update(|cx| project_panel::recent_projects::init(cx));
 
         app_state
             .fs
@@ -2412,7 +2412,7 @@ mod tests {
     #[gpui::test]
     async fn test_dev_container_flag_cleared_without_config(cx: &mut TestAppContext) {
         let app_state = init_test(cx);
-        cx.update(|cx| recent_projects::init(cx));
+        cx.update(|cx| project_panel::recent_projects::init(cx));
 
         app_state
             .fs

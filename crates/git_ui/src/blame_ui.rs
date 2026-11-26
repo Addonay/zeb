@@ -377,7 +377,7 @@ impl BlameRenderer for GitBlameRenderer {
             .unwrap_or_else(|| sha.clone());
         let absolute_timestamp = crate::git_timestamp::format_git_timestamp(
             commit_time,
-            time_format::TimestampFormat::MediumAbsolute,
+            crate::time_format::TimestampFormat::MediumAbsolute,
             cx,
         );
         let link_color = cx.theme().colors().text_accent;

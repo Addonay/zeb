@@ -1,6 +1,27 @@
 // Disable command line from opening on release mode
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+pub mod activity_indicator;
+pub mod auto_update_ui;
+pub mod encoding_selector;
+pub mod image_viewer;
+pub mod install_cli;
+pub mod language_selector;
+pub mod line_ending_selector;
+pub mod lsp_command_selector;
+pub mod lsp_locations;
+pub mod project_bookmarks;
+pub mod project_symbols;
+pub mod sandbox;
+pub mod sandbox_linux;
+pub mod settings_profile_selector;
+pub mod snippets_ui;
+pub mod system_specs;
+pub mod tab_switcher;
+pub mod theme_selector;
+pub mod toolchain_selector;
+pub mod ui_prompt;
+pub mod zlog_settings;
 mod watcher_debug;
 mod zed;
 
@@ -45,7 +66,7 @@ use assets::Assets;
 use node_runtime::{NodeBinaryOptions, NodeRuntime};
 use parking_lot::Mutex;
 use project::{Project, ProjectGroupKey, project_settings::ProjectSettings, trusted_worktrees};
-use recent_projects::{RemoteSettings, open_remote_project};
+use project_panel::recent_projects::{RemoteSettings, open_remote_project};
 use release_channel::{AppCommitSha, AppVersion, ReleaseChannel};
 use session::{AppSession, Session};
 use settings::{Settings, SettingsStore, watch_config_file};
@@ -203,9 +224,9 @@ fn main() {
     // without returning. Must run before argument parsing: the wrapped command's
     // args are appended verbatim and would otherwise be misinterpreted as Zed's
     // own arguments.
-    sandbox::run_sandbox_launcher_if_invoked();
+    crate::sandbox::run_sandbox_launcher_if_invoked();
     #[cfg(target_os = "linux")]
-    sandbox_linux::run_hidden_entrypoint_if_invoked();
+    crate::sandbox_linux::run_hidden_entrypoint_if_invoked();
 
     #[cfg(unix)]
     util::prevent_root_execution();
@@ -279,7 +300,7 @@ fn main() {
     let app_version = AppVersion::load(env!("CARGO_PKG_VERSION"), version, app_commit_sha.clone());
 
     if args.system_specs {
-        let system_specs = system_specs::SystemSpecs::new_stateless(
+        let system_specs = crate::system_specs::SystemSpecs::new_stateless(
             app_version,
             app_commit_sha,
             *release_channel::RELEASE_CHANNEL,
@@ -429,7 +450,7 @@ fn main() {
             AppCommitSha::set_global(app_commit_sha, cx);
         }
         settings::init(cx);
-        zlog_settings::init(cx);
+        crate::zlog_settings::init(cx);
         zed::watch_settings_files(fs.clone(), cx);
         handle_keymap_file_changes(user_keymap_file_rx, user_keymap_watcher, cx);
 
@@ -541,8 +562,8 @@ fn main() {
         AppState::set_global(app_state.clone(), cx);
 
         watcher_debug::init(app_state.clone(), cx);
-        auto_update::init(client.clone(), cx);
-        auto_update_ui::init(cx);
+        picker::auto_update::init(client.clone(), cx);
+        crate::auto_update_ui::init(cx);
         extension_host::init(
             extension_host_proxy.clone(),
             app_state.fs.clone(),
@@ -553,72 +574,72 @@ fn main() {
 
         theme_settings::init(theme::LoadThemes::All(Box::new(Assets)), cx);
         eager_load_active_theme_and_icon_theme(fs.clone(), cx);
-        theme_extension::init(
+        extension_host::theme_extension::init(
             extension_host_proxy,
             ThemeRegistry::global(cx),
             cx.background_executor().clone(),
         );
-        command_palette::init(cx);
+        picker::command_palette::init(cx);
         zed::remote_debug::init(cx);
         snippet_provider::init(cx);
 
-        recent_projects::init(cx);
-        dev_container::init(cx);
+        project_panel::recent_projects::init(cx);
+        project_panel::dev_container::init(cx);
 
         load_embedded_fonts(cx);
         #[cfg(target_os = "linux")]
         prewarm_fonts(cx);
 
         editor::init(cx);
-        image_viewer::init(cx);
-        diagnostics::init(cx);
+        crate::image_viewer::init(cx);
+        project_panel::diagnostics::init(cx);
 
         workspace::init(app_state.clone(), cx);
-        title_bar::init(cx);
-        ui_prompt::init(cx);
+        project_panel::title_bar::init(cx);
+        crate::ui_prompt::init(cx);
 
-        go_to_line::init(cx);
-        file_finder::init(cx);
-        tab_switcher::init(cx);
-        outline::init(cx);
-        call_hierarchy::init(cx);
-        project_bookmarks::init(cx);
-        project_symbols::init(cx);
+        picker::go_to_line::init(cx);
+        project_panel::file_finder::init(cx);
+        crate::tab_switcher::init(cx);
+        project_panel::outline::init(cx);
+        project_panel::call_hierarchy::init(cx);
+        crate::project_bookmarks::init(cx);
+        crate::project_symbols::init(cx);
         project_panel::init(cx);
-        outline_panel::init(cx);
-        tasks_ui::init(cx);
-        snippets_ui::init(cx);
-        search::init(cx);
-        lsp_locations::init(cx);
+        project_panel::outline_panel::init(cx);
+        project_panel::tasks_ui::init(cx);
+        crate::snippets_ui::init(cx);
+        picker::search::init(cx);
+        crate::lsp_locations::init(cx);
         cx.set_global(workspace::PaneSearchBarCallbacks {
             setup_search_bar: |languages, toolbar, window, cx| {
-                let search_bar = cx.new(|cx| search::BufferSearchBar::new(languages, window, cx));
+                let search_bar = cx.new(|cx| picker::search::BufferSearchBar::new(languages, window, cx));
                 toolbar.update(cx, |toolbar, cx| {
                     toolbar.add_item(search_bar, window, cx);
                 });
             },
-            wrap_div_with_search_actions: search::buffer_search::register_pane_search_actions,
+            wrap_div_with_search_actions: picker::search::buffer_search::register_pane_search_actions,
         });
         vim::init(cx);
-        terminal_view::init(cx);
-        encoding_selector::init(cx);
-        language_selector::init(cx);
-        line_ending_selector::init(cx);
-        lsp_command_selector::init(cx);
-        toolchain_selector::init(cx);
-        theme_selector::init(cx);
-        settings_profile_selector::init(cx);
-        language_tools::init(cx);
-        notifications::init(app_state.client.clone(), app_state.user_store.clone(), cx);
+        project_panel::terminal_view::init(cx);
+        crate::encoding_selector::init(cx);
+        crate::language_selector::init(cx);
+        crate::line_ending_selector::init(cx);
+        crate::lsp_command_selector::init(cx);
+        crate::toolchain_selector::init(cx);
+        crate::theme_selector::init(cx);
+        crate::settings_profile_selector::init(cx);
+        project_panel::language_tools::init(cx);
+        picker::notifications::init(app_state.client.clone(), app_state.user_store.clone(), cx);
         git_ui::init(cx);
-        markdown_preview::init(cx);
-        tabular_data_preview::init(cx);
-        svg_preview::init(cx);
-        settings_ui::init(cx);
-        keymap_editor::init(cx);
-        extensions_ui::init(cx);
+        project_panel::markdown_preview::init(cx);
+        project_panel::tabular_data_preview::init(cx);
+        project_panel::svg_preview::init(cx);
+        project_panel::settings_ui::init(cx);
+        project_panel::keymap_editor::init(cx);
+        project_panel::extensions_ui::init(cx);
         json_schema_store::init(cx);
-        which_key::init(cx);
+        project_panel::which_key::init(cx);
 
         cx.observe_global::<SettingsStore>({
             move |cx| {
@@ -2134,7 +2155,7 @@ fn dump_all_gpui_actions() {
                 .map(|s| serde_json::to_value(s).expect("Failed to serialize action schema"));
             ActionDef {
                 name: action.name,
-                human_name: command_palette::humanize_action_name(action.name),
+                human_name: picker::command_palette::humanize_action_name(action.name),
                 schema,
                 deprecated_aliases: action.deprecated_aliases,
                 deprecation_message: action.deprecation_message,

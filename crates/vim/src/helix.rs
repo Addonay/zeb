@@ -14,7 +14,7 @@ use gpui::actions;
 use gpui::{App, Context, Font, Hsla, Pixels, TaskExt, Window, WindowTextSystem};
 use language::{CharClassifier, CharKind, Point, Selection};
 use multi_buffer::MultiBufferSnapshot;
-use search::{BufferSearchBar, SearchOptions};
+use picker::search::{BufferSearchBar, SearchOptions};
 use settings::Settings;
 use text::{Bias, LineEnding, SelectionGoal};
 use theme::ActiveTheme as _;
@@ -1947,7 +1947,7 @@ mod test {
     use indoc::indoc;
     use language::{CursorShape, Point};
     use project::FakeFs;
-    use search::{ProjectSearchView, project_search};
+    use picker::search::{ProjectSearchView, project_search};
     use serde_json::json;
     use settings::{SettingsStore, ThemeColorsContent, ThemeStyleContent, UseSystemClipboard};
     use theme::ActiveTheme as _;

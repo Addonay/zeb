@@ -12,7 +12,7 @@ use project::git_store::{Repository, RepositoryEvent};
 use settings::Settings;
 use std::sync::Arc;
 use time::OffsetDateTime;
-use time_format;
+use crate::time_format;
 use ui::{HighlightedLabel, KeyBinding, ListItem, ListItemSpacing, Tooltip, prelude::*};
 use util::ResultExt;
 use workspace::notifications::DetachAndPromptErr;
@@ -570,7 +570,7 @@ impl PickerDelegate for StashListDelegate {
                                             .child(
                                                 Label::new(format_git_timestamp(
                                                     timestamp,
-                                                    time_format::TimestampFormat::EnhancedAbsolute,
+                                                    crate::time_format::TimestampFormat::EnhancedAbsolute,
                                                     cx,
                                                 ))
                                                 .size(LabelSize::Small)

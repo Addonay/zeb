@@ -632,7 +632,7 @@ fn format_timestamp(timestamp: i64, date_style: GitDateStyle, cx: &App) -> Strin
     };
 
     if date_style == GitDateStyle::Relative {
-        return format_git_timestamp(datetime, time_format::TimestampFormat::Relative, cx);
+        return format_git_timestamp(datetime, crate::time_format::TimestampFormat::Relative, cx);
     }
     let local_offset = UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC);
     let local_datetime = datetime.to_offset(local_offset);

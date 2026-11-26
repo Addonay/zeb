@@ -1,3 +1,12 @@
+pub mod auto_update;
+pub mod command_palette;
+pub mod command_palette_hooks;
+pub mod go_to_line;
+pub mod notifications;
+pub mod open_path_prompt;
+pub mod picker_preview;
+pub mod remote_connection;
+pub mod search;
 use anyhow::Result;
 use gpui::Action;
 use gpui::{

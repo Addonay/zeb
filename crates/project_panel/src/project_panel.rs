@@ -1,3 +1,24 @@
+pub mod call_hierarchy;
+pub mod dev_container;
+pub mod diagnostics;
+pub mod extension_suggest;
+pub mod extensions_ui;
+pub mod file_finder;
+pub mod http_proxy;
+pub mod keymap_editor;
+pub mod language_tools;
+pub mod markdown_preview;
+pub mod outline;
+pub mod outline_panel;
+pub mod platform_title_bar;
+pub mod recent_projects;
+pub mod settings_ui;
+pub mod svg_preview;
+pub mod tabular_data_preview;
+pub mod tasks_ui;
+pub mod terminal_view;
+pub mod title_bar;
+pub mod which_key;
 pub mod project_panel_settings;
 mod undo;
 mod utils;
@@ -15,7 +36,7 @@ use editor::{
 use file_icons::FileIcons;
 use fs::TrashId;
 use git::status::GitSummary;
-use git_ui_core::file_diff_view::FileDiffView;
+use git_ui::git_ui_core::file_diff_view::FileDiffView;
 use gpui::{
     Action, Anchor, AnyElement, App, AsyncWindowContext, Bounds,
     ClipboardEntry as GpuiClipboardEntry, ClipboardItem, Context, CursorStyle, DismissEvent, Div,
@@ -29,9 +50,9 @@ use gpui::{
 };
 use itertools::Itertools;
 use language::DiagnosticSeverity;
-use markdown_preview::markdown_preview_view::MarkdownPreviewView;
+use crate::markdown_preview::markdown_preview_view::MarkdownPreviewView;
 use menu::{Confirm, SelectFirst, SelectLast, SelectNext, SelectPrevious};
-use notifications::status_toast::StatusToast;
+use picker::notifications::status_toast::StatusToast;
 use project::{
     Entry, EntryKind, Fs, GitEntry, GitEntryRef, GitTraversal, Project, ProjectEntryId,
     ProjectPath, Worktree, WorktreeId,
@@ -57,7 +78,7 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
-use svg_preview::svg_preview_view::SvgPreviewView;
+use crate::svg_preview::svg_preview_view::SvgPreviewView;
 use theme_settings::ThemeSettings;
 use ui::{
     ContextMenu, DecoratedIcon, IconDecoration, IconDecorationKind, IndentGuideColors,
@@ -617,7 +638,7 @@ pub fn init(cx: &mut App) {
                         else {
                             return;
                         };
-                        git_ui_core::open_file_history(workspace, &project_path, window, cx);
+                        git_ui::git_ui_core::open_file_history(workspace, &project_path, window, cx);
                     })
                     .log_err();
                 cx.stop_propagation();

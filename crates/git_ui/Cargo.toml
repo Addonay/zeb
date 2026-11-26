@@ -13,8 +13,12 @@ name = "git_ui"
 path = "src/git_ui.rs"
 doctest = false
 
+[package.metadata.cargo-shear]
+ignored = ["component", "remote_connection", "tracing"]
+
+
 [features]
-test-support = ["multi_buffer/test-support", "remote_connection/test-support"]
+test-support = ["multi_buffer/test-support", "picker/test-support"]
 
 [dependencies]
 anyhow.workspace = true
@@ -27,8 +31,9 @@ component.workspace = true
 db.workspace = true
 editor.workspace = true
 file_icons.workspace = true
-futures-lite.workspace = true
+fs.workspace = true
 futures.workspace = true
+futures-lite.workspace = true
 fuzzy.workspace = true
 fuzzy_nucleo.workspace = true
 git.workspace = true
@@ -39,12 +44,12 @@ log.workspace = true
 markdown.workspace = true
 menu.workspace = true
 multi_buffer.workspace = true
-notifications.workspace = true
 picker.workspace = true
 project.workspace = true
+proto.workspace = true
 rand.workspace = true
 release_channel.workspace = true
-remote_connection.workspace = true
+remote.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -57,7 +62,6 @@ terminal.workspace = true
 theme.workspace = true
 theme_settings.workspace = true
 time.workspace = true
-time_format.workspace = true
 tracing.workspace = true
 ui.workspace = true
 ui_input.workspace = true
@@ -66,8 +70,8 @@ url.workspace = true
 util.workspace = true
 watch.workspace = true
 workspace.workspace = true
-git_ui_core.workspace = true
 zed_actions.workspace = true
+zeroize.workspace = true
 ztracing.workspace = true
 
 [dev-dependencies]
@@ -79,17 +83,18 @@ git = { workspace = true, features = ["test-support"] }
 gpui = { workspace = true, features = ["test-support"] }
 indoc.workspace = true
 language = { workspace = true, features = ["test-support"] }
+picker = { workspace = true, features = ["test-support"] }
 pretty_assertions.workspace = true
 project = { workspace = true, features = ["test-support"] }
 rand.workspace = true
-remote_connection = { workspace = true, features = ["test-support"] }
-search.workspace = true
 settings = { workspace = true, features = ["test-support"] }
 task.workspace = true
+theme.workspace = true
+theme_settings.workspace = true
 tree-sitter-md.workspace = true
 unindent.workspace = true
 workspace = { workspace = true, features = ["test-support"] }
 zlog.workspace = true
 
-[package.metadata.cargo-shear]
-ignored = ["component", "remote_connection", "tracing"]
+[target.'cfg(not(any(target_os = "macos", target_os = "windows")))'.dependencies]
+sys-locale.workspace = true

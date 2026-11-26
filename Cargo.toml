@@ -1,37 +1,25 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/activity_indicator",
     "crates/askpass",
     "crates/assets",
-    "crates/auto_update",
-    "crates/auto_update_ui",
     "crates/buffer_diff",
-    "crates/call_hierarchy",
     "crates/cli",
     "crates/client",
     "crates/clock",
     "crates/collections",
-    "crates/command_palette",
-    "crates/command_palette_hooks",
     "crates/component",
     "crates/credentials_provider",
     "crates/db",
-    "crates/dev_container",
-    "crates/diagnostics",
     "crates/editor",
-    "crates/encoding_selector",
     "crates/env_var",
     "crates/extension",
     "crates/extension_api",
     "crates/extension_cli",
     "crates/extension_host",
-    "crates/extension_suggest",
-    "crates/extensions_ui",
     "crates/feature_flags",
     "crates/feature_flags_macros",
     "crates/file_content",
-    "crates/file_finder",
     "crates/file_icons",
     "crates/fs",
     "crates/fuzzy",
@@ -39,9 +27,7 @@ members = [
     "crates/git",
     "crates/git_hosting_providers",
     "crates/git_ui",
-    "crates/git_ui_core",
     "crates/github_releases",
-    "crates/go_to_line",
     "crates/gpui",
     "crates/gpui_linux",
     "crates/gpui_macros",
@@ -53,99 +39,60 @@ members = [
     "crates/grammars",
     "crates/http_client",
     "crates/http_client_tls",
-    "crates/http_proxy",
     "crates/icons",
-    "crates/image_viewer",
-    "crates/install_cli",
     "crates/json_schema_store",
-    "crates/keymap_editor",
     "crates/language",
     "crates/language_core",
     "crates/language_detection",
     "crates/language_extension",
-    "crates/language_selector",
-    "crates/language_tools",
     "crates/languages",
-    "crates/line_ending_selector",
     "crates/lsp",
-    "crates/lsp_command_selector",
-    "crates/lsp_locations",
     "crates/markdown",
-    "crates/markdown_preview",
     "crates/menu",
     "crates/migrator",
     "crates/multi_buffer",
     "crates/net",
     "crates/node_runtime",
-    "crates/notifications",
-    "crates/open_path_prompt",
-    "crates/outline",
-    "crates/outline_panel",
     "crates/path",
     "crates/paths",
     "crates/picker",
-    "crates/picker_preview",
-    "crates/platform_title_bar",
     "crates/prettier",
     "crates/project",
     "crates/project_panel",
-    "crates/project_symbols",
-    "crates/project_bookmarks",
     "crates/proto",
-    "crates/recent_projects",
     "crates/refineable",
     "crates/refineable/derive_refineable",
     "crates/release_channel",
     "crates/remote",
-    "crates/remote_connection",
     "crates/remote_server",
     "crates/reqwest_client",
     "crates/rope",
     "crates/rpc",
-    "crates/sandbox",
-    "crates/sandbox_linux",
     "crates/scheduler",
-    "crates/search",
     "crates/session",
     "crates/settings",
     "crates/settings_content",
     "crates/settings_json",
     "crates/settings_macros",
-    "crates/settings_profile_selector",
-    "crates/settings_ui",
     "crates/snippet",
     "crates/snippet_provider",
-    "crates/snippets_ui",
     "crates/sqlez",
     "crates/sqlez_macros",
     "crates/sum_tree",
-    "crates/svg_preview",
     "crates/syntax_theme",
-    "crates/system_specs",
-    "crates/tab_switcher",
-    "crates/tabular_data_preview",
     "crates/task",
-    "crates/tasks_ui",
     "crates/terminal",
-    "crates/terminal_view",
     "crates/text",
     "crates/theme",
-    "crates/theme_extension",
-    "crates/theme_selector",
     "crates/theme_settings",
-    "crates/time_format",
-    "crates/title_bar",
-    "crates/toolchain_selector",
     "crates/ui",
     "crates/ui_input",
     "crates/ui_macros",
-    "crates/ui_prompt",
     "crates/util",
     "crates/util_macros",
     "crates/vim",
     "crates/vim_mode_setting",
     "crates/watch",
-    "crates/which_key",
     "crates/workspace",
     "crates/worktree",
     "crates/zed",
@@ -153,7 +100,6 @@ members = [
     "crates/zed_credentials_provider",
     "crates/zed_env_vars",
     "crates/zlog",
-    "crates/zlog_settings",
     "crates/ztracing",
     "crates/ztracing_macro",
 
@@ -182,36 +128,24 @@ edition = "2024"
 # Workspace member crates
 #
 
-activity_indicator = { path = "crates/activity_indicator" }
 askpass = { path = "crates/askpass" }
 assets = { path = "crates/assets" }
-auto_update = { path = "crates/auto_update" }
-auto_update_ui = { path = "crates/auto_update_ui" }
 buffer_diff = { path = "crates/buffer_diff" }
-call_hierarchy = { path = "crates/call_hierarchy" }
 cli = { path = "crates/cli", default-features = false }
 client = { path = "crates/client" }
 clock = { path = "crates/clock" }
 collections = { path = "crates/collections", version = "0.1.0" }
-command_palette = { path = "crates/command_palette" }
-command_palette_hooks = { path = "crates/command_palette_hooks" }
 component = { path = "crates/component" }
 credentials_provider = { path = "crates/credentials_provider" }
 db = { path = "crates/db" }
 derive_refineable = { path = "crates/refineable/derive_refineable" }
-dev_container = { path = "crates/dev_container" }
-diagnostics = { path = "crates/diagnostics" }
 editor = { path = "crates/editor" }
-encoding_selector = { path = "crates/encoding_selector" }
 env_var = { path = "crates/env_var" }
 extension = { path = "crates/extension" }
 extension_host = { path = "crates/extension_host" }
-extension_suggest = { path = "crates/extension_suggest" }
-extensions_ui = { path = "crates/extensions_ui" }
 feature_flags = { path = "crates/feature_flags" }
 feature_flags_macros = { path = "crates/feature_flags_macros" }
 file_content = { path = "crates/file_content" }
-file_finder = { path = "crates/file_finder" }
 file_icons = { path = "crates/file_icons" }
 fs = { path = "crates/fs" }
 fuzzy = { path = "crates/fuzzy" }
@@ -219,9 +153,7 @@ fuzzy_nucleo = { path = "crates/fuzzy_nucleo" }
 git = { path = "crates/git" }
 git_hosting_providers = { path = "crates/git_hosting_providers" }
 git_ui = { path = "crates/git_ui" }
-git_ui_core = { path = "crates/git_ui_core" }
 github_releases = { path = "crates/github_releases" }
-go_to_line = { path = "crates/go_to_line" }
 gpui = { path = "crates/gpui", default-features = false }
 gpui_linux = { path = "crates/gpui_linux", default-features = false }
 gpui_macros = { path = "crates/gpui_macros" }
@@ -233,105 +165,65 @@ gpui_wgpu = { path = "crates/gpui_wgpu" }
 grammars = { path = "crates/grammars" }
 http_client = { path = "crates/http_client" }
 http_client_tls = { path = "crates/http_client_tls" }
-http_proxy = { path = "crates/http_proxy" }
 icons = { path = "crates/icons" }
-image_viewer = { path = "crates/image_viewer" }
-install_cli = { path = "crates/install_cli" }
 json_schema_store = { path = "crates/json_schema_store" }
-keymap_editor = { path = "crates/keymap_editor" }
 language = { path = "crates/language" }
 language_core = { path = "crates/language_core" }
 language_detection = { path = "crates/language_detection" }
 language_extension = { path = "crates/language_extension" }
-language_selector = { path = "crates/language_selector" }
-language_tools = { path = "crates/language_tools" }
 languages = { path = "crates/languages" }
-line_ending_selector = { path = "crates/line_ending_selector" }
 lsp = { path = "crates/lsp" }
-lsp_command_selector = { path = "crates/lsp_command_selector" }
-lsp_locations = { path = "crates/lsp_locations" }
 markdown = { path = "crates/markdown" }
-markdown_preview = { path = "crates/markdown_preview" }
 menu = { path = "crates/menu" }
 migrator = { path = "crates/migrator" }
 multi_buffer = { path = "crates/multi_buffer" }
 net = { path = "crates/net" }
 node_runtime = { path = "crates/node_runtime" }
-notifications = { path = "crates/notifications" }
-open_path_prompt = { path = "crates/open_path_prompt" }
-outline = { path = "crates/outline" }
-outline_panel = { path = "crates/outline_panel" }
 path = { path = "crates/path" }
 paths = { path = "crates/paths" }
 picker = { path = "crates/picker" }
-picker_preview = { path = "crates/picker_preview" }
-platform_title_bar = { path = "crates/platform_title_bar" }
 prettier = { path = "crates/prettier" }
 project = { path = "crates/project" }
 project_panel = { path = "crates/project_panel" }
-project_symbols = { path = "crates/project_symbols" }
-project_bookmarks = { path = "crates/project_bookmarks" }
 proto = { path = "crates/proto" }
-recent_projects = { path = "crates/recent_projects" }
 refineable = { path = "crates/refineable" }
 release_channel = { path = "crates/release_channel" }
 remote = { path = "crates/remote" }
-remote_connection = { path = "crates/remote_connection" }
 remote_server = { path = "crates/remote_server" }
 reqwest_client = { path = "crates/reqwest_client" }
 rope = { path = "crates/rope" }
 rpc = { path = "crates/rpc" }
-sandbox = { path = "crates/sandbox" }
-sandbox_linux = { path = "crates/sandbox_linux" }
 scheduler = { path = "crates/scheduler" }
-search = { path = "crates/search" }
 session = { path = "crates/session" }
 settings = { path = "crates/settings" }
 settings_content = { path = "crates/settings_content" }
 settings_json = { path = "crates/settings_json", default-features = false }
 settings_macros = { path = "crates/settings_macros" }
-settings_profile_selector = { path = "crates/settings_profile_selector" }
-settings_ui = { path = "crates/settings_ui" }
 snippet = { path = "crates/snippet" }
 snippet_provider = { path = "crates/snippet_provider" }
-snippets_ui = { path = "crates/snippets_ui" }
 sqlez = { path = "crates/sqlez" }
 sqlez_macros = { path = "crates/sqlez_macros" }
 sum_tree = { path = "crates/sum_tree" }
-svg_preview = { path = "crates/svg_preview" }
 syntax_theme = { path = "crates/syntax_theme" }
-system_specs = { path = "crates/system_specs" }
-tab_switcher = { path = "crates/tab_switcher" }
-tabular_data_preview = { path = "crates/tabular_data_preview"}
 task = { path = "crates/task" }
-tasks_ui = { path = "crates/tasks_ui" }
 terminal = { path = "crates/terminal" }
-terminal_view = { path = "crates/terminal_view" }
 text = { path = "crates/text" }
 theme = { path = "crates/theme" }
-theme_extension = { path = "crates/theme_extension" }
-theme_selector = { path = "crates/theme_selector" }
 theme_settings = { path = "crates/theme_settings" }
-time_format = { path = "crates/time_format" }
-title_bar = { path = "crates/title_bar" }
-toolchain_selector = { path = "crates/toolchain_selector" }
 ui = { path = "crates/ui" }
 ui_input = { path = "crates/ui_input" }
 ui_macros = { path = "crates/ui_macros" }
-ui_prompt = { path = "crates/ui_prompt" }
 util = { path = "crates/util" }
 util_macros = { path = "crates/util_macros" }
 vim = { path = "crates/vim" }
 vim_mode_setting = { path = "crates/vim_mode_setting" }
 watch = { path = "crates/watch" }
-which_key = { path = "crates/which_key" }
 workspace = { path = "crates/workspace" }
 worktree = { path = "crates/worktree" }
 zed_actions = { path = "crates/zed_actions" }
 zed_credentials_provider = { path = "crates/zed_credentials_provider" }
 zed_env_vars = { path = "crates/zed_env_vars" }
 zlog = { path = "crates/zlog" }
-zlog_settings = { path = "crates/zlog_settings" }
 ztracing = { path = "crates/ztracing" }
 ztracing_macro = { path = "crates/ztracing_macro" }
 
@@ -667,32 +559,20 @@ wasmtime-environ = { opt-level = 3 }
 wasmtime-internal-cranelift = { opt-level = 3 }
 serde_json = { opt-level = 3 }
 # Build single-source-file crates with cg=1 as it helps make `cargo build` of a whole workspace a bit faster
-activity_indicator = { codegen-units = 1 }
 assets = { codegen-units = 1 }
 collections = { codegen-units = 1 }
-command_palette = { codegen-units = 1 }
-command_palette_hooks = { codegen-units = 1 }
 feature_flags = { codegen-units = 1 }
 file_content = { codegen-units = 1 }
 file_icons = { codegen-units = 1 }
-image_viewer = { codegen-units = 1 }
-install_cli = { codegen-units = 1 }
 json_schema_store = { codegen-units = 1 }
 menu = { codegen-units = 1 }
-notifications = { codegen-units = 1 }
-outline = { codegen-units = 1 }
 paths = { codegen-units = 1 }
 prettier = { codegen-units = 1 }
-project_symbols = { codegen-units = 1 }
-project_bookmarks = { codegen-units = 1 }
 refineable = { codegen-units = 1 }
 release_channel = { codegen-units = 1 }
 reqwest_client = { codegen-units = 1 }
 session = { codegen-units = 1 }
 snippet = { codegen-units = 1 }
-snippets_ui = { codegen-units = 1 }
-theme_selector = { codegen-units = 1 }
-time_format = { codegen-units = 1 }
 ui_input = { codegen-units = 1 }
 zed_actions = { codegen-units = 1 }
 

@@ -174,26 +174,26 @@ fn run_visual_tests(project_path: PathBuf, update_baseline: bool) -> Result<()> 
         theme_settings::init(theme::LoadThemes::JustBase, cx);
         workspace::init(app_state.clone(), cx);
         release_channel::init(semver::Version::new(0, 0, 0), cx);
-        command_palette::init(cx);
+        picker::command_palette::init(cx);
         editor::init(cx);
-        title_bar::init(cx);
+        project_panel::title_bar::init(cx);
         project_panel::init(cx);
-        outline_panel::init(cx);
-        terminal_view::init(cx);
-        image_viewer::init(cx);
-        search::init(cx);
-        lsp_locations::init(cx);
+        project_panel::outline_panel::init(cx);
+        project_panel::terminal_view::init(cx);
+        crate::image_viewer::init(cx);
+        picker::search::init(cx);
+        crate::lsp_locations::init(cx);
         cx.set_global(workspace::PaneSearchBarCallbacks {
             setup_search_bar: |languages, toolbar, window, cx| {
-                let search_bar = cx.new(|cx| search::BufferSearchBar::new(languages, window, cx));
+                let search_bar = cx.new(|cx| picker::search::BufferSearchBar::new(languages, window, cx));
                 toolbar.update(cx, |toolbar, cx| {
                     toolbar.add_item(search_bar, window, cx);
                 });
             },
-            wrap_div_with_search_actions: search::buffer_search::register_pane_search_actions,
+            wrap_div_with_search_actions: picker::search::buffer_search::register_pane_search_actions,
         });
         git_ui::init(cx);
-        settings_ui::init(cx);
+        project_panel::settings_ui::init(cx);
 
         // Load default keymaps so tooltips can show keybindings like "f9" for ToggleBreakpoint
         // We load a minimal set of editor keybindings needed for visual tests

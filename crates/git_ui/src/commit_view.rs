@@ -860,7 +860,7 @@ impl CommitView {
             .unwrap_or_else(|_| time::OffsetDateTime::now_utc());
         let date_string = crate::git_timestamp::format_git_timestamp(
             commit_date,
-            time_format::TimestampFormat::MediumAbsolute,
+            crate::time_format::TimestampFormat::MediumAbsolute,
             cx,
         );
 

@@ -2,7 +2,7 @@ use gpui::App;
 use project::project_settings::{GitDateFormat, ProjectSettings};
 use settings::{GitDateStyle, Settings};
 use time::{OffsetDateTime, UtcOffset};
-use time_format::TimestampFormat;
+use crate::time_format::TimestampFormat;
 
 pub(crate) fn format_git_timestamp(
     timestamp: OffsetDateTime,
@@ -63,7 +63,7 @@ fn format_timestamp(
     {
         return timestamp;
     }
-    time_format::format_localized_timestamp(timestamp, reference, offset, format)
+    crate::time_format::format_localized_timestamp(timestamp, reference, offset, format)
 }
 
 #[cfg(test)]
@@ -107,7 +107,7 @@ mod tests {
     fn relative_dates_ignore_absolute_format() {
         let timestamp = datetime!(2024-06-08 23:45:12 UTC);
         let reference = timestamp + time::Duration::days(3);
-        let expected = time_format::format_localized_timestamp(
+        let expected = crate::time_format::format_localized_timestamp(
             timestamp,
             reference,
             UtcOffset::UTC,
@@ -149,7 +149,7 @@ mod tests {
                         fallback,
                         &GitDateFormat::parse(format)
                     ),
-                    time_format::format_localized_timestamp(
+                    crate::time_format::format_localized_timestamp(
                         timestamp,
                         reference,
                         UtcOffset::UTC,

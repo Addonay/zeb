@@ -27,7 +27,7 @@ use workspace::notifications::DetachAndPromptErr;
 use workspace::{ModalView, Workspace};
 
 use crate::branch_picker;
-use git_ui_core::notifications::show_error_toast;
+use crate::git_ui_core::notifications::show_error_toast;
 
 actions!(
     branch_picker,
@@ -1684,7 +1684,7 @@ impl PickerDelegate for BranchListDelegate {
                     );
                     let absolute_time = crate::git_timestamp::format_git_timestamp(
                         commit_time,
-                        time_format::TimestampFormat::EnhancedAbsolute,
+                        crate::time_format::TimestampFormat::EnhancedAbsolute,
                         cx,
                     );
                     let author = commit.author_name.clone();

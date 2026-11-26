@@ -12,6 +12,14 @@ workspace = true
 path = "src/extension_host.rs"
 doctest = false
 
+[[bench]]
+name = "extension_compilation_benchmark"
+harness = false
+
+[package.metadata.cargo-shear]
+ignored = ["tracing"]
+
+
 [features]
 test-support = []
 
@@ -36,8 +44,8 @@ moka.workspace = true
 node_runtime.workspace = true
 paths.workspace = true
 project.workspace = true
-remote.workspace = true
 release_channel.workspace = true
+remote.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -45,13 +53,15 @@ serde_json_lenient.workspace = true
 settings.workspace = true
 task.workspace = true
 tempfile.workspace = true
+theme.workspace = true
+theme_settings.workspace = true
 toml = { workspace = true, features = ["display"] }
 tracing.workspace = true
 url.workspace = true
 util.workspace = true
 wasmparser.workspace = true
-wasmtime-wasi.workspace = true
 wasmtime.workspace = true
+wasmtime-wasi.workspace = true
 ztracing.workspace = true
 
 [dev-dependencies]
@@ -67,12 +77,4 @@ remote = { workspace = true, features = ["test-support"] }
 reqwest_client.workspace = true
 theme = { workspace = true, features = ["test-support"] }
 theme_settings.workspace = true
-theme_extension.workspace = true
 zlog.workspace = true
-
-[[bench]]
-name = "extension_compilation_benchmark"
-harness = false
-
-[package.metadata.cargo-shear]
-ignored = ["tracing"]

@@ -13,26 +13,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "activity_indicator"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "auto_update",
- "editor",
- "extension_host",
- "fs",
- "futures 0.3.34",
- "gpui",
- "language",
- "project",
- "proto",
- "smallvec",
- "ui",
- "util",
- "workspace",
-]
-
-[[package]]
 name = "addr2line"
 version = "0.25.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -670,59 +650,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "auto_update"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "client",
- "clock",
- "ctor",
- "db",
- "futures 0.3.34",
- "futures-lite",
- "gpui",
- "http_client",
- "log",
- "parking_lot",
- "paths",
- "release_channel",
- "semver",
- "serde",
- "serde_json",
- "settings",
- "smol",
- "tempfile",
- "util",
- "which",
- "workspace",
- "zlog",
-]
-
-[[package]]
-name = "auto_update_ui"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "auto_update",
- "client",
- "db",
- "editor",
- "gpui",
- "markdown_preview",
- "project",
- "release_channel",
- "semver",
- "serde",
- "serde_json",
- "settings",
- "smol",
- "ui",
- "util",
- "workspace",
- "zed_actions",
-]
-
-[[package]]
 name = "autocfg"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1091,32 +1018,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "call_hierarchy"
-version = "0.1.0"
-dependencies = [
- "editor",
- "futures 0.3.34",
- "fuzzy",
- "gpui",
- "language",
- "log",
- "lsp",
- "menu",
- "picker",
- "project",
- "proto",
- "serde_json",
- "settings",
- "theme",
- "theme_settings",
- "tree-sitter-rust",
- "ui",
- "util",
- "workspace",
- "zed_actions",
-]
-
-[[package]]
 name = "calloop"
 version = "0.14.3"
 source = "git+https://github.com/zed-industries/calloop?rev=3759371fee14c40066d64777e2a36b6ffcc22590#3759371fee14c40066d64777e2a36b6ffcc22590"
@@ -1474,45 +1375,6 @@ checksum = "f849b92c694fe237ecd8fafd1ba0df7ae0d45c1df6daeb7f68ed4220d51640bd"
 dependencies = [
  "nix",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "command_palette"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "client",
- "command_palette_hooks",
- "db",
- "editor",
- "fuzzy_nucleo",
- "go_to_line",
- "gpui",
- "language",
- "log",
- "menu",
- "picker",
- "postage",
- "project",
- "serde",
- "settings",
- "theme",
- "theme_settings",
- "time",
- "ui",
- "util",
- "workspace",
- "zed_actions",
-]
-
-[[package]]
-name = "command_palette_hooks"
-version = "0.1.0"
-dependencies = [
- "collections",
- "derive_more",
- "gpui",
- "workspace",
 ]
 
 [[package]]
@@ -2129,71 +1991,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "dev_container"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-tar",
- "async-trait",
- "env_logger 0.11.8",
- "fs",
- "futures 0.3.34",
- "gpui",
- "http",
- "http_client",
- "indoc",
- "log",
- "menu",
- "picker",
- "project",
- "regex",
- "serde",
- "serde_json",
- "serde_json_lenient",
- "serde_yaml_ng",
- "settings",
- "shlex",
- "ui",
- "util",
- "walkdir",
- "workspace",
- "worktree",
- "yaml-rust2",
-]
-
-[[package]]
-name = "diagnostics"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "collections",
- "ctor",
- "editor",
- "futures-lite",
- "gpui",
- "indoc",
- "itertools 0.14.0",
- "language",
- "log",
- "lsp",
- "markdown",
- "pretty_assertions",
- "project",
- "rand 0.9.4",
- "serde_json",
- "settings",
- "text",
- "theme",
- "theme_settings",
- "ui",
- "unindent",
- "util",
- "workspace",
- "zed_actions",
- "zlog",
-]
-
-[[package]]
 name = "dialoguer"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2522,22 +2319,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "encoding_selector"
-version = "0.1.0"
-dependencies = [
- "editor",
- "encoding_rs",
- "fuzzy",
- "gpui",
- "language",
- "picker",
- "project",
- "ui",
- "util",
- "workspace",
-]
-
-[[package]]
 name = "endi"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2860,7 +2641,6 @@ dependencies = [
  "task",
  "tempfile",
  "theme",
- "theme_extension",
  "theme_settings",
  "toml 0.9.8",
  "tracing",
@@ -2871,52 +2651,6 @@ dependencies = [
  "wasmtime-wasi",
  "zlog",
  "ztracing",
-]
-
-[[package]]
-name = "extension_suggest"
-version = "0.1.0"
-dependencies = [
- "path",
-]
-
-[[package]]
-name = "extensions_ui"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "collections",
- "command_palette_hooks",
- "component",
- "db",
- "editor",
- "extension",
- "extension_host",
- "extension_suggest",
- "fs",
- "fuzzy",
- "git",
- "gpui",
- "http_client",
- "language",
- "log",
- "markdown",
- "paths",
- "picker",
- "project",
- "release_channel",
- "schemars",
- "semver",
- "serde",
- "serde_json",
- "settings",
- "strum",
- "theme_settings",
- "ui",
- "util",
- "vim_mode_setting",
- "workspace",
- "zed_actions",
 ]
 
 [[package]]
@@ -2988,39 +2722,6 @@ dependencies = [
  "chardetng",
  "encoding_rs",
  "futures-lite",
-]
-
-[[package]]
-name = "file_finder"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "collections",
- "ctor",
- "editor",
- "file_icons",
- "futures 0.3.34",
- "fuzzy_nucleo",
- "gpui",
- "language",
- "menu",
- "open_path_prompt",
- "picker",
- "picker_preview",
- "pretty_assertions",
- "project",
- "release_channel",
- "remote",
- "remote_server",
- "serde_json",
- "settings",
- "theme",
- "theme_settings",
- "ui",
- "util",
- "workspace",
- "zed_actions",
- "zlog",
 ]
 
 [[package]]
@@ -3618,7 +3319,6 @@ dependencies = [
  "fuzzy",
  "fuzzy_nucleo",
  "git",
- "git_ui_core",
  "gpui",
  "indoc",
  "itertools 0.14.0",
@@ -3627,27 +3327,26 @@ dependencies = [
  "markdown",
  "menu",
  "multi_buffer",
- "notifications",
  "picker",
  "pretty_assertions",
  "project",
+ "proto",
  "rand 0.9.4",
  "release_channel",
- "remote_connection",
+ "remote",
  "schemars",
- "search",
  "serde",
  "serde_json",
  "settings",
  "smallvec",
  "strum",
+ "sys-locale",
  "sysinfo",
  "task",
  "terminal",
  "theme",
  "theme_settings",
  "time",
- "time_format",
  "tracing",
  "tree-sitter-md",
  "ui",
@@ -3655,48 +3354,6 @@ dependencies = [
  "unicode-width 0.2.2",
  "unindent",
  "url",
- "util",
- "watch",
- "workspace",
- "zed_actions",
- "zlog",
- "ztracing",
-]
-
-[[package]]
-name = "git_ui_core"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "askpass",
- "buffer_diff",
- "collections",
- "db",
- "editor",
- "fs",
- "futures 0.3.34",
- "fuzzy",
- "git",
- "gpui",
- "language",
- "log",
- "menu",
- "notifications",
- "picker",
- "project",
- "proto",
- "rand 0.9.4",
- "remote",
- "remote_connection",
- "serde",
- "serde_json",
- "settings",
- "task",
- "terminal",
- "theme",
- "theme_settings",
- "ui",
- "unindent",
  "util",
  "watch",
  "workspace",
@@ -3786,27 +3443,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2c4ee00b289aba7a9e5306d57c2d05499b2e5dc427f84ac708bd2c090212cf3e"
 dependencies = [
  "gl_generator",
-]
-
-[[package]]
-name = "go_to_line"
-version = "0.1.0"
-dependencies = [
- "editor",
- "gpui",
- "indoc",
- "language",
- "menu",
- "multi_buffer",
- "project",
- "rope",
- "serde_json",
- "settings",
- "text",
- "theme",
- "ui",
- "util",
- "workspace",
 ]
 
 [[package]]
@@ -4299,22 +3935,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "http_proxy"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "futures 0.3.34",
- "httparse",
- "idna",
- "log",
- "percent-encoding",
- "proxyvars",
- "thiserror 2.0.21",
- "url",
-]
-
-[[package]]
 name = "httparse"
 version = "1.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4625,28 +4245,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "image_viewer"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "db",
- "editor",
- "file_icons",
- "fs",
- "gpui",
- "language",
- "log",
- "menu",
- "project",
- "settings",
- "theme",
- "theme_settings",
- "ui",
- "util",
- "workspace",
-]
-
-[[package]]
 name = "imagesize"
 version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4747,20 +4345,6 @@ checksum = "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01"
 dependencies = [
  "block-padding",
  "generic-array",
-]
-
-[[package]]
-name = "install_cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "client",
- "gpui",
- "log",
- "release_channel",
- "smol",
- "util",
- "workspace",
 ]
 
 [[package]]
@@ -5032,41 +4616,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "keymap_editor"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "collections",
- "command_palette",
- "db",
- "editor",
- "fs",
- "fuzzy",
- "gpui",
- "itertools 0.14.0",
- "json_schema_store",
- "language",
- "log",
- "menu",
- "notifications",
- "paths",
- "project",
- "search",
- "serde_json",
- "settings",
- "tempfile",
- "theme",
- "theme_settings",
- "tree-sitter-json",
- "tree-sitter-rust",
- "ui",
- "ui_input",
- "util",
- "workspace",
- "zed_actions",
-]
-
-[[package]]
 name = "khronos-egl"
 version = "6.0.0"
 source = "git+https://github.com/zed-industries/khronos-egl?rev=42214b36347b108fd9630ca6254b96dde59e04fe#42214b36347b108fd9630ca6254b96dde59e04fe"
@@ -5243,59 +4792,6 @@ dependencies = [
  "tracing",
  "util",
  "ztracing",
-]
-
-[[package]]
-name = "language_selector"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "editor",
- "file_icons",
- "fuzzy",
- "gpui",
- "language",
- "open_path_prompt",
- "picker",
- "project",
- "serde_json",
- "settings",
- "ui",
- "util",
- "workspace",
-]
-
-[[package]]
-name = "language_tools"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "client",
- "collections",
- "command_palette_hooks",
- "editor",
- "futures 0.3.34",
- "gpui",
- "itertools 0.14.0",
- "language",
- "lsp",
- "menu",
- "path",
- "project",
- "proto",
- "release_channel",
- "semver",
- "serde_json",
- "settings",
- "sysinfo",
- "theme",
- "theme_settings",
- "tree-sitter",
- "ui",
- "util",
- "workspace",
- "zed_actions",
- "zlog",
 ]
 
 [[package]]
@@ -5477,19 +4973,6 @@ dependencies = [
  "cc",
  "pkg-config",
  "vcpkg",
-]
-
-[[package]]
-name = "line_ending_selector"
-version = "0.1.0"
-dependencies = [
- "editor",
- "gpui",
- "language",
- "picker",
- "project",
- "ui",
- "workspace",
 ]
 
 [[package]]
@@ -5703,54 +5186,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lsp_command_selector"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "editor",
- "futures 0.3.34",
- "fuzzy",
- "gpui",
- "language",
- "log",
- "lsp",
- "menu",
- "picker",
- "project",
- "serde_json",
- "settings",
- "ui",
- "util",
- "workspace",
- "zlog",
-]
-
-[[package]]
-name = "lsp_locations"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "collections",
- "editor",
- "file_icons",
- "fuzzy",
- "gpui",
- "indoc",
- "language",
- "log",
- "lsp",
- "picker",
- "picker_preview",
- "project",
- "settings",
- "text",
- "theme_settings",
- "ui",
- "util",
- "workspace",
-]
-
-[[package]]
 name = "lyon_extra"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5847,31 +5282,6 @@ dependencies = [
  "theme_settings",
  "ui",
  "util",
-]
-
-[[package]]
-name = "markdown_preview"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "buffer_diff",
- "db",
- "editor",
- "fs",
- "gpui",
- "language",
- "log",
- "markdown",
- "project",
- "serde_json",
- "settings",
- "theme",
- "theme_settings",
- "ui",
- "urlencoding",
- "util",
- "workspace",
- "zed_actions",
 ]
 
 [[package]]
@@ -6273,24 +5683,6 @@ name = "noop_proc_macro"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0676bb32a98c1a483ce53e500a81ad9c3d5b3f7c920c28c24e9cb0980d0b5bc8"
-
-[[package]]
-name = "notifications"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "client",
- "component",
- "futures-lite",
- "gpui",
- "rpc",
- "sum_tree",
- "time",
- "ui",
- "util",
- "workspace",
- "zed_actions",
-]
 
 [[package]]
 name = "notify"
@@ -6711,30 +6103,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "open_path_prompt"
-version = "0.1.0"
-dependencies = [
- "clock",
- "editor",
- "file_icons",
- "futures 0.3.34",
- "fuzzy",
- "gpui",
- "menu",
- "picker",
- "project",
- "rpc",
- "serde",
- "serde_json",
- "settings",
- "theme",
- "theme_settings",
- "ui",
- "util",
- "workspace",
-]
-
-[[package]]
 name = "openssl-probe"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6774,67 +6142,6 @@ checksum = "9aa2b01e1d916879f73a53d01d1d6cee68adbb31d6d9177a8cfce093cced1d50"
 dependencies = [
  "futures-core",
  "pin-project-lite",
-]
-
-[[package]]
-name = "outline"
-version = "0.1.0"
-dependencies = [
- "editor",
- "futures 0.3.34",
- "fuzzy_nucleo",
- "gpui",
- "indoc",
- "language",
- "lsp",
- "menu",
- "picker",
- "picker_preview",
- "project",
- "rope",
- "serde_json",
- "settings",
- "theme",
- "ui",
- "util",
- "workspace",
- "zed_actions",
-]
-
-[[package]]
-name = "outline_panel"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-channel 2.5.0",
- "buffer_diff",
- "collections",
- "db",
- "editor",
- "file_icons",
- "futures 0.3.34",
- "fuzzy",
- "git",
- "gpui",
- "language",
- "log",
- "lsp",
- "menu",
- "outline",
- "pretty_assertions",
- "project",
- "search",
- "serde",
- "serde_json",
- "settings",
- "smallvec",
- "theme",
- "theme_settings",
- "ui",
- "util",
- "workspace",
- "worktree",
- "zed_actions",
 ]
 
 [[package]]
@@ -7479,43 +6786,68 @@ dependencies = [
 name = "picker"
 version = "0.1.0"
 dependencies = [
+ "any_vec",
  "anyhow",
+ "askpass",
+ "bitflags 2.13.1",
+ "client",
+ "clock",
+ "collections",
+ "component",
+ "ctor",
  "db",
+ "derive_more",
  "editor",
+ "file_icons",
+ "fs",
+ "futures 0.3.34",
+ "futures-lite",
+ "fuzzy",
+ "fuzzy_nucleo",
  "gpui",
+ "http_client",
+ "indoc",
+ "itertools 0.14.0",
  "language",
+ "log",
+ "lsp",
+ "markdown",
  "menu",
+ "multi_buffer",
+ "parking_lot",
+ "paths",
+ "postage",
+ "pretty_assertions",
  "project",
+ "proto",
+ "regex",
+ "release_channel",
+ "remote",
+ "rope",
+ "rpc",
  "schemars",
+ "semver",
  "serde",
  "serde_json",
  "settings",
+ "smol",
+ "sum_tree",
+ "tempfile",
+ "text",
  "theme",
  "theme_settings",
+ "time",
+ "tracing",
  "ui",
  "ui_input",
+ "unindent",
  "util",
+ "util_macros",
+ "which",
  "workspace",
  "zed_actions",
-]
-
-[[package]]
-name = "picker_preview"
-version = "0.1.0"
-dependencies = [
- "editor",
- "gpui",
- "language",
- "multi_buffer",
- "picker",
- "project",
- "rope",
- "settings",
- "theme",
- "theme_settings",
- "ui",
- "util",
- "workspace",
+ "zlog",
+ "ztracing",
 ]
 
 [[package]]
@@ -7593,21 +6925,6 @@ name = "pkg-config"
 version = "0.3.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7edddbd0b52d732b21ad9a5fab5c704c14cd949e5e9a1ec5929a24fded1b904c"
-
-[[package]]
-name = "platform_title_bar"
-version = "0.1.0"
-dependencies = [
- "gpui",
- "project",
- "settings",
- "smallvec",
- "theme",
- "theme_settings",
- "ui",
- "workspace",
- "zed_actions",
-]
 
 [[package]]
 name = "plotters"
@@ -7958,93 +7275,114 @@ dependencies = [
 ]
 
 [[package]]
-name = "project_bookmarks"
-version = "0.1.0"
-dependencies = [
- "editor",
- "futures 0.3.34",
- "fuzzy_nucleo",
- "gpui",
- "language",
- "menu",
- "picker",
- "picker_preview",
- "project",
- "serde_json",
- "text",
- "theme",
- "theme_settings",
- "ui",
- "util",
- "workspace",
- "zlog",
-]
-
-[[package]]
 name = "project_panel"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "arrayvec",
+ "askpass",
+ "async-channel 2.5.0",
+ "async-recursion",
+ "async-tar",
+ "async-trait",
+ "base64 0.22.1",
+ "buffer_diff",
+ "chrono",
  "client",
  "collections",
+ "component",
+ "credentials_provider",
  "criterion",
+ "ctor",
+ "db",
+ "dirs",
  "editor",
+ "env_logger 0.11.8",
+ "extension",
+ "extension_host",
+ "feature_flags",
  "file_icons",
  "fs",
  "futures 0.3.34",
+ "futures-lite",
+ "fuzzy",
+ "fuzzy_nucleo",
  "git",
  "git_ui",
- "git_ui_core",
  "gpui",
+ "heck 0.5.0",
+ "http",
+ "http_client",
+ "httparse",
+ "icons",
+ "idna",
+ "indexmap",
+ "indoc",
  "itertools 0.14.0",
+ "json_schema_store",
  "language",
+ "languages",
  "log",
+ "lsp",
  "markdown",
- "markdown_preview",
  "menu",
- "notifications",
+ "multi_buffer",
+ "node_runtime",
+ "ordered-float",
+ "path",
+ "paths",
+ "percent-encoding",
+ "picker",
  "pretty_assertions",
  "project",
+ "proptest",
+ "proto",
+ "proxyvars",
+ "rand 0.9.4",
  "rayon",
+ "regex",
+ "release_channel",
+ "remote",
+ "remote_server",
+ "rope",
+ "rpc",
  "schemars",
+ "semver",
  "serde",
  "serde_json",
+ "serde_json_lenient",
+ "serde_yaml_ng",
  "settings",
+ "shellexpand",
+ "shlex",
  "smallvec",
- "svg_preview",
+ "strum",
+ "sysinfo",
+ "task",
  "tempfile",
+ "terminal",
+ "text",
  "theme",
  "theme_settings",
+ "thiserror 2.0.21",
+ "tree-sitter",
+ "tree-sitter-json",
+ "tree-sitter-rust",
+ "tree-sitter-typescript",
  "ui",
+ "ui_input",
+ "unindent",
+ "url",
+ "urlencoding",
  "util",
+ "vim_mode_setting",
+ "walkdir",
  "workspace",
  "worktree",
+ "yaml-rust2",
  "zed_actions",
-]
-
-[[package]]
-name = "project_symbols"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "editor",
- "futures 0.3.34",
- "fuzzy",
- "gpui",
- "language",
- "lsp",
- "ordered-float",
- "picker",
- "picker_preview",
- "project",
- "release_channel",
- "semver",
- "serde_json",
- "settings",
- "theme",
- "theme_settings",
- "util",
- "workspace",
+ "zed_credentials_provider",
+ "zlog",
 ]
 
 [[package]]
@@ -8556,48 +7894,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "recent_projects"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "askpass",
- "chrono",
- "db",
- "dev_container",
- "editor",
- "extension",
- "extension_host",
- "fs",
- "futures 0.3.34",
- "fuzzy_nucleo",
- "gpui",
- "http_client",
- "indoc",
- "language",
- "log",
- "menu",
- "node_runtime",
- "open_path_prompt",
- "ordered-float",
- "paths",
- "picker",
- "project",
- "release_channel",
- "remote",
- "remote_connection",
- "remote_server",
- "rpc",
- "semver",
- "serde_json",
- "settings",
- "ui",
- "util",
- "workspace",
- "worktree",
- "zed_actions",
-]
-
-[[package]]
 name = "redox_syscall"
 version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8732,30 +8028,6 @@ dependencies = [
  "thiserror 2.0.21",
  "util",
  "which",
-]
-
-[[package]]
-name = "remote_connection"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "askpass",
- "auto_update",
- "editor",
- "futures 0.3.34",
- "gpui",
- "log",
- "markdown",
- "menu",
- "release_channel",
- "remote",
- "semver",
- "settings",
- "theme",
- "theme_settings",
- "ui",
- "ui_input",
- "workspace",
 ]
 
 [[package]]
@@ -9209,34 +8481,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sandbox"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "futures 0.3.34",
- "gpui",
- "http_proxy",
- "libc",
- "log",
- "nix",
- "seccompiler",
- "tempfile",
-]
-
-[[package]]
-name = "sandbox_linux"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "libc",
- "log",
- "nix",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "schannel"
 version = "0.1.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9302,48 +8546,6 @@ name = "seahash"
 version = "4.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b"
-
-[[package]]
-name = "search"
-version = "0.1.0"
-dependencies = [
- "any_vec",
- "anyhow",
- "bitflags 2.13.1",
- "collections",
- "db",
- "editor",
- "file_icons",
- "fs",
- "futures 0.3.34",
- "gpui",
- "itertools 0.14.0",
- "language",
- "log",
- "lsp",
- "menu",
- "multi_buffer",
- "picker",
- "picker_preview",
- "pretty_assertions",
- "project",
- "proto",
- "regex",
- "serde_json",
- "settings",
- "smol",
- "text",
- "theme",
- "theme_settings",
- "tracing",
- "ui",
- "unindent",
- "util",
- "util_macros",
- "workspace",
- "zed_actions",
- "ztracing",
-]
 
 [[package]]
 name = "seccompiler"
@@ -9631,73 +8833,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "settings_profile_selector"
-version = "0.1.0"
-dependencies = [
- "editor",
- "fuzzy",
- "gpui",
- "menu",
- "picker",
- "project",
- "serde_json",
- "settings",
- "theme",
- "theme_settings",
- "ui",
- "workspace",
- "zed_actions",
-]
-
-[[package]]
-name = "settings_ui"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "client",
- "collections",
- "component",
- "credentials_provider",
- "editor",
- "extension",
- "extension_host",
- "feature_flags",
- "fs",
- "futures 0.3.34",
- "fuzzy",
- "gpui",
- "heck 0.5.0",
- "http_client",
- "http_proxy",
- "itertools 0.14.0",
- "language",
- "log",
- "menu",
- "paths",
- "picker",
- "platform_title_bar",
- "pretty_assertions",
- "project",
- "regex",
- "release_channel",
- "schemars",
- "search",
- "serde",
- "serde_json",
- "settings",
- "strum",
- "theme",
- "theme_settings",
- "ui",
- "ui_input",
- "url",
- "util",
- "workspace",
- "zed_actions",
- "zed_credentials_provider",
-]
-
-[[package]]
 name = "sha1"
 version = "0.10.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9928,23 +9063,6 @@ dependencies = [
  "serde_json_lenient",
  "snippet",
  "util",
-]
-
-[[package]]
-name = "snippets_ui"
-version = "0.1.0"
-dependencies = [
- "file_icons",
- "fuzzy",
- "gpui",
- "language",
- "open_path_prompt",
- "paths",
- "picker",
- "settings",
- "ui",
- "util",
- "workspace",
 ]
 
 [[package]]
@@ -10296,20 +9414,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0193cc4331cfd2f3d2011ef287590868599a2f33c3e69bc22c1a3d3acf9e02fb"
 
 [[package]]
-name = "svg_preview"
-version = "0.1.0"
-dependencies = [
- "file_icons",
- "gpui",
- "language",
- "multi_buffer",
- "project",
- "ui",
- "workspace",
- "zed_actions",
-]
-
-[[package]]
 name = "svgtypes"
 version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10426,66 +9530,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "system_specs"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "gpui",
- "human_bytes",
- "pciid-parser",
- "release_channel",
- "semver",
- "serde",
- "sysinfo",
-]
-
-[[package]]
-name = "tab_switcher"
-version = "0.1.0"
-dependencies = [
- "collections",
- "ctor",
- "editor",
- "fuzzy_nucleo",
- "gpui",
- "menu",
- "picker",
- "project",
- "schemars",
- "serde",
- "serde_json",
- "settings",
- "theme",
- "theme_settings",
- "ui",
- "util",
- "workspace",
- "zlog",
-]
-
-[[package]]
-name = "tabular_data_preview"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "editor",
- "fuzzy",
- "gpui",
- "indexmap",
- "log",
- "picker",
- "project",
- "proptest",
- "schemars",
- "serde",
- "serde_json",
- "text",
- "ui",
- "util",
- "workspace",
-]
-
-[[package]]
 name = "taffy"
 version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10526,36 +9570,6 @@ dependencies = [
  "sha2",
  "shellexpand",
  "util",
- "zed_actions",
-]
-
-[[package]]
-name = "tasks_ui"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "collections",
- "editor",
- "file_icons",
- "fuzzy",
- "gpui",
- "itertools 0.14.0",
- "language",
- "languages",
- "menu",
- "node_runtime",
- "picker",
- "project",
- "serde_json",
- "settings",
- "task",
- "tree-sitter",
- "tree-sitter-json",
- "tree-sitter-rust",
- "tree-sitter-typescript",
- "ui",
- "util",
- "workspace",
  "zed_actions",
 ]
 
@@ -10646,45 +9660,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "terminal_view"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-recursion",
- "collections",
- "db",
- "dirs",
- "editor",
- "futures 0.3.34",
- "gpui",
- "itertools 0.14.0",
- "language",
- "log",
- "menu",
- "pretty_assertions",
- "project",
- "regex",
- "release_channel",
- "remote",
- "rpc",
- "schemars",
- "semver",
- "serde",
- "serde_json",
- "settings",
- "shellexpand",
- "shlex",
- "task",
- "terminal",
- "theme",
- "theme_settings",
- "ui",
- "util",
- "workspace",
- "zed_actions",
-]
-
-[[package]]
 name = "text"
 version = "0.1.0"
 dependencies = [
@@ -10724,39 +9699,6 @@ dependencies = [
  "syntax_theme",
  "thiserror 2.0.21",
  "uuid",
-]
-
-[[package]]
-name = "theme_extension"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "extension",
- "fs",
- "gpui",
- "theme",
- "theme_settings",
-]
-
-[[package]]
-name = "theme_selector"
-version = "0.1.0"
-dependencies = [
- "editor",
- "fs",
- "fuzzy",
- "gpui",
- "log",
- "picker",
- "project",
- "serde_json",
- "settings",
- "theme",
- "theme_settings",
- "ui",
- "util",
- "workspace",
- "zed_actions",
 ]
 
 [[package]]
@@ -10862,14 +9804,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "time_format"
-version = "0.1.0"
-dependencies = [
- "sys-locale",
- "time",
-]
-
-[[package]]
 name = "tiny-keccak"
 version = "2.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10939,40 +9873,6 @@ name = "tinyvec_macros"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1f3ccbac311fea05f86f61904b462b55fb3df8837a366dfc601a0161d0532f20"
-
-[[package]]
-name = "title_bar"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "arrayvec",
- "auto_update",
- "chrono",
- "client",
- "db",
- "fs",
- "git_ui_core",
- "gpui",
- "icons",
- "path",
- "platform_title_bar",
- "project",
- "recent_projects",
- "remote",
- "remote_connection",
- "rpc",
- "schemars",
- "semver",
- "serde",
- "settings",
- "smallvec",
- "theme",
- "theme_settings",
- "ui",
- "util",
- "workspace",
- "zed_actions",
-]
 
 [[package]]
 name = "tokio"
@@ -11140,26 +10040,6 @@ name = "toml_writer"
 version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "df8b2b54733674ad286d16267dcfc7a71ed5c776e4ac7aa3c3e2561f7c637bf2"
-
-[[package]]
-name = "toolchain_selector"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "convert_case 0.11.0",
- "editor",
- "futures 0.3.34",
- "fuzzy",
- "gpui",
- "language",
- "menu",
- "open_path_prompt",
- "picker",
- "project",
- "ui",
- "util",
- "workspace",
-]
 
 [[package]]
 name = "topological-sort"
@@ -11620,20 +10500,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ui_prompt"
-version = "0.1.0"
-dependencies = [
- "gpui",
- "markdown",
- "menu",
- "settings",
- "theme",
- "theme_settings",
- "ui",
- "workspace",
-]
-
-[[package]]
 name = "unarray"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11920,8 +10786,6 @@ dependencies = [
  "async-compat",
  "async-trait",
  "collections",
- "command_palette",
- "command_palette_hooks",
  "db",
  "editor",
  "env_logger 0.11.8",
@@ -11934,11 +10798,9 @@ dependencies = [
  "language",
  "log",
  "lsp",
- "markdown_preview",
  "menu",
  "multi_buffer",
  "nvim-rs",
- "outline_panel",
  "parking_lot",
  "picker",
  "project",
@@ -11946,12 +10808,10 @@ dependencies = [
  "regex",
  "release_channel",
  "schemars",
- "search",
  "semver",
  "serde",
  "serde_json",
  "settings",
- "settings_ui",
  "task",
  "text",
  "theme",
@@ -12904,24 +11764,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f3ef584124b911bcc3875c2f1472e80f24361ceb789bd1c62b3e9a3df9ff43c"
 dependencies = [
  "libc",
-]
-
-[[package]]
-name = "which_key"
-version = "0.1.0"
-dependencies = [
- "collections",
- "command_palette",
- "gpui",
- "project",
- "settings",
- "theme",
- "theme_settings",
- "ui",
- "util",
- "vim_mode_setting",
- "workspace",
- "zed_actions",
 ]
 
 [[package]]
@@ -14229,118 +13071,90 @@ dependencies = [
 name = "zed"
 version = "1.32.0"
 dependencies = [
- "activity_indicator",
  "anyhow",
  "ashpd",
  "askpass",
  "assets",
- "auto_update",
- "auto_update_ui",
- "call_hierarchy",
  "chrono",
  "clap",
  "cli",
  "client",
  "clock",
  "collections",
- "command_palette",
+ "convert_case 0.11.0",
+ "ctor",
  "db",
- "dev_container",
- "diagnostics",
  "editor",
- "encoding_selector",
+ "encoding_rs",
  "env_logger 0.11.8",
  "extension",
  "extension_host",
- "extensions_ui",
  "feature_flags",
- "file_finder",
+ "file_icons",
  "fs",
  "futures 0.3.34",
+ "fuzzy",
+ "fuzzy_nucleo",
  "git",
  "git_hosting_providers",
  "git_ui",
- "git_ui_core",
- "go_to_line",
  "gpui",
  "gpui_platform",
  "gpui_tokio",
  "http_client",
+ "human_bytes",
  "image",
- "image_viewer",
- "install_cli",
+ "indoc",
  "itertools 0.14.0",
  "json_schema_store",
- "keymap_editor",
  "language",
  "language_extension",
- "language_selector",
- "language_tools",
  "languages",
- "line_ending_selector",
+ "libc",
  "log",
- "lsp_command_selector",
- "lsp_locations",
+ "lsp",
  "markdown",
- "markdown_preview",
  "menu",
  "migrator",
  "mimalloc",
+ "nix",
  "node_runtime",
- "notifications",
- "outline",
- "outline_panel",
+ "ordered-float",
  "parking_lot",
  "paths",
+ "pciid-parser",
  "picker",
  "pkg-config",
  "pretty_assertions",
  "profiling",
  "project",
- "project_bookmarks",
  "project_panel",
- "project_symbols",
  "proto",
  "rayon",
- "recent_projects",
  "release_channel",
  "remote",
  "remote_server",
  "reqwest_client",
  "rope",
- "sandbox",
- "sandbox_linux",
- "search",
+ "schemars",
+ "seccompiler",
  "semver",
  "serde",
  "serde_json",
  "session",
  "settings",
- "settings_profile_selector",
- "settings_ui",
  "shellexpand",
+ "smallvec",
  "smol",
  "snippet_provider",
- "snippets_ui",
- "svg_preview",
  "sysinfo",
- "system_specs",
- "tab_switcher",
- "tabular_data_preview",
- "tasks_ui",
  "tempfile",
- "terminal_view",
+ "text",
  "theme",
- "theme_extension",
- "theme_selector",
  "theme_settings",
  "time",
- "time_format",
- "title_bar",
- "toolchain_selector",
  "tracing",
  "ui",
- "ui_prompt",
  "url",
  "urlencoding",
  "util",
@@ -14348,14 +13162,12 @@ dependencies = [
  "vim",
  "vim_mode_setting",
  "watch",
- "which_key",
  "workspace",
  "zed-reqwest",
  "zed_actions",
  "zed_credentials_provider",
  "zed_env_vars",
  "zlog",
- "zlog_settings",
  "ztracing",
 ]
 
@@ -14637,16 +13449,6 @@ dependencies = [
  "collections",
  "log",
  "tempfile",
-]
-
-[[package]]
-name = "zlog_settings"
-version = "0.1.0"
-dependencies = [
- "collections",
- "gpui",
- "settings",
- "zlog",
 ]
 
 [[package]]

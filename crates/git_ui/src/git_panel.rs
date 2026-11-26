@@ -1,7 +1,7 @@
 mod branch_mode;
 
-use git_ui_core::askpass_modal::AskPassModal;
-pub(crate) use git_ui_core::notifications::{open_output, show_error_toast};
+use crate::git_ui_core::askpass_modal::AskPassModal;
+pub(crate) use crate::git_ui_core::notifications::{open_output, show_error_toast};
 
 use crate::branch_diff::BranchDiff;
 use crate::commit_context_menu::{
@@ -57,7 +57,7 @@ use itertools::Itertools;
 use language::{Buffer, BufferEvent, File};
 use menu;
 use multi_buffer::ExcerptBoundaryInfo;
-use notifications::status_toast::StatusToast;
+use picker::notifications::status_toast::StatusToast;
 use project::git_store::GitAccess;
 use project::{
     Fs, Project, ProjectPath,
@@ -9855,7 +9855,7 @@ mod tests {
     use gpui::{Modifiers, TestAppContext, UpdateGlobal, VisualTestContext, px};
     use indoc::indoc;
     use project::FakeFs;
-    use search::{BufferSearchBar, buffer_search::Deploy};
+    use picker::search::{BufferSearchBar, buffer_search::Deploy};
     use serde_json::json;
     use settings::SettingsStore;
     use std::any::TypeId;
@@ -11998,7 +11998,7 @@ mod tests {
     #[gpui::test]
     async fn test_group_by_staging_open_diff_uses_section_diff(cx: &mut TestAppContext) {
         init_test(cx);
-        cx.update(search::buffer_search::init);
+        cx.update(picker::search::buffer_search::init);
         let fs = FakeFs::new(cx.background_executor.clone());
         fs.insert_tree(
             path!("/project"),

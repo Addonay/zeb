@@ -14,7 +14,7 @@ use gpui::{
     WeakEntity, Window, anchored, deferred, point,
 };
 use project::project_settings::{DiagnosticSeverity, ProjectSettings};
-use search::{BufferSearchBar, buffer_search};
+use picker::search::{BufferSearchBar, buffer_search};
 use settings::{GitDiffBaseSetting, Settings, SettingsStore, update_settings_file};
 use ui::{
     ButtonStyle, ContextMenu, ContextMenuEntry, DocumentationSide, IconButton, IconName, IconSize,
@@ -119,7 +119,7 @@ impl Render for QuickActionBar {
         let search_button = (editor.buffer_kind(cx) == ItemBufferKind::Singleton).then(|| {
             QuickActionBarButton::new(
                 "toggle buffer search",
-                search::SEARCH_ICON,
+                picker::search::SEARCH_ICON,
                 !self.buffer_search_bar.read(cx).is_dismissed(),
                 Box::new(buffer_search::Deploy::find()),
                 focus_handle.clone(),

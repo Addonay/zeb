@@ -16,48 +16,151 @@ harness = false
 path = "src/project_panel.rs"
 doctest = false
 
+
+[features]
+test-support = ["editor/test-support", "gpui/test-support", "client/test-support", "project/test-support", "remote/test-support", "util/test-support", "workspace/test-support", "picker/test-support"]
+dev-tools = []
+
 [dependencies]
 anyhow.workspace = true
+arrayvec = "0.7.6"
+askpass.workspace = true
+async-channel.workspace = true
+async-recursion.workspace = true
+async-tar.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+chrono.workspace = true
+client.workspace = true
 collections.workspace = true
+component.workspace = true
+ctor.workspace = true
+db.workspace = true
+dirs.workspace = true
 editor.workspace = true
+extension.workspace = true
+extension_host.workspace = true
+feature_flags.workspace = true
 file_icons.workspace = true
+fs.workspace = true
 futures.workspace = true
-git_ui_core.workspace = true
+futures-lite.workspace = true
+fuzzy.workspace = true
+fuzzy_nucleo.workspace = true
 git.workspace = true
+git_ui.workspace = true
 gpui.workspace = true
+heck.workspace = true
+http.workspace = true
+http_client.workspace = true
+httparse.workspace = true
+icons.workspace = true
+idna.workspace = true
+indexmap.workspace = true
+indoc.workspace = true
 itertools.workspace = true
+json_schema_store.workspace = true
+language.workspace = true
+log = { workspace = true, features = ["serde"] }
+lsp.workspace = true
+markdown.workspace = true
 menu.workspace = true
+multi_buffer.workspace = true
+node_runtime.workspace = true
+ordered-float.workspace = true
+path.workspace = true
+paths.workspace = true
+percent-encoding.workspace = true
+picker.workspace = true
 project.workspace = true
+proto.workspace = true
+proxyvars.workspace = true
+rand.workspace = true
+rayon.workspace = true
+regex.workspace = true
+release_channel.workspace = true
+remote.workspace = true
+rpc.workspace = true
 schemars.workspace = true
+semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+serde_json_lenient.workspace = true
+serde_yaml.workspace = true
 settings.workspace = true
+shellexpand.workspace = true
+shlex.workspace = true
 smallvec.workspace = true
+strum.workspace = true
+sysinfo.workspace = true
+task.workspace = true
+tempfile.workspace = true
+terminal.workspace = true
+text.workspace = true
 theme.workspace = true
 theme_settings.workspace = true
-rayon.workspace = true
+thiserror.workspace = true
+tree-sitter = { workspace = true, features = ["wasm"] }
+tree-sitter-json.workspace = true
+tree-sitter-rust.workspace = true
 ui.workspace = true
+ui_input.workspace = true
+url.workspace = true
+urlencoding.workspace = true
 util.workspace = true
-client.workspace = true
-worktree.workspace = true
+vim_mode_setting.workspace = true
+walkdir.workspace = true
 workspace.workspace = true
-language.workspace = true
-markdown.workspace = true
-markdown_preview.workspace = true
+worktree.workspace = true
+yaml-rust2.workspace = true
 zed_actions.workspace = true
-notifications.workspace = true
-fs.workspace = true
-log.workspace = true
-svg_preview.workspace = true
+zed_credentials_provider.workspace = true
 
 [dev-dependencies]
+buffer_diff.workspace = true
 client = { workspace = true, features = ["test-support"] }
+collections.workspace = true
+credentials_provider = { workspace = true, features = ["test-support"] }
 criterion.workspace = true
+ctor.workspace = true
+db = { workspace = true, features = ["test-support"] }
 editor = { workspace = true, features = ["test-support"] }
+env_logger.workspace = true
+extension.workspace = true
+fs = { workspace = true, features = ["test-support"] }
+futures.workspace = true
 git_ui = { workspace = true, features = ["test-support"] }
 gpui = { workspace = true, features = ["test-support"] }
+http_client = { workspace = true, features = ["test-support"] }
+indoc.workspace = true
 language = { workspace = true, features = ["test-support"] }
+languages = { workspace = true, features = ["test-support"] }
+lsp = { workspace = true, features = ["test-support"] }
+markdown = { workspace = true, features = ["test-support"] }
+menu.workspace = true
+node_runtime.workspace = true
+path = { workspace = true, features = ["test-support"] }
+paths.workspace = true
+picker = { workspace = true, features = ["test-support"] }
 pretty_assertions.workspace = true
+project = { workspace = true, features = ["test-support"] }
+proptest.workspace = true
+release_channel.workspace = true
+remote = { workspace = true, features = ["test-support"] }
+remote_server = { workspace = true, features = ["test-support"] }
+rope.workspace = true
+rpc = { workspace = true, features = ["test-support"] }
+semver.workspace = true
 serde_json.workspace = true
+settings = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
+terminal = { workspace = true, features = ["test-support"] }
+theme = { workspace = true, features = ["test-support"] }
+theme_settings = { workspace = true, features = ["test-support"] }
+tree-sitter-rust.workspace = true
+tree-sitter-typescript.workspace = true
+unindent.workspace = true
+util = { workspace = true, features = ["test-support"] }
 workspace = { workspace = true, features = ["test-support"] }
+worktree = { workspace = true, features = ["test-support"] }
+zlog.workspace = true

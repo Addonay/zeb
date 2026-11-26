@@ -2,7 +2,7 @@ use std::ops::{Deref, DerefMut};
 
 use editor::test::editor_lsp_test_context::EditorLspTestContext;
 use gpui::{Context, Entity, UpdateGlobal};
-use search::{BufferSearchBar, project_search::ProjectSearchBar};
+use picker::search::{BufferSearchBar, project_search::ProjectSearchBar};
 use semver::Version;
 
 use crate::{state::Operator, *};
@@ -21,15 +21,15 @@ impl VimTestContext {
             let settings = SettingsStore::test(cx);
             cx.set_global(settings);
             release_channel::init(Version::new(0, 0, 0), cx);
-            command_palette::init(cx);
+            picker::command_palette::init(cx);
             project_panel::init(cx);
-            outline_panel::init(cx);
+            project_panel::outline_panel::init(cx);
             git_ui::init(cx);
             crate::init(cx);
-            search::init(cx);
+            picker::search::init(cx);
             theme_settings::init(theme::LoadThemes::JustBase, cx);
-            settings_ui::init(cx);
-            markdown_preview::init(cx);
+            project_panel::settings_ui::init(cx);
+            project_panel::markdown_preview::init(cx);
             zed_actions::init();
         });
     }

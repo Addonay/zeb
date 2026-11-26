@@ -31,7 +31,7 @@ use git_ui::project_diff::ProjectDiffToolbar;
 use git_ui::solo_diff_view::{SoloDiffGitToolbar, SoloDiffStyleToolbar};
 use git_ui::staged_diff::StagedDiffToolbar;
 use git_ui::unstaged_diff::UnstagedDiffToolbar;
-use git_ui_core::file_diff_view::FileDiffStyleToolbar;
+use git_ui::git_ui_core::file_diff_view::FileDiffStyleToolbar;
 use gpui::{
     Action, App, AppContext as _, ClipboardItem, Context, DismissEvent, Element, Entity,
     FocusHandle, Focusable, Image, ImageFormat, KeyBinding, ParentElement, PathPromptOptions,
@@ -39,15 +39,15 @@ use gpui::{
     WeakEntity, Window, WindowBounds, WindowHandle, WindowKind, WindowOptions, actions,
     image_cache, img, point, px, retain_all,
 };
-use image_viewer::ImageInfo;
+use crate::image_viewer::ImageInfo;
 use language::Capability;
-use language_tools::lsp_button::{self, LspButton};
-use language_tools::lsp_log_view::LspLogToolbarItemView;
+use project_panel::language_tools::lsp_button::{self, LspButton};
+use project_panel::language_tools::lsp_log_view::LspLogToolbarItemView;
 use markdown::{Markdown, MarkdownElement, MarkdownFont, MarkdownStyle};
 use migrate::{MigrationBanner, MigrationEvent, MigrationNotification, MigrationType};
 use migrator::migrate_keymap;
 pub use open_listener::*;
-use outline_panel::OutlinePanel;
+use project_panel::outline_panel::OutlinePanel;
 use paths::{
     local_debug_file_relative_path, local_settings_file_relative_path,
     local_tasks_file_relative_path,
@@ -58,10 +58,10 @@ use project::{
 };
 use project_panel::ProjectPanel;
 use quick_action_bar::QuickActionBar;
-use recent_projects::open_remote_project;
+use project_panel::recent_projects::open_remote_project;
 use release_channel::{AppCommitSha, AppVersion, ReleaseChannel};
 use rope::Rope;
-use search::project_search::ProjectSearchBar;
+use picker::search::project_search::ProjectSearchBar;
 use settings::{
     BaseKeymap, DEFAULT_KEYMAP_PATH, DefaultOpenBehavior, InvalidSettingsError, KeybindSource,
     KeymapFile, KeymapFileLoadResult, MigrationStatus, SPECIFIC_OVERRIDES_KEYMAP_PATH, Settings,
@@ -77,7 +77,7 @@ use std::{
     sync::Arc,
     sync::atomic::{self, AtomicBool},
 };
-use terminal_view::terminal_panel::{self, TerminalPanel};
+use project_panel::terminal_view::terminal_panel::{self, TerminalPanel};
 use theme::{ActiveTheme, SystemAppearance, ThemeRegistry};
 use theme_settings::{ThemeSettings, load_user_theme};
 use ui::{Navigable, NavigableEntry, PopoverMenuHandle, TintColor, prelude::*};
@@ -181,7 +181,7 @@ pub fn init(cx: &mut App) {
     cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
     cx.on_action(quit);
 
-    cx.on_action(|_: &RestoreBanner, cx| title_bar::restore_banner(cx));
+    cx.on_action(|_: &RestoreBanner, cx| project_panel::title_bar::restore_banner(cx));
 
     cx.observe_flag::<PanicFeatureFlag, _>({
         let mut added = false;
@@ -483,20 +483,20 @@ pub fn initialize_workspace(app_state: Arc<AppState>, cx: &mut App) {
             show_software_emulation_warning_if_needed(specs, window, cx);
         }
 
-        let search_button = cx.new(|_| search::search_status_button::SearchButton::new());
+        let search_button = cx.new(|_| picker::search::search_status_button::SearchButton::new());
         let diagnostic_summary =
-            cx.new(|cx| diagnostics::items::DiagnosticIndicator::new(workspace, cx));
+            cx.new(|cx| project_panel::diagnostics::items::DiagnosticIndicator::new(workspace, cx));
         let active_file_name = cx.new(|_| workspace::active_file_name::ActiveFileName::new());
-        let activity_indicator = activity_indicator::ActivityIndicator::new(workspace, window, cx);
+        let activity_indicator = crate::activity_indicator::ActivityIndicator::new(workspace, window, cx);
         let active_buffer_encoding =
-            cx.new(|_| encoding_selector::ActiveBufferEncoding::new(workspace));
+            cx.new(|_| crate::encoding_selector::ActiveBufferEncoding::new(workspace));
         let active_buffer_language =
-            cx.new(|_| language_selector::ActiveBufferLanguage::new(workspace));
+            cx.new(|_| crate::language_selector::ActiveBufferLanguage::new(workspace));
         let active_toolchain_language =
-            cx.new(|cx| toolchain_selector::ActiveToolchain::new(workspace, window, cx));
+            cx.new(|cx| crate::toolchain_selector::ActiveToolchain::new(workspace, window, cx));
         let vim_mode_indicator = cx.new(|cx| vim::ModeIndicator::new(window, cx));
         let pending_keystrokes_indicator =
-            cx.new(|cx| which_key::PendingKeystrokesIndicator::new(window, cx));
+            cx.new(|cx| project_panel::which_key::PendingKeystrokesIndicator::new(window, cx));
         let image_info = cx.new(|_cx| ImageInfo::new(workspace));
 
         let lsp_button_menu_handle = PopoverMenuHandle::default();
@@ -509,9 +509,9 @@ pub fn initialize_workspace(app_state: Arc<AppState>, cx: &mut App) {
         });
 
         let cursor_position =
-            cx.new(|_| go_to_line::cursor_position::CursorPosition::new(workspace));
+            cx.new(|_| picker::go_to_line::cursor_position::CursorPosition::new(workspace));
         let line_ending_indicator =
-            cx.new(|_| line_ending_selector::LineEndingIndicator::default());
+            cx.new(|_| crate::line_ending_selector::LineEndingIndicator::default());
         let git_blame_status = cx.new(|_| git_ui::GitBlameStatus::default());
         workspace.status_bar().update(cx, |status_bar, cx| {
             status_bar.add_left_item(search_button, window, cx);
@@ -1014,9 +1014,9 @@ fn register_actions(
                 }
             }
         })
-        .register_action(|_, _: &install_cli::RegisterZedScheme, window, cx| {
+        .register_action(|_, _: &crate::install_cli::RegisterZedScheme, window, cx| {
             cx.spawn_in(window, async move |workspace, cx| {
-                install_cli::register_zed_scheme(cx).await?;
+                crate::install_cli::register_zed_scheme(cx).await?;
                 workspace.update_in(cx, |workspace, _, cx| {
                     struct RegisterZedScheme;
 
@@ -1054,7 +1054,7 @@ fn register_actions(
         )
         .register_action(
             |workspace: &mut Workspace,
-             _: &outline_panel::ToggleFocus,
+             _: &project_panel::outline_panel::ToggleFocus,
              window: &mut Window,
              cx: &mut Context<Workspace>| {
                 workspace.toggle_panel_focus::<OutlinePanel>(window, cx);
@@ -1203,7 +1203,7 @@ fn initialize_pane(
             let file_diff_style_toolbar = cx.new(FileDiffStyleToolbar::new);
             toolbar.add_item(file_diff_style_toolbar, window, cx);
             let buffer_search_bar = cx.new(|cx| {
-                search::BufferSearchBar::new(
+                picker::search::BufferSearchBar::new(
                     Some(workspace.project().read(cx).languages().clone()),
                     window,
                     cx,
@@ -1213,19 +1213,19 @@ fn initialize_pane(
             let quick_action_bar =
                 cx.new(|cx| QuickActionBar::new(buffer_search_bar, workspace, cx));
             toolbar.add_item(quick_action_bar, window, cx);
-            let diagnostic_editor_controls = cx.new(|_| diagnostics::ToolbarControls::new());
+            let diagnostic_editor_controls = cx.new(|_| project_panel::diagnostics::ToolbarControls::new());
             toolbar.add_item(diagnostic_editor_controls, window, cx);
             let project_search_bar = cx.new(|_| ProjectSearchBar::new());
             toolbar.add_item(project_search_bar, window, cx);
             let lsp_log_item = cx.new(|_| LspLogToolbarItemView::new());
             toolbar.add_item(lsp_log_item, window, cx);
-            let syntax_tree_item = cx.new(|_| language_tools::SyntaxTreeToolbarItemView::new());
+            let syntax_tree_item = cx.new(|_| project_panel::language_tools::SyntaxTreeToolbarItemView::new());
             toolbar.add_item(syntax_tree_item, window, cx);
             let migration_banner =
                 cx.new(|inner_cx| MigrationBanner::new(workspace_handle.clone(), inner_cx));
             toolbar.add_item(migration_banner, window, cx);
             let highlights_tree_item =
-                cx.new(|_| language_tools::HighlightsTreeToolbarItemView::new());
+                cx.new(|_| project_panel::language_tools::HighlightsTreeToolbarItemView::new());
             toolbar.add_item(highlights_tree_item, window, cx);
             let project_diff_toolbar = cx.new(|cx| ProjectDiffToolbar::new(workspace, cx));
             toolbar.add_item(project_diff_toolbar, window, cx);
@@ -1239,7 +1239,7 @@ fn initialize_pane(
             toolbar.add_item(solo_diff_git_toolbar, window, cx);
             let commit_view_toolbar = cx.new(|_| CommitViewToolbar::new());
             toolbar.add_item(commit_view_toolbar, window, cx);
-            let image_view_toolbar = cx.new(|_| image_viewer::ImageViewToolbarControls::new());
+            let image_view_toolbar = cx.new(|_| crate::image_viewer::ImageViewToolbarControls::new());
             toolbar.add_item(image_view_toolbar, window, cx);
         })
     });
@@ -1464,11 +1464,11 @@ fn open_about_window(cx: &mut App) {
 #[cfg(not(target_os = "windows"))]
 fn install_cli(
     _: &mut Workspace,
-    _: &install_cli::InstallCliBinary,
+    _: &crate::install_cli::InstallCliBinary,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) {
-    install_cli::install_cli_binary(window, cx)
+    crate::install_cli::install_cli_binary(window, cx)
 }
 
 static WAITING_QUIT_CONFIRMATION: AtomicBool = AtomicBool::new(false);
@@ -2028,7 +2028,7 @@ fn reload_keymaps(cx: &mut App, mut user_key_bindings: Vec<KeyBinding>) {
         workspace::NewWindow,
     )]);
     // todo: nicer api here?
-    keymap_editor::KeymapEventChannel::trigger_keymap_changed(cx);
+    project_panel::keymap_editor::KeymapEventChannel::trigger_keymap_changed(cx);
 }
 
 pub fn load_default_keymap(cx: &mut App) {
@@ -2191,7 +2191,7 @@ fn open_worktree_setup_tasks_file(
             if text.contains("create_worktree") || text.contains("create_git_worktree") {
                 return anyhow::Ok(());
             }
-            tasks_ui::insert_task_json_into_editor(
+            project_panel::tasks_ui::insert_task_json_into_editor(
                 editor,
                 WORKTREE_SETUP_TASK_EXAMPLE.to_string(),
                 window,
@@ -2616,7 +2616,7 @@ mod tests {
         let workspace =
             multi_workspace.read_with(cx, |multi_workspace, _| multi_workspace.workspace().clone());
         let indicator = workspace.update_in(cx, |workspace, window, cx| {
-            activity_indicator::ActivityIndicator::new(workspace, window, cx)
+            crate::activity_indicator::ActivityIndicator::new(workspace, window, cx)
         });
         cx.run_until_parked();
 
@@ -2645,7 +2645,7 @@ mod tests {
         });
 
         cx.executor().advance_clock(
-            activity_indicator::DEFERRED_SCAN_MESSAGE_TIMEOUT + Duration::from_secs(1),
+            crate::activity_indicator::DEFERRED_SCAN_MESSAGE_TIMEOUT + Duration::from_secs(1),
         );
         cx.run_until_parked();
 
@@ -5717,7 +5717,7 @@ mod tests {
         // From the Atom keymap
         use workspace::ActivatePreviousPane;
         // From the JetBrains keymap
-        use diagnostics::Deploy;
+        use project_panel::diagnostics::Deploy;
 
         window
             .update(cx, |_, _, cx| {
@@ -6107,30 +6107,30 @@ mod tests {
             gpui_tokio::init(cx);
             AppState::set_global(app_state.clone(), cx);
             theme_settings::init(theme::LoadThemes::JustBase, cx);
-            notifications::init(app_state.client.clone(), app_state.user_store.clone(), cx);
+            picker::notifications::init(app_state.client.clone(), app_state.user_store.clone(), cx);
             workspace::init(app_state.clone(), cx);
             release_channel::init(Version::new(0, 0, 0), cx);
-            command_palette::init(cx);
+            picker::command_palette::init(cx);
             editor::init(cx);
 
             git_ui::init(cx);
             project_panel::init(cx);
-            outline_panel::init(cx);
-            terminal_view::init(cx);
-            image_viewer::init(cx);
-            tasks_ui::init(cx);
+            project_panel::outline_panel::init(cx);
+            project_panel::terminal_view::init(cx);
+            crate::image_viewer::init(cx);
+            project_panel::tasks_ui::init(cx);
             initialize_workspace(app_state.clone(), cx);
-            search::init(cx);
-            lsp_locations::init(cx);
+            picker::search::init(cx);
+            crate::lsp_locations::init(cx);
             cx.set_global(workspace::PaneSearchBarCallbacks {
                 setup_search_bar: |languages, toolbar, window, cx| {
                     let search_bar =
-                        cx.new(|cx| search::BufferSearchBar::new(languages, window, cx));
+                        cx.new(|cx| picker::search::BufferSearchBar::new(languages, window, cx));
                     toolbar.update(cx, |toolbar, cx| {
                         toolbar.add_item(search_bar, window, cx);
                     });
                 },
-                wrap_div_with_search_actions: search::buffer_search::register_pane_search_actions,
+                wrap_div_with_search_actions: picker::search::buffer_search::register_pane_search_actions,
             });
             app_state
         })
@@ -9788,7 +9788,7 @@ mod tests {
             )
         });
         drop(connect_guard);
-        recent_projects::open_remote_project(
+        project_panel::recent_projects::open_remote_project(
             connection_options,
             vec![PathBuf::from(path!("/remote"))],
             app_state.clone(),
