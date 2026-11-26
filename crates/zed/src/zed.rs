@@ -58,8 +58,8 @@ use project::{
 use project_panel::ProjectPanel;
 use quick_action_bar::QuickActionBar;
 use project_panel::recent_projects::open_remote_project;
-use release_channel::{AppCommitSha, AppVersion, ReleaseChannel};
-use rope::Rope;
+use paths::release_channel::{AppCommitSha, AppVersion, ReleaseChannel};
+use text::rope::Rope;
 use picker::search::project_search::ProjectSearchBar;
 use settings::{
     BaseKeymap, DEFAULT_KEYMAP_PATH, DefaultOpenBehavior, InvalidSettingsError, KeybindSource,
@@ -2694,7 +2694,7 @@ mod tests {
         let executor = cx.executor();
 
         server_cx.update(|cx| {
-            release_channel::init(Version::new(0, 0, 0), cx);
+            paths::release_channel::init(Version::new(0, 0, 0), cx);
         });
 
         let (connection_options, server_session, connect_guard) =
@@ -3636,7 +3636,7 @@ mod tests {
         let app_state = init_test(cx);
         set_on_new_window(Some(settings::OnNewWindow::Readme), cx);
         server_cx.update(|cx| {
-            release_channel::init(Version::new(0, 0, 0), cx);
+            paths::release_channel::init(Version::new(0, 0, 0), cx);
             HeadlessProject::init(cx);
         });
         let remote_fs = FakeFs::new(server_cx.executor());
@@ -6083,12 +6083,12 @@ mod tests {
             state.build_window_options = build_window_options;
             app_state.languages.add(markdown_lang());
 
-            gpui_tokio::init(cx);
+            gpui::gpui_tokio::init(cx);
             AppState::set_global(app_state.clone(), cx);
             theme_settings::init(theme::LoadThemes::JustBase, cx);
             picker::notifications::init(app_state.client.clone(), app_state.user_store.clone(), cx);
             workspace::init(app_state.clone(), cx);
-            release_channel::init(Version::new(0, 0, 0), cx);
+            paths::release_channel::init(Version::new(0, 0, 0), cx);
             picker::command_palette::init(cx);
             editor::init(cx);
 
@@ -9744,7 +9744,7 @@ mod tests {
     ) {
         let app_state = init_startup_test(cx).await;
         server_cx.update(|cx| {
-            release_channel::init(Version::new(0, 0, 0), cx);
+            paths::release_channel::init(Version::new(0, 0, 0), cx);
             HeadlessProject::init(cx);
         });
         let remote_fs = FakeFs::new(server_cx.executor());

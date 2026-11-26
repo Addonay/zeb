@@ -7,7 +7,7 @@ use settings::{RegisterSetting, Settings, SettingsStore};
 pub fn init(cx: &mut App) {
     cx.observe_global::<SettingsStore>(|cx| {
         let zlog_settings = ZlogSettings::get_global(cx);
-        zlog::filter::refresh_from_settings(&zlog_settings.scopes);
+        collections::zlog::filter::refresh_from_settings(&zlog_settings.scopes);
     })
     .detach();
 }

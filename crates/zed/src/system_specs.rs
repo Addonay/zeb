@@ -1,7 +1,7 @@
 pub use gpui::GpuSpecs;
 use gpui::{App, AppContext as _, Task, Window, actions};
 use human_bytes::human_bytes;
-use release_channel::{AppCommitSha, AppVersion, ReleaseChannel};
+use paths::release_channel::{AppCommitSha, AppVersion, ReleaseChannel};
 use semver::Version;
 use serde::Serialize;
 use std::{env, fmt::Display};

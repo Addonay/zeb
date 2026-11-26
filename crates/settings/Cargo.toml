@@ -12,6 +12,7 @@ workspace = true
 path = "src/settings.rs"
 doctest = false
 
+
 [features]
 test-support = ["gpui/test-support", "fs/test-support"]
 
@@ -26,7 +27,6 @@ inventory.workspace = true
 log = { workspace = true, features = ["kv_unstable_std"] }
 migrator.workspace = true
 paths.workspace = true
-release_channel.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -38,10 +38,9 @@ smallvec.workspace = true
 util.workspace = true
 
 [dev-dependencies]
+collections.workspace = true
 fs = { workspace = true, features = ["test-support"] }
 gpui = { workspace = true, features = ["test-support"] }
-zlog.workspace = true
-
 indoc.workspace = true
 pretty_assertions.workspace = true
 unindent.workspace = true

@@ -30,7 +30,7 @@ use remote::{
     SshConnectionOptions, WslConnectionOptions,
 };
 use serde::{Deserialize, Serialize};
-use sqlez::{
+use db::sqlez::{
     bindable::{Bind, Column, StaticColumnCount},
     statement::Statement,
     thread_safe_connection::ThreadSafeConnection,
@@ -74,11 +74,11 @@ fn contains_wsl_path(paths: &PathList) -> bool {
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 pub(crate) struct SerializedAxis(pub(crate) gpui::Axis);
-impl sqlez::bindable::StaticColumnCount for SerializedAxis {}
-impl sqlez::bindable::Bind for SerializedAxis {
+impl db::sqlez::bindable::StaticColumnCount for SerializedAxis {}
+impl db::sqlez::bindable::Bind for SerializedAxis {
     fn bind(
         &self,
-        statement: &sqlez::statement::Statement,
+        statement: &db::sqlez::statement::Statement,
         start_index: i32,
     ) -> anyhow::Result<i32> {
         match self.0 {
@@ -89,9 +89,9 @@ impl sqlez::bindable::Bind for SerializedAxis {
     }
 }
 
-impl sqlez::bindable::Column for SerializedAxis {
+impl db::sqlez::bindable::Column for SerializedAxis {
     fn column(
-        statement: &mut sqlez::statement::Statement,
+        statement: &mut db::sqlez::statement::Statement,
         start_index: i32,
     ) -> anyhow::Result<(Self, i32)> {
         String::column(statement, start_index).and_then(|(axis_text, next_index)| {
@@ -394,17 +394,17 @@ pub struct Bookmark {
     pub label: String,
 }
 
-impl sqlez::bindable::StaticColumnCount for Bookmark {
+impl db::sqlez::bindable::StaticColumnCount for Bookmark {
     fn column_count() -> usize {
         // row, label
         2
     }
 }
 
-impl sqlez::bindable::Bind for Bookmark {
+impl db::sqlez::bindable::Bind for Bookmark {
     fn bind(
         &self,
-        statement: &sqlez::statement::Statement,
+        statement: &db::sqlez::statement::Statement,
         start_index: i32,
     ) -> anyhow::Result<i32> {
         let next_index = statement.bind(&self.row, start_index)?;
@@ -427,12 +427,12 @@ impl Column for Bookmark {
 
 #[derive(Clone, Debug, PartialEq)]
 struct SerializedPixels(gpui::Pixels);
-impl sqlez::bindable::StaticColumnCount for SerializedPixels {}
+impl db::sqlez::bindable::StaticColumnCount for SerializedPixels {}
 
-impl sqlez::bindable::Bind for SerializedPixels {
+impl db::sqlez::bindable::Bind for SerializedPixels {
     fn bind(
         &self,
-        statement: &sqlez::statement::Statement,
+        statement: &db::sqlez::statement::Statement,
         start_index: i32,
     ) -> anyhow::Result<i32> {
         let this: i32 = u32::from(self.0) as _;
@@ -2959,7 +2959,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_breakpoints() {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         let db = WorkspaceDb::open_test_db("test_breakpoints").await;
         let id = db.next_id().await.unwrap();
@@ -3150,7 +3150,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_remove_last_breakpoint() {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         let db = WorkspaceDb::open_test_db("test_remove_last_breakpoint").await;
         let id = db.next_id().await.unwrap();
@@ -3249,7 +3249,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_next_id_stability() {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         let db = WorkspaceDb::open_test_db("test_next_id_stability").await;
 
@@ -3568,7 +3568,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_native_window_state_round_trip() {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         let db = WorkspaceDb::open_test_db("test_native_window_state_round_trip").await;
         let id = db.next_id().await.unwrap();
@@ -3641,7 +3641,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_workspace_id_stability() {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         let db = WorkspaceDb::open_test_db("test_workspace_id_stability").await;
 
@@ -3748,7 +3748,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_full_workspace_serialization() {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         let db = WorkspaceDb::open_test_db("test_full_workspace_serialization").await;
 
@@ -3967,7 +3967,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_workspace_assignment() {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         let db = WorkspaceDb::open_test_db("test_basic_functionality").await;
 
@@ -4074,7 +4074,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_session_workspaces() {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         let db = WorkspaceDb::open_test_db("test_serializing_workspaces_session_id").await;
 
@@ -5067,7 +5067,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_simple_split() {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         let db = WorkspaceDb::open_test_db("simple_split").await;
 
@@ -5122,7 +5122,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_cleanup_panes() {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         let db = WorkspaceDb::open_test_db("test_cleanup_panes").await;
 
@@ -5198,7 +5198,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_empty_workspace_window_bounds() {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         let db = WorkspaceDb::open_test_db("test_empty_workspace_window_bounds").await;
         let id = db.next_id().await.unwrap();

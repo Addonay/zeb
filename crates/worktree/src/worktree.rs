@@ -3,10 +3,10 @@ mod worktree_settings;
 
 use ::ignore::gitignore::{Gitignore, GitignoreBuilder};
 use anyhow::{Context as _, Result, anyhow};
-use clock::ReplicaId;
+use text::clock::ReplicaId;
 use collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use encoding_rs::Encoding;
-use file_content::{
+use text::file_content::{
     ByteContent, DecodingReader, decode_byte_header, detect_encoding, encode_text, read_byte_header,
 };
 use fs::{
@@ -72,7 +72,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
-use sum_tree::{Bias, Dimensions, Edit, KeyedItem, SeekTarget, SumTree, Summary, TreeMap, TreeSet};
+use collections::sum_tree::{Bias, Dimensions, Edit, KeyedItem, SeekTarget, SumTree, Summary, TreeMap, TreeSet};
 use text::{LineEnding, Rope};
 use util::{
     ResultExt, maybe,
@@ -417,13 +417,13 @@ struct LocalRepositoryEntry {
     source_common_dir_abs_path: Option<Arc<Path>>,
 }
 
-impl sum_tree::Item for LocalRepositoryEntry {
-    type Summary = PathSummary<sum_tree::NoSummary>;
+impl collections::sum_tree::Item for LocalRepositoryEntry {
+    type Summary = PathSummary<collections::sum_tree::NoSummary>;
 
     fn summary(&self, _: <Self::Summary as Summary>::Context<'_>) -> Self::Summary {
         PathSummary {
             max_path: self.work_directory.path_key().0,
-            item_summary: sum_tree::NoSummary,
+            item_summary: collections::sum_tree::NoSummary,
         }
     }
 }
@@ -1729,7 +1729,7 @@ impl LocalWorktree {
         })
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn load_file(&self, path: &RelPath, cx: &Context<Worktree>) -> Task<Result<LoadedFile>> {
         let path = Arc::from(path);
         let abs_path = self.absolutize(&path);
@@ -4218,7 +4218,7 @@ impl<S: Summary> Summary for PathSummary<S> {
     }
 }
 
-impl<'a, S: Summary> sum_tree::Dimension<'a, PathSummary<S>> for PathProgress<'a> {
+impl<'a, S: Summary> collections::sum_tree::Dimension<'a, PathSummary<S>> for PathProgress<'a> {
     fn zero(_: <PathSummary<S> as Summary>::Context<'_>) -> Self {
         Self {
             max_path: RelPath::empty(),
@@ -4234,7 +4234,7 @@ impl<'a, S: Summary> sum_tree::Dimension<'a, PathSummary<S>> for PathProgress<'a
     }
 }
 
-impl<'a> sum_tree::Dimension<'a, PathSummary<GitSummary>> for GitSummary {
+impl<'a> collections::sum_tree::Dimension<'a, PathSummary<GitSummary>> for GitSummary {
     fn zero(_cx: ()) -> Self {
         Default::default()
     }
@@ -4245,7 +4245,7 @@ impl<'a> sum_tree::Dimension<'a, PathSummary<GitSummary>> for GitSummary {
 }
 
 impl<'a>
-    sum_tree::SeekTarget<'a, PathSummary<GitSummary>, Dimensions<TraversalProgress<'a>, GitSummary>>
+    collections::sum_tree::SeekTarget<'a, PathSummary<GitSummary>, Dimensions<TraversalProgress<'a>, GitSummary>>
     for PathTarget<'_>
 {
     fn cmp(
@@ -4257,7 +4257,7 @@ impl<'a>
     }
 }
 
-impl<'a, S: Summary> sum_tree::Dimension<'a, PathSummary<S>> for PathKey {
+impl<'a, S: Summary> collections::sum_tree::Dimension<'a, PathSummary<S>> for PathKey {
     fn zero(_: S::Context<'_>) -> Self {
         Default::default()
     }
@@ -4267,7 +4267,7 @@ impl<'a, S: Summary> sum_tree::Dimension<'a, PathSummary<S>> for PathKey {
     }
 }
 
-impl<'a, S: Summary> sum_tree::Dimension<'a, PathSummary<S>> for TraversalProgress<'a> {
+impl<'a, S: Summary> collections::sum_tree::Dimension<'a, PathSummary<S>> for TraversalProgress<'a> {
     fn zero(_cx: S::Context<'_>) -> Self {
         Default::default()
     }
@@ -4338,7 +4338,7 @@ impl EntryKind {
     }
 }
 
-impl sum_tree::Item for Entry {
+impl collections::sum_tree::Item for Entry {
     type Summary = EntrySummary;
 
     fn summary(&self, _cx: ()) -> Self::Summary {
@@ -4373,7 +4373,7 @@ impl sum_tree::Item for Entry {
     }
 }
 
-impl sum_tree::KeyedItem for Entry {
+impl collections::sum_tree::KeyedItem for Entry {
     type Key = PathKey;
 
     fn key(&self) -> Self::Key {
@@ -4404,7 +4404,7 @@ impl Default for EntrySummary {
     }
 }
 
-impl sum_tree::ContextLessSummary for EntrySummary {
+impl collections::sum_tree::ContextLessSummary for EntrySummary {
     fn zero() -> Self {
         Default::default()
     }
@@ -4427,7 +4427,7 @@ struct PathEntry {
     scan_id: usize,
 }
 
-impl sum_tree::Item for PathEntry {
+impl collections::sum_tree::Item for PathEntry {
     type Summary = PathEntrySummary;
 
     fn summary(&self, _cx: ()) -> Self::Summary {
@@ -4435,7 +4435,7 @@ impl sum_tree::Item for PathEntry {
     }
 }
 
-impl sum_tree::KeyedItem for PathEntry {
+impl collections::sum_tree::KeyedItem for PathEntry {
     type Key = ProjectEntryId;
 
     fn key(&self) -> Self::Key {
@@ -4448,7 +4448,7 @@ struct PathEntrySummary {
     max_id: ProjectEntryId,
 }
 
-impl sum_tree::ContextLessSummary for PathEntrySummary {
+impl collections::sum_tree::ContextLessSummary for PathEntrySummary {
     fn zero() -> Self {
         Default::default()
     }
@@ -4458,7 +4458,7 @@ impl sum_tree::ContextLessSummary for PathEntrySummary {
     }
 }
 
-impl<'a> sum_tree::Dimension<'a, PathEntrySummary> for ProjectEntryId {
+impl<'a> collections::sum_tree::Dimension<'a, PathEntrySummary> for ProjectEntryId {
     fn zero(_cx: ()) -> Self {
         Default::default()
     }
@@ -4477,7 +4477,7 @@ impl Default for PathKey {
     }
 }
 
-impl<'a> sum_tree::Dimension<'a, EntrySummary> for PathKey {
+impl<'a> collections::sum_tree::Dimension<'a, EntrySummary> for PathKey {
     fn zero(_cx: ()) -> Self {
         Default::default()
     }
@@ -7050,7 +7050,7 @@ impl TraversalProgress<'_> {
     }
 }
 
-impl<'a> sum_tree::Dimension<'a, EntrySummary> for TraversalProgress<'a> {
+impl<'a> collections::sum_tree::Dimension<'a, EntrySummary> for TraversalProgress<'a> {
     fn zero(_cx: ()) -> Self {
         Default::default()
     }
@@ -7079,7 +7079,7 @@ impl Default for TraversalProgress<'_> {
 #[derive(Debug)]
 pub struct Traversal<'a> {
     snapshot: &'a Snapshot,
-    cursor: sum_tree::Cursor<'a, 'static, Entry, TraversalProgress<'a>>,
+    cursor: collections::sum_tree::Cursor<'a, 'static, Entry, TraversalProgress<'a>>,
     include_ignored: bool,
     include_files: bool,
     include_dirs: bool,
@@ -7256,7 +7256,7 @@ impl<'a> SeekTarget<'a, EntrySummary, TraversalProgress<'a>> for TraversalTarget
     }
 }
 
-impl<'a> SeekTarget<'a, PathSummary<sum_tree::NoSummary>, TraversalProgress<'a>>
+impl<'a> SeekTarget<'a, PathSummary<collections::sum_tree::NoSummary>, TraversalProgress<'a>>
     for TraversalTarget<'_>
 {
     fn cmp(&self, cursor_location: &TraversalProgress<'a>, _: ()) -> Ordering {

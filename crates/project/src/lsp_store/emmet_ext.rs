@@ -162,7 +162,7 @@ impl LspCommand for ExpandAbbreviation {
         response: Option<String>,
         _: &mut LspStore,
         _: PeerId,
-        _: &clock::Global,
+        _: &text::clock::Global,
         _: &mut App,
     ) -> proto::LspExtExpandAbbreviationResponse {
         proto::LspExtExpandAbbreviationResponse {

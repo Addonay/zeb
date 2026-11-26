@@ -1867,7 +1867,7 @@ mod tests {
     #[gpui::test]
     fn test_default_settings_release_channel_overrides(cx: &mut App) {
         // The test deals with overrides and should ignore the other set-ups (Preview and Stable runs)
-        if *release_channel::RELEASE_CHANNEL != release_channel::ReleaseChannel::Dev {
+        if *paths::release_channel::RELEASE_CHANNEL != paths::release_channel::ReleaseChannel::Dev {
             return;
         }
 

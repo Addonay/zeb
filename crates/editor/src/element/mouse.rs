@@ -10,7 +10,7 @@ use gpui::{
 };
 use multi_buffer::MultiBufferRow;
 use settings::Settings;
-use sum_tree::Bias;
+use collections::sum_tree::Bias;
 use text::SelectionGoal;
 use util::{RangeExt, debug_panic};
 

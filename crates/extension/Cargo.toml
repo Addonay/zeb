@@ -12,11 +12,14 @@ workspace = true
 path = "src/extension.rs"
 doctest = false
 
+[package.metadata.cargo-shear]
+ignored = ["tracing"]
+
+
 [dependencies]
-chrono.workspace = true
-strum.workspace = true
 anyhow.workspace = true
 async-trait.workspace = true
+chrono.workspace = true
 collections.workspace = true
 fs.workspace = true
 futures.workspace = true
@@ -27,11 +30,11 @@ language.workspace = true
 log.workspace = true
 lsp.workspace = true
 parking_lot.workspace = true
-path.workspace = true
 schemars.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+strum.workspace = true
 task.workspace = true
 toml = { workspace = true, features = ["display"] }
 tracing.workspace = true
@@ -40,14 +43,10 @@ util.workspace = true
 wasm-encoder.workspace = true
 wasmparser.workspace = true
 which.workspace = true
-ztracing.workspace = true
 
 [dev-dependencies]
-fs = { workspace = true, "features" = ["test-support"] }
-gpui = { workspace = true, "features" = ["test-support"] }
+fs = { workspace = true, features = ["test-support"] }
+gpui = { workspace = true, features = ["test-support"] }
 indoc.workspace = true
 pretty_assertions.workspace = true
 tempfile.workspace = true
-
-[package.metadata.cargo-shear]
-ignored = ["tracing"]

@@ -24,7 +24,7 @@ pub struct WslPickerDismissed;
 pub(crate) struct WslPickerDelegate {
     selected_index: usize,
     distro_list: Option<Vec<String>>,
-    matches: Vec<fuzzy_nucleo::StringMatch>,
+    matches: Vec<fuzzy::fuzzy_nucleo::StringMatch>,
 }
 
 impl WslPickerDelegate {
@@ -107,7 +107,7 @@ impl picker::PickerDelegate for WslPickerDelegate {
         _window: &mut Window,
         _cx: &mut Context<Picker<Self>>,
     ) -> Task<()> {
-        use fuzzy_nucleo::StringMatchCandidate;
+        use fuzzy::fuzzy_nucleo::StringMatchCandidate;
 
         let needs_fetch = self.distro_list.is_none();
         if needs_fetch {
@@ -125,11 +125,11 @@ impl picker::PickerDelegate for WslPickerDelegate {
                 .collect::<Vec<_>>();
 
             let query = query.trim_start();
-            self.matches = fuzzy_nucleo::match_strings(
+            self.matches = fuzzy::fuzzy_nucleo::match_strings(
                 &candidates,
                 query,
-                fuzzy_nucleo::StringMatchOptions {
-                    max_results: fuzzy_nucleo::MaxResults::limit::<100>(),
+                fuzzy::fuzzy_nucleo::StringMatchOptions {
+                    max_results: fuzzy::fuzzy_nucleo::MaxResults::limit::<100>(),
                     ..Default::default()
                 },
             );

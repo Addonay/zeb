@@ -11,7 +11,7 @@ use crate::{
 use anyhow::{Context as _, Result};
 use async_trait::async_trait;
 use client::proto::{self, PeerId};
-use clock::Global;
+use text::clock::Global;
 use collections::HashMap;
 use gpui::{App, AsyncApp, Entity, SharedString, Task, TaskExt, prelude::FluentBuilder};
 use language::{
@@ -142,7 +142,7 @@ pub trait LspCommand: 'static + Sized + Send + std::fmt::Debug {
         response: Self::Response,
         lsp_store: &mut LspStore,
         peer_id: PeerId,
-        buffer_version: &clock::Global,
+        buffer_version: &text::clock::Global,
         cx: &mut App,
     ) -> <Self::ProtoRequest as proto::RequestMessage>::Response;
 
@@ -569,7 +569,7 @@ impl LspCommand for PrepareCallHierarchy {
         response: Vec<CallHierarchyItem>,
         lsp_store: &mut LspStore,
         peer_id: PeerId,
-        _: &clock::Global,
+        _: &text::clock::Global,
         cx: &mut App,
     ) -> proto::PrepareCallHierarchyResponse {
         proto::PrepareCallHierarchyResponse {
@@ -751,7 +751,7 @@ impl LspCommand for GetIncomingCalls {
         response: Vec<IncomingCall>,
         lsp_store: &mut LspStore,
         peer_id: PeerId,
-        _buffer_version: &clock::Global,
+        _buffer_version: &text::clock::Global,
         cx: &mut App,
     ) -> proto::GetIncomingCallsResponse {
         proto::GetIncomingCallsResponse {
@@ -892,7 +892,7 @@ impl LspCommand for GetOutgoingCalls {
         response: Vec<OutgoingCall>,
         lsp_store: &mut LspStore,
         peer_id: PeerId,
-        _buffer_version: &clock::Global,
+        _buffer_version: &text::clock::Global,
         cx: &mut App,
     ) -> proto::GetOutgoingCallsResponse {
         proto::GetOutgoingCallsResponse {
@@ -1060,7 +1060,7 @@ impl LspCommand for PrepareRename {
         response: PrepareRenameResponse,
         _: &mut LspStore,
         _: PeerId,
-        buffer_version: &clock::Global,
+        buffer_version: &text::clock::Global,
         _: &mut App,
     ) -> proto::PrepareRenameResponse {
         match response {
@@ -1246,7 +1246,7 @@ impl LspCommand for PerformRename {
         response: ProjectTransaction,
         lsp_store: &mut LspStore,
         peer_id: PeerId,
-        _: &clock::Global,
+        _: &text::clock::Global,
         cx: &mut App,
     ) -> proto::PerformRenameResponse {
         let transaction = lsp_store.buffer_store().update(cx, |buffer_store, cx| {
@@ -1360,7 +1360,7 @@ impl LspCommand for GetDefinitions {
         response: Vec<LocationLink>,
         lsp_store: &mut LspStore,
         peer_id: PeerId,
-        _: &clock::Global,
+        _: &text::clock::Global,
         cx: &mut App,
     ) -> proto::GetDefinitionResponse {
         let links = location_links_to_proto(response, lsp_store, peer_id, cx);
@@ -1460,7 +1460,7 @@ impl LspCommand for GetEditPredictionDefinitions {
         response: Vec<EditPredictionDefinition>,
         _: &mut LspStore,
         _: PeerId,
-        _: &clock::Global,
+        _: &text::clock::Global,
         _: &mut App,
     ) -> proto::GetEditPredictionDefinitionResponse {
         proto::GetEditPredictionDefinitionResponse {
@@ -1565,7 +1565,7 @@ impl LspCommand for GetDeclarations {
         response: Vec<LocationLink>,
         lsp_store: &mut LspStore,
         peer_id: PeerId,
-        _: &clock::Global,
+        _: &text::clock::Global,
         cx: &mut App,
     ) -> proto::GetDeclarationResponse {
         let links = location_links_to_proto(response, lsp_store, peer_id, cx);
@@ -1668,7 +1668,7 @@ impl LspCommand for GetImplementations {
         response: Vec<LocationLink>,
         lsp_store: &mut LspStore,
         peer_id: PeerId,
-        _: &clock::Global,
+        _: &text::clock::Global,
         cx: &mut App,
     ) -> proto::GetImplementationResponse {
         let links = location_links_to_proto(response, lsp_store, peer_id, cx);
@@ -1767,7 +1767,7 @@ impl LspCommand for GetTypeDefinitions {
         response: Vec<LocationLink>,
         lsp_store: &mut LspStore,
         peer_id: PeerId,
-        _: &clock::Global,
+        _: &text::clock::Global,
         cx: &mut App,
     ) -> proto::GetTypeDefinitionResponse {
         let links = location_links_to_proto(response, lsp_store, peer_id, cx);
@@ -1863,7 +1863,7 @@ impl LspCommand for GetEditPredictionTypeDefinitions {
         response: Vec<EditPredictionDefinition>,
         _: &mut LspStore,
         _: PeerId,
-        _: &clock::Global,
+        _: &text::clock::Global,
         _: &mut App,
     ) -> proto::GetEditPredictionTypeDefinitionResponse {
         proto::GetEditPredictionTypeDefinitionResponse {
@@ -2377,7 +2377,7 @@ impl LspCommand for GetReferences {
         response: Vec<Location>,
         lsp_store: &mut LspStore,
         peer_id: PeerId,
-        _: &clock::Global,
+        _: &text::clock::Global,
         cx: &mut App,
     ) -> proto::GetReferencesResponse {
         let locations = response
@@ -2537,7 +2537,7 @@ impl LspCommand for GetDocumentHighlights {
         response: Vec<DocumentHighlight>,
         _: &mut LspStore,
         _: PeerId,
-        _: &clock::Global,
+        _: &text::clock::Global,
         _: &mut App,
     ) -> proto::GetDocumentHighlightsResponse {
         let highlights = response
@@ -2700,7 +2700,7 @@ impl LspCommand for GetDocumentSymbols {
         response: Vec<DocumentSymbol>,
         _: &mut LspStore,
         _: PeerId,
-        _: &clock::Global,
+        _: &text::clock::Global,
         _: &mut App,
     ) -> proto::GetDocumentSymbolsResponse {
         let symbols = response
@@ -3054,7 +3054,7 @@ impl LspCommand for GetHover {
         response: Self::Response,
         _: &mut LspStore,
         _: PeerId,
-        _: &clock::Global,
+        _: &text::clock::Global,
         _: &mut App,
     ) -> proto::GetHoverResponse {
         if let Some(response) = response {
@@ -3460,7 +3460,7 @@ impl LspCommand for GetCompletions {
         response: CoreCompletionResponse,
         _: &mut LspStore,
         _: PeerId,
-        buffer_version: &clock::Global,
+        buffer_version: &text::clock::Global,
         _: &mut App,
     ) -> proto::GetCompletionsResponse {
         proto::GetCompletionsResponse {
@@ -3773,7 +3773,7 @@ impl LspCommand for GetCodeActions {
         code_actions: Vec<CodeAction>,
         _: &mut LspStore,
         _: PeerId,
-        buffer_version: &clock::Global,
+        buffer_version: &text::clock::Global,
         _: &mut App,
     ) -> proto::GetCodeActionsResponse {
         proto::GetCodeActionsResponse {
@@ -3953,7 +3953,7 @@ impl LspCommand for OnTypeFormatting {
         response: Option<Transaction>,
         _: &mut LspStore,
         _: PeerId,
-        _: &clock::Global,
+        _: &text::clock::Global,
         _: &mut App,
     ) -> proto::OnTypeFormattingResponse {
         proto::OnTypeFormattingResponse {
@@ -4676,7 +4676,7 @@ impl LspCommand for InlayHints {
         response: Vec<InlayHint>,
         _: &mut LspStore,
         _: PeerId,
-        buffer_version: &clock::Global,
+        buffer_version: &text::clock::Global,
         _: &mut App,
     ) -> proto::InlayHintsResponse {
         proto::InlayHintsResponse {
@@ -4810,7 +4810,7 @@ impl LspCommand for SemanticTokensFull {
         response: SemanticTokensResponse,
         _: &mut LspStore,
         _: PeerId,
-        buffer_version: &clock::Global,
+        buffer_version: &text::clock::Global,
         _: &mut App,
     ) -> proto::SemanticTokensResponse {
         match response {
@@ -4963,7 +4963,7 @@ impl LspCommand for SemanticTokensDelta {
         response: SemanticTokensResponse,
         _: &mut LspStore,
         _: PeerId,
-        buffer_version: &clock::Global,
+        buffer_version: &text::clock::Global,
         _: &mut App,
     ) -> proto::SemanticTokensResponse {
         match response {
@@ -5101,7 +5101,7 @@ impl LspCommand for GetCodeLens {
         response: Vec<CodeAction>,
         _: &mut LspStore,
         _: PeerId,
-        buffer_version: &clock::Global,
+        buffer_version: &text::clock::Global,
         _: &mut App,
     ) -> proto::GetCodeLensResponse {
         proto::GetCodeLensResponse {
@@ -5238,7 +5238,7 @@ impl LspCommand for LinkedEditingRange {
         response: Vec<Range<Anchor>>,
         _: &mut LspStore,
         _: PeerId,
-        buffer_version: &clock::Global,
+        buffer_version: &text::clock::Global,
         _: &mut App,
     ) -> proto::LinkedEditingRangeResponse {
         proto::LinkedEditingRangeResponse {
@@ -5733,7 +5733,7 @@ impl LspCommand for GetDocumentDiagnostics {
         response: Self::Response,
         _: &mut LspStore,
         _: PeerId,
-        _: &clock::Global,
+        _: &text::clock::Global,
         _: &mut App,
     ) -> proto::GetDocumentDiagnosticsResponse {
         let pulled_diagnostics = response
@@ -5870,7 +5870,7 @@ impl LspCommand for GetDocumentColor {
         response: Self::Response,
         _: &mut LspStore,
         _: PeerId,
-        buffer_version: &clock::Global,
+        buffer_version: &text::clock::Global,
         _: &mut App,
     ) -> proto::GetDocumentColorResponse {
         proto::GetDocumentColorResponse {
@@ -6034,7 +6034,7 @@ impl LspCommand for GetFoldingRanges {
         response: Self::Response,
         _: &mut LspStore,
         _: PeerId,
-        buffer_version: &clock::Global,
+        buffer_version: &text::clock::Global,
         _: &mut App,
     ) -> proto::GetFoldingRangesResponse {
         let mut ranges = Vec::with_capacity(response.len());
@@ -6183,7 +6183,7 @@ impl LspCommand for GetDocumentLinks {
         response: Self::Response,
         _: &mut LspStore,
         _: PeerId,
-        buffer_version: &clock::Global,
+        buffer_version: &text::clock::Global,
         _: &mut App,
     ) -> proto::GetDocumentLinksResponse {
         proto::GetDocumentLinksResponse {

@@ -49,7 +49,7 @@ use parser::{
     parse_markdown_with_options,
 };
 use pulldown_cmark::{Alignment, BlockQuoteKind};
-use sum_tree::TreeMap;
+use collections::sum_tree::TreeMap;
 use theme::SyntaxTheme;
 use ui::{Checkbox, CopyButton, ScrollAxes, Scrollbars, Tooltip, WithScrollbar, prelude::*};
 use util::ResultExt;

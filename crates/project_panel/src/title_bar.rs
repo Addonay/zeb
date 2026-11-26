@@ -5,7 +5,7 @@ mod update_version;
 use crate::title_bar::application_menu::{ApplicationMenu, show_menus};
 use arrayvec::ArrayVec;
 use git_ui::git_ui_core::worktree_picker::WorktreePicker;
-use path::PathStyle;
+use util::path::PathStyle;
 pub use crate::platform_title_bar::{
     self, DraggedWindowTab, MergeAllWindows, MoveTabToNewWindow, PlatformTitleBar,
     ShowNextWindowTab, ShowPreviousWindowTab,

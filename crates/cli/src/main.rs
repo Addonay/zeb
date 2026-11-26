@@ -458,7 +458,7 @@ fn run() -> Result<()> {
         // When the first argument is a name of a release channel, we're going to spawn off the CLI of that version, with trailing args passed along.
         use std::str::FromStr as _;
 
-        if let Ok(channel) = release_channel::ReleaseChannel::from_str(&channel[2..]) {
+        if let Ok(channel) = paths::release_channel::ReleaseChannel::from_str(&channel[2..]) {
             return mac_os::spawn_channel_cli(channel, std::env::args().skip(2).collect());
         }
     }
@@ -466,7 +466,7 @@ fn run() -> Result<()> {
     // Must happen before clap — SSH invokes cli.exe directly as SSH_ASKPASS
     // and passes the socket path via env var to avoid argument parsing.
     if let Ok(socket) = std::env::var("ZED_ASKPASS_SOCKET") {
-        askpass::main_from_args(&socket, std::env::args().skip(1));
+        util::askpass::main_from_args(&socket, std::env::args().skip(1));
         return Ok(());
     }
 
@@ -474,7 +474,7 @@ fn run() -> Result<()> {
 
     // `zed --askpass` Makes zed operate in nc/netcat mode for use with askpass
     if let Some(socket) = &args.askpass {
-        askpass::main(socket);
+        util::askpass::main(socket);
         return Ok(());
     }
 
@@ -534,7 +534,7 @@ fn run() -> Result<()> {
 
         let status = std::process::Command::new("sh")
             .arg(&script_path)
-            .env("ZED_CHANNEL", &*release_channel::RELEASE_CHANNEL_NAME)
+            .env("ZED_CHANNEL", &*paths::release_channel::RELEASE_CHANNEL_NAME)
             .status()
             .context("Failed to execute uninstall script")?;
 
@@ -890,10 +890,10 @@ mod linux {
         fn zed_version_string(&self) -> String {
             format!(
                 "Zed {}{}{} – {}",
-                if *release_channel::RELEASE_CHANNEL_NAME == "stable" {
+                if *paths::release_channel::RELEASE_CHANNEL_NAME == "stable" {
                     "".to_string()
                 } else {
-                    format!("{} ", *release_channel::RELEASE_CHANNEL_NAME)
+                    format!("{} ", *paths::release_channel::RELEASE_CHANNEL_NAME)
                 },
                 option_env!("RELEASE_VERSION").unwrap_or_default(),
                 match option_env!("ZED_COMMIT_SHA") {
@@ -911,7 +911,7 @@ mod linux {
 
             let sock_path = data_dir.join(format!(
                 "zed-{}.sock",
-                *release_channel::RELEASE_CHANNEL_NAME
+                *paths::release_channel::RELEASE_CHANNEL_NAME
             ));
             let sock = UnixDatagram::unbound()?;
             if sock.connect(&sock_path).is_err() {
@@ -1130,7 +1130,7 @@ mod flatpak {
 #[cfg(target_os = "windows")]
 mod windows {
     use anyhow::Context;
-    use release_channel::app_identifier;
+    use paths::release_channel::app_identifier;
     use windows::{
         Win32::{
             Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GENERIC_WRITE, GetLastError},
@@ -1167,10 +1167,10 @@ mod windows {
         fn zed_version_string(&self) -> String {
             format!(
                 "Zed {}{}{} – {}",
-                if *release_channel::RELEASE_CHANNEL_NAME == "stable" {
+                if *paths::release_channel::RELEASE_CHANNEL_NAME == "stable" {
                     "".to_string()
                 } else {
-                    format!("{} ", *release_channel::RELEASE_CHANNEL_NAME)
+                    format!("{} ", *paths::release_channel::RELEASE_CHANNEL_NAME)
                 },
                 option_env!("RELEASE_VERSION").unwrap_or_default(),
                 match option_env!("ZED_COMMIT_SHA") {
@@ -1453,7 +1453,7 @@ mod mac_os {
     }
 
     pub(super) fn spawn_channel_cli(
-        channel: release_channel::ReleaseChannel,
+        channel: paths::release_channel::ReleaseChannel,
         leftover_args: Vec<String>,
     ) -> Result<()> {
         use anyhow::bail;

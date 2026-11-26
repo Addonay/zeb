@@ -5,7 +5,7 @@ use collections::{HashMap, HashSet};
 use editor::items::{
     entry_diagnostic_aware_icon_decoration_and_color, entry_git_aware_label_color,
 };
-use fuzzy_nucleo::StringMatchCandidate;
+use fuzzy::fuzzy_nucleo::StringMatchCandidate;
 use gpui::{
     Action, AnyElement, App, Context, DismissEvent, Entity, EntityId, EventEmitter, FocusHandle,
     Focusable, Modifiers, ModifiersChangedEvent, MouseButton, MouseUpEvent, ParentElement, Point,
@@ -458,11 +458,11 @@ impl TabSwitcherDelegate {
                     ))
                 })
                 .collect::<Vec<_>>();
-            fuzzy_nucleo::match_strings(
+            fuzzy::fuzzy_nucleo::match_strings(
                 &candidates,
                 &query,
-                fuzzy_nucleo::StringMatchOptions {
-                    max_results: fuzzy_nucleo::MaxResults::limit::<10_000>(),
+                fuzzy::fuzzy_nucleo::StringMatchOptions {
+                    max_results: fuzzy::fuzzy_nucleo::MaxResults::limit::<10_000>(),
                     ..Default::default()
                 },
             )

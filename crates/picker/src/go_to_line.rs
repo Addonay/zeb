@@ -921,11 +921,11 @@ mod tests {
     fn single_caret_selection(
         editor: &Entity<Editor>,
         cx: &mut VisualTestContext,
-    ) -> std::ops::Range<rope::Point> {
+    ) -> std::ops::Range<text::rope::Point> {
         let selections = editor.update(cx, |editor, cx| {
             editor
                 .selections
-                .all::<rope::Point>(&editor.display_snapshot(cx))
+                .all::<text::rope::Point>(&editor.display_snapshot(cx))
                 .into_iter()
                 .map(|s| s.start..s.end)
                 .collect::<Vec<_>>()

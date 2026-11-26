@@ -1,6 +1,6 @@
 use std::fmt::Debug;
 
-use clock::ReplicaId;
+use crate::clock::ReplicaId;
 use collections::BTreeMap;
 
 pub struct Network<T: Clone, R: rand::Rng> {

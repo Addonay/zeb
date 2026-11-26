@@ -1,3 +1,4 @@
+pub mod sqlez;
 pub mod kvp;
 pub mod query;
 
@@ -9,14 +10,13 @@ use gpui::{App, AppContext, Global};
 pub use indoc::indoc;
 pub use inventory;
 pub use paths::database_dir;
-pub use sqlez;
 pub use sqlez_macros;
 pub use uuid;
 
-pub use release_channel::RELEASE_CHANNEL;
-use release_channel::ReleaseChannel;
-use sqlez::domain::Migrator;
-use sqlez::thread_safe_connection::ThreadSafeConnection;
+pub use paths::release_channel::RELEASE_CHANNEL;
+use paths::release_channel::ReleaseChannel;
+use crate::sqlez::domain::Migrator;
+use crate::sqlez::thread_safe_connection::ThreadSafeConnection;
 use sqlez_macros::sql;
 use std::fs::create_dir_all;
 use std::future::Future;
@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{LazyLock, atomic::Ordering};
 use util::{ResultExt, maybe};
-use zed_env_vars::ZED_STATELESS;
+use util::zed_env_vars::ZED_STATELESS;
 
 /// A migration registered via `static_connection!` and collected at link time.
 pub struct DomainMigration {
@@ -46,7 +46,7 @@ impl Global for AppDatabase {}
 pub struct AppMigrator;
 
 impl Migrator for AppMigrator {
-    fn migrate(connection: &sqlez::connection::Connection) -> anyhow::Result<()> {
+    fn migrate(connection: &crate::sqlez::connection::Connection) -> anyhow::Result<()> {
         let registrations: Vec<&DomainMigration> = inventory::iter::<DomainMigration>().collect();
         let sorted = topological_sort(&registrations);
         for reg in &sorted {
@@ -226,7 +226,7 @@ async fn open_fallback_db<M: Migrator>() -> ThreadSafeConnection {
 
 #[cfg(any(test, feature = "test-support"))]
 pub async fn open_test_db<M: Migrator>(db_name: &str) -> ThreadSafeConnection {
-    use sqlez::thread_safe_connection::locking_queue;
+    use crate::sqlez::thread_safe_connection::locking_queue;
 
     ThreadSafeConnection::builder::<M>(db_name, false)
         .with_db_initialization_query(DB_INITIALIZE_QUERY)
@@ -296,7 +296,7 @@ where
 mod tests {
     use std::thread;
 
-    use sqlez::domain::Domain;
+    use crate::sqlez::domain::Domain;
     use sqlez_macros::sql;
 
     use crate::open_db;
@@ -320,7 +320,7 @@ mod tests {
             .prefix("DbTests")
             .tempdir()
             .unwrap();
-        let _bad_db = open_db::<BadDB>(tempdir.path(), release_channel::ReleaseChannel::Dev).await;
+        let _bad_db = open_db::<BadDB>(tempdir.path(), paths::release_channel::ReleaseChannel::Dev).await;
     }
 
     /// Test that DB exists but corrupted (causing recreate)
@@ -348,11 +348,11 @@ mod tests {
             .unwrap();
         {
             let corrupt_db =
-                open_db::<CorruptedDB>(tempdir.path(), release_channel::ReleaseChannel::Dev).await;
+                open_db::<CorruptedDB>(tempdir.path(), paths::release_channel::ReleaseChannel::Dev).await;
             assert!(corrupt_db.persistent());
         }
 
-        let good_db = open_db::<GoodDB>(tempdir.path(), release_channel::ReleaseChannel::Dev).await;
+        let good_db = open_db::<GoodDB>(tempdir.path(), paths::release_channel::ReleaseChannel::Dev).await;
         assert!(
             good_db.select_row::<usize>("SELECT * FROM test2").unwrap()()
                 .unwrap()
@@ -387,7 +387,7 @@ mod tests {
         {
             // Setup the bad database
             let corrupt_db =
-                open_db::<CorruptedDB>(tempdir.path(), release_channel::ReleaseChannel::Dev).await;
+                open_db::<CorruptedDB>(tempdir.path(), paths::release_channel::ReleaseChannel::Dev).await;
             assert!(corrupt_db.persistent());
         }
 
@@ -398,7 +398,7 @@ mod tests {
             let guard = thread::spawn(move || {
                 let good_db = gpui::block_on(open_db::<GoodDB>(
                     tmp_path.as_path(),
-                    release_channel::ReleaseChannel::Dev,
+                    paths::release_channel::ReleaseChannel::Dev,
                 ));
                 assert!(
                     good_db.select_row::<usize>("SELECT * FROM test2").unwrap()()

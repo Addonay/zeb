@@ -14,17 +14,23 @@ workspace = true
 path = "src/util.rs"
 doctest = true
 
+
 [features]
-test-support = ["rand", "util_macros", "path/test-support", "dep:tempfile"]
-# Embed `fs_embed!` assets at compile time even in debug builds.
+default = ["serde"]
+serde = []
+test-support = ["rand", "util_macros"]
 debug-embed = ["rust-embed/debug-embed"]
 
 [dependencies]
 anyhow.workspace = true
 collections.workspace = true
 dunce.workspace = true
+futures.workspace = true
 globset.workspace = true
+gpui.workspace = true
 itertools.workspace = true
+log.workspace = true
+percent-encoding.workspace = true
 rand = { workspace = true, optional = true }
 regex = { workspace = true, features = ["unicode-bool", "unicode-gencat"] }
 rust-embed.workspace = true
@@ -32,38 +38,40 @@ schemars = { workspace = true, features = ["derive"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 serde_json_lenient.workspace = true
+smol.workspace = true
 tempfile = { workspace = true, optional = true }
 unicase.workspace = true
 url.workspace = true
-percent-encoding.workspace = true
 util_macros = { workspace = true, optional = true }
-gpui_util.workspace = true
-path = { workspace = true, features = ["serde"] }
+zeroize.workspace = true
 
-[target.'cfg(not(target_family = "wasm"))'.dependencies]
-async_zip.workspace = true
-futures-lite.workspace = true
-futures.workspace = true
-shlex.workspace = true
-smol.workspace = true
-async-fs.workspace = true
-walkdir.workspace = true
-dirs.workspace = true
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+rand.workspace = true
+tempfile.workspace = true
+util_macros.workspace = true
 
 [target.'cfg(any(unix, not(target_family = "wasm")))'.dependencies]
 log.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+async-fs.workspace = true
+async_zip.workspace = true
+dirs.workspace = true
+futures.workspace = true
+futures-lite.workspace = true
+shlex.workspace = true
+smol.workspace = true
+walkdir.workspace = true
+
+[target.'cfg(not(target_os = "windows"))'.dependencies]
+which.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 command-fds = "0.3.1"
 libc.workspace = true
 nix = { workspace = true, features = ["resource", "user"] }
 tempfile.workspace = true
-
-[dev-dependencies]
-rand.workspace = true
-tempfile.workspace = true
-util_macros.workspace = true
-path = { workspace = true, features = ["test-support"] }
 
 [target.'cfg(unix)'.dev-dependencies]
 which.workspace = true

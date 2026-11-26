@@ -1,3 +1,5 @@
+pub mod http_client_tls;
+pub mod reqwest_client;
 mod async_body;
 
 use anyhow::Result;

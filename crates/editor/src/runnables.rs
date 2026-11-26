@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, mem, ops::Range, sync::Arc};
 
-use clock::Global;
+use text::clock::Global;
 use collections::{HashMap, HashSet};
 use gpui::{
     App, AppContext as _, AsyncWindowContext, ClickEvent, Context, Entity, Focusable as _,

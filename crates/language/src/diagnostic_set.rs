@@ -9,7 +9,7 @@ use std::{
     ops::Range,
     sync::Arc,
 };
-use sum_tree::{self, Bias, SumTree};
+use collections::sum_tree::{self, Bias, SumTree};
 use text::{Anchor, FromAnchor, PointUtf16, ToOffset};
 
 /// A set of diagnostics associated with a given buffer, provided
@@ -348,7 +348,7 @@ impl DiagnosticSet {
     }
 }
 
-impl sum_tree::Item for DiagnosticEntry<Anchor> {
+impl collections::sum_tree::Item for DiagnosticEntry<Anchor> {
     type Summary = Summary;
 
     fn summary(&self, _cx: &text::BufferSnapshot) -> Self::Summary {
@@ -376,7 +376,7 @@ impl DiagnosticEntry<Anchor> {
     }
 }
 
-impl sum_tree::Summary for Summary {
+impl collections::sum_tree::Summary for Summary {
     type Context<'a> = &'a text::BufferSnapshot;
 
     fn zero(buffer: &text::BufferSnapshot) -> Self {

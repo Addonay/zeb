@@ -34,14 +34,14 @@ pub struct FileDiffView {
     editor: Entity<SplittableEditor>,
     old_buffer: Entity<Buffer>,
     new_buffer: Entity<Buffer>,
-    buffer_changes_tx: watch::Sender<()>,
+    buffer_changes_tx: fs::watch::Sender<()>,
     _recalculate_diff_task: Task<Result<()>>,
 }
 
 const RECALCULATE_DIFF_DEBOUNCE: Duration = Duration::from_millis(250);
 
 impl FileDiffView {
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn open(
         old_path: PathBuf,
         new_path: PathBuf,
@@ -145,7 +145,7 @@ impl FileDiffView {
             });
         });
 
-        let (buffer_changes_tx, mut buffer_changes_rx) = watch::channel(());
+        let (buffer_changes_tx, mut buffer_changes_rx) = fs::watch::channel(());
 
         // The buffers' languages may load after the diff was built, e.g. when
         // opening the view on startup via `zed --diff`. Propagate them to the
@@ -219,7 +219,7 @@ impl FileDiffView {
     }
 }
 
-#[ztracing::instrument(skip_all)]
+#[collections::ztracing::instrument(skip_all)]
 pub async fn build_buffer_diff(
     old_buffer: &Entity<Buffer>,
     new_buffer: &Entity<Buffer>,

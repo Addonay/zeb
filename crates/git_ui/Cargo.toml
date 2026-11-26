@@ -22,7 +22,6 @@ test-support = ["multi_buffer/test-support", "picker/test-support"]
 
 [dependencies]
 anyhow.workspace = true
-askpass.workspace = true
 async-channel.workspace = true
 buffer_diff.workspace = true
 client.workspace = true
@@ -35,7 +34,6 @@ fs.workspace = true
 futures.workspace = true
 futures-lite.workspace = true
 fuzzy.workspace = true
-fuzzy_nucleo.workspace = true
 git.workspace = true
 gpui.workspace = true
 itertools.workspace = true
@@ -44,12 +42,12 @@ log.workspace = true
 markdown.workspace = true
 menu.workspace = true
 multi_buffer.workspace = true
+paths.workspace = true
 picker.workspace = true
 project.workspace = true
-proto.workspace = true
 rand.workspace = true
-release_channel.workspace = true
 remote.workspace = true
+rpc.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -68,13 +66,12 @@ ui_input.workspace = true
 unicode-width.workspace = true
 url.workspace = true
 util.workspace = true
-watch.workspace = true
 workspace.workspace = true
 zed_actions.workspace = true
 zeroize.workspace = true
-ztracing.workspace = true
 
 [dev-dependencies]
+collections.workspace = true
 ctor.workspace = true
 db = { workspace = true, features = ["test-support"] }
 editor = { workspace = true, features = ["test-support"] }
@@ -94,7 +91,6 @@ theme_settings.workspace = true
 tree-sitter-md.workspace = true
 unindent.workspace = true
 workspace = { workspace = true, features = ["test-support"] }
-zlog.workspace = true
 
 [target.'cfg(not(any(target_os = "macos", target_os = "windows")))'.dependencies]
 sys-locale.workspace = true

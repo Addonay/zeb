@@ -27,8 +27,8 @@ use crate::{
     TooltipId, TouchPhase, Visibility, Window, WindowControlArea, point, px, size,
 };
 use collections::HashMap;
-use gpui_util::ResultExt;
-use refineable::Refineable;
+use collections::gpui_util::ResultExt;
+use crate::refineable::Refineable;
 use smallvec::SmallVec;
 use std::{
     any::{Any, TypeId},

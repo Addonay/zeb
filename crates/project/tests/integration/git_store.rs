@@ -308,7 +308,7 @@ mod conflict_set_tests {
 
     #[gpui::test]
     async fn test_conflict_updates(executor: BackgroundExecutor, cx: &mut TestAppContext) {
-        zlog::init_test();
+        collections::zlog::init_test();
         cx.update(|cx| {
             settings::init(cx);
         });
@@ -408,7 +408,7 @@ mod conflict_set_tests {
         executor: BackgroundExecutor,
         cx: &mut TestAppContext,
     ) {
-        zlog::init_test();
+        collections::zlog::init_test();
         cx.update(|cx| {
             settings::init(cx);
         });
@@ -509,7 +509,7 @@ mod conflict_set_tests {
         executor: BackgroundExecutor,
         cx: &mut TestAppContext,
     ) {
-        zlog::init_test();
+        collections::zlog::init_test();
         cx.update(|cx| {
             settings::init(cx);
         });
@@ -1115,7 +1115,7 @@ mod git_traversal {
     }
 
     fn init_test(cx: &mut gpui::TestAppContext) {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         cx.update(|cx| {
             let settings_store = SettingsStore::test(cx);
@@ -1234,7 +1234,7 @@ mod git_worktrees {
     use util::{path, paths::PathStyle};
 
     fn init_test(cx: &mut gpui::TestAppContext) {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         cx.update(|cx| {
             let settings_store = SettingsStore::test(cx);
@@ -1622,7 +1622,7 @@ mod trust_tests {
     use crate::Project;
 
     fn init_test(cx: &mut TestAppContext) {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         cx.update(|cx| {
             let settings_store = SettingsStore::test(cx);
@@ -1817,7 +1817,7 @@ mod trust_tests {
 mod resolve_worktree_tests {
     use fs::FakeFs;
     use gpui::TestAppContext;
-    use path::PathStyle;
+    use util::path::PathStyle;
     use project::{
         git_store::resolve_git_worktree_to_main_repo, linked_worktree_short_name,
         repo_identity_path,
@@ -2731,7 +2731,7 @@ mod repository_activation_tests {
     }
 
     fn init_test(cx: &mut TestAppContext) {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         cx.update(|cx| {
             let settings_store = SettingsStore::test(cx);

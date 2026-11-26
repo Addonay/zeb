@@ -11,7 +11,7 @@ use gpui::{
     UniformListDecoration, UniformListScrollHandle, Window, ease_in_out, fill,
     prelude::FluentBuilder as _, px, quad, relative, size,
 };
-use gpui_util::ResultExt;
+use collections::gpui_util::ResultExt;
 use smallvec::SmallVec;
 use theme::ActiveTheme as _;
 

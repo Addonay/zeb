@@ -35,7 +35,6 @@ fs.workspace = true
 futures.workspace = true
 github_releases.workspace = true
 gpui.workspace = true
-gpui_tokio.workspace = true
 http_client.workspace = true
 language.workspace = true
 log.workspace = true
@@ -44,7 +43,6 @@ moka.workspace = true
 node_runtime.workspace = true
 paths.workspace = true
 project.workspace = true
-release_channel.workspace = true
 remote.workspace = true
 semver.workspace = true
 serde.workspace = true
@@ -62,19 +60,18 @@ util.workspace = true
 wasmparser.workspace = true
 wasmtime.workspace = true
 wasmtime-wasi.workspace = true
-ztracing.workspace = true
 
 [dev-dependencies]
+collections.workspace = true
 criterion.workspace = true
 ctor.workspace = true
 fs = { workspace = true, features = ["test-support"] }
 gpui = { workspace = true, features = ["test-support"] }
+http_client.workspace = true
 language = { workspace = true, features = ["test-support"] }
 language_extension.workspace = true
 parking_lot.workspace = true
 project = { workspace = true, features = ["test-support"] }
 remote = { workspace = true, features = ["test-support"] }
-reqwest_client.workspace = true
 theme = { workspace = true, features = ["test-support"] }
 theme_settings.workspace = true
-zlog.workspace = true

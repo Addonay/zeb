@@ -28,7 +28,7 @@ fn configured_runtime_keeps_node_available_when_npm_is_missing() -> Result<()> {
                 let runtime = NodeRuntime::new(
                     Arc::new(http_client::BlockedHttpClient),
                     None,
-                    watch::channel(Some(NodeBinaryOptions {
+                    fs::watch::channel(Some(NodeBinaryOptions {
                         use_paths: Some((node.clone(), configured_npm)),
                         ..Default::default()
                     }))

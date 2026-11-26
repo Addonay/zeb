@@ -7,7 +7,7 @@ use gpui::{
     App, Bounds, Context, Hsla, Window, WindowBounds, WindowOptions, container_query, div,
     prelude::*, px, rgb, size,
 };
-use gpui_platform::application;
+use crate::gpui_platform::application;
 
 // https://en.wikipedia.org/wiki/Holy_grail_(web_design)
 //
@@ -90,6 +90,6 @@ fn main() {
 #[cfg(target_family = "wasm")]
 #[wasm_bindgen::prelude::wasm_bindgen(start)]
 pub fn start() {
-    gpui_platform::web_init();
+    crate::gpui_platform::web_init();
     run_example();
 }

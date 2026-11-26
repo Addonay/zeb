@@ -1783,7 +1783,7 @@ mod tests {
 
     #[test]
     fn keymap_update() {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         check_keymap_update(
             "[]",
@@ -2584,7 +2584,7 @@ mod tests {
 
     #[test]
     fn test_keymap_remove_duplicate_binding() {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         // Repro: user created two identical bindings via the keymap editor UI,
         // resulting in two sections with the same keystrokes and action.
@@ -2629,7 +2629,7 @@ mod tests {
 
     #[test]
     fn test_keymap_update_deprecated_alias_binding() {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         // The keymap file entry uses a deprecated alias of the action, while the
         // update target uses the canonical name (as reported by the loaded binding).
@@ -2713,7 +2713,7 @@ mod tests {
 
     #[test]
     fn test_keymap_remove() {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         check_keymap_update(
             r#"

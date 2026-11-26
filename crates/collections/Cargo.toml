@@ -13,10 +13,33 @@ workspace = true
 path = "src/collections.rs"
 doctest = false
 
+
 [features]
-test-support = []
+test-support = ["proptest"]
+tracing-tracy = ["dep:tracing-tracy", "dep:tracing-subscriber"]
+tracy = ["tracing-tracy", "tracy-client"]
+web = []
 
 [dependencies]
+anyhow.workspace = true
+chrono = { workspace = true, default-features = true }
+heapless.workspace = true
 indexmap.workspace = true
+log = { workspace = true, features = ["serde", "kv_unstable_std"] }
+proptest = { workspace = true, optional = true }
+rayon.workspace = true
 rustc-hash.workspace = true
-gpui_util.workspace = true
+tracing.workspace = true
+tracing-subscriber = { workspace = true, optional = true }
+ztracing_macro.workspace = true
+
+[dev-dependencies]
+ctor.workspace = true
+log.workspace = true
+proptest.workspace = true
+rand.workspace = true
+tempfile.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+tracing-tracy = { version = "0.11", optional = true, features = ["ondemand"] }
+tracy-client = { version = "0.18", optional = true, features = ["ondemand"] }

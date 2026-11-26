@@ -11,10 +11,10 @@ use gpui::{
 };
 
 use language::Buffer;
-use sum_tree::SumTree;
+use collections::sum_tree::SumTree;
 use text::BufferId;
 use util::ResultExt;
-use ztracing::instrument;
+use collections::ztracing::instrument;
 
 use crate::{
     ConflictSet,

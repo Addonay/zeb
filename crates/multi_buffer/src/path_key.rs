@@ -3,11 +3,11 @@ use std::{ops::Range, rc::Rc, sync::Arc};
 use gpui::{App, AppContext, Context, Entity};
 use itertools::Itertools;
 use language::{Buffer, BufferEditSource, BufferSnapshot};
-use rope::Point;
-use sum_tree::{Cursor, Dimensions, SumTree};
+use text::rope::Point;
+use collections::sum_tree::{Cursor, Dimensions, SumTree};
 use text::{Bias, BufferId, Edit, OffsetRangeExt, Patch};
 use util::rel_path::RelPath;
-use ztracing::instrument;
+use collections::ztracing::instrument;
 
 use crate::{
     Anchor, BufferState, BufferStateSnapshot, BufferStatus, DiffChangeKind, Event, Excerpt,

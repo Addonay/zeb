@@ -17,7 +17,7 @@ use extension::{ExtensionManifest, ExtensionSnippets, copy_extension_resources};
 use http_client::Url;
 use language::LanguageConfig;
 use language::QueryFile;
-use reqwest_client::ReqwestClient;
+use http_client::reqwest_client::ReqwestClient;
 use settings_content::SemanticTokenRules;
 use snippet_provider::file_to_snippets;
 use snippet_provider::format::VsSnippetsFile;
@@ -66,7 +66,7 @@ async fn main() -> Result<()> {
     env_logger::init();
 
     let args = Args::parse();
-    let fs = RealFs::new(None, gpui_platform::background_executor());
+    let fs = RealFs::new(None, gpui::gpui_platform::background_executor());
     let engine = wasmtime::Engine::default();
     let mut wasm_store = WasmStore::new(&engine)?;
 

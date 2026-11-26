@@ -24,7 +24,6 @@ dev-tools = []
 [dependencies]
 anyhow.workspace = true
 arrayvec = "0.7.6"
-askpass.workspace = true
 async-channel.workspace = true
 async-recursion.workspace = true
 async-tar.workspace = true
@@ -45,7 +44,6 @@ fs.workspace = true
 futures.workspace = true
 futures-lite.workspace = true
 fuzzy.workspace = true
-fuzzy_nucleo.workspace = true
 git.workspace = true
 git_ui.workspace = true
 gpui.workspace = true
@@ -67,17 +65,14 @@ menu.workspace = true
 multi_buffer.workspace = true
 node_runtime.workspace = true
 ordered-float.workspace = true
-path.workspace = true
 paths.workspace = true
 percent-encoding.workspace = true
 picker.workspace = true
 project.workspace = true
-proto.workspace = true
 proxyvars.workspace = true
 rand.workspace = true
 rayon.workspace = true
 regex.workspace = true
-release_channel.workspace = true
 remote.workspace = true
 rpc.workspace = true
 schemars.workspace = true
@@ -138,22 +133,20 @@ lsp = { workspace = true, features = ["test-support"] }
 markdown = { workspace = true, features = ["test-support"] }
 menu.workspace = true
 node_runtime.workspace = true
-path = { workspace = true, features = ["test-support"] }
 paths.workspace = true
 picker = { workspace = true, features = ["test-support"] }
 pretty_assertions.workspace = true
 project = { workspace = true, features = ["test-support"] }
 proptest.workspace = true
-release_channel.workspace = true
 remote = { workspace = true, features = ["test-support"] }
 remote_server = { workspace = true, features = ["test-support"] }
-rope.workspace = true
 rpc = { workspace = true, features = ["test-support"] }
 semver.workspace = true
 serde_json.workspace = true
 settings = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 terminal = { workspace = true, features = ["test-support"] }
+text.workspace = true
 theme = { workspace = true, features = ["test-support"] }
 theme_settings = { workspace = true, features = ["test-support"] }
 tree-sitter-rust.workspace = true
@@ -162,4 +155,3 @@ unindent.workspace = true
 util = { workspace = true, features = ["test-support"] }
 workspace = { workspace = true, features = ["test-support"] }
 worktree = { workspace = true, features = ["test-support"] }
-zlog.workspace = true

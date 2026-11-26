@@ -12,23 +12,28 @@ workspace = true
 path = "src/db.rs"
 doctest = false
 
+
 [features]
 test-support = []
 
 [dependencies]
 anyhow.workspace = true
+collections.workspace = true
+futures.workspace = true
 gpui.workspace = true
 indoc.workspace = true
 inventory.workspace = true
+libsqlite3-sys.workspace = true
 log.workspace = true
+parking_lot.workspace = true
 paths.workspace = true
-release_channel.workspace = true
-sqlez.workspace = true
 sqlez_macros.workspace = true
+sqlformat.workspace = true
+thread_local = "1.1.4"
 util.workspace = true
 uuid = { workspace = true, features = ["v5", "v7"] }
-zed_env_vars.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
+pollster.workspace = true
 tempfile.workspace = true

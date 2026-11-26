@@ -80,7 +80,7 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
-use sum_tree::Bias;
+use collections::sum_tree::Bias;
 use text::{BufferId, ToPoint as _};
 use theme::{ActiveTheme, Appearance, PlayerColor};
 use theme_settings::BufferLineHeight;

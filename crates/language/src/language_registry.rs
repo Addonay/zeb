@@ -732,7 +732,7 @@ impl LanguageRegistry {
         )
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn load_language_for_file_path<'a>(
         self: &Arc<Self>,
         path: &'a Path,
@@ -764,7 +764,7 @@ impl LanguageRegistry {
         )
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn load_language(
         self: &Arc<Self>,
         language_id: LanguageId,
@@ -908,7 +908,7 @@ impl LanguageRegistry {
         rx
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn get_or_load_language(
         self: &Arc<Self>,
         language_id: Option<LanguageId>,
@@ -926,7 +926,7 @@ impl LanguageRegistry {
         self: &Arc<Self>,
         name: Arc<str>,
     ) -> impl Future<Output = Result<tree_sitter::Language>> {
-        let span = ztracing::debug_span!("get_or_load_grammar", name = &*name.clone());
+        let span = collections::ztracing::debug_span!("get_or_load_grammar", name = &*name.clone());
         let _enter = span.enter();
         let (tx, rx) = oneshot::channel();
         let mut state = self.state.write();

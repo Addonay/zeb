@@ -6352,7 +6352,7 @@ fn drain_git_repo_updates(events: &mut futures::channel::mpsc::UnboundedReceiver
 }
 
 fn init_test(cx: &mut gpui::TestAppContext) {
-    zlog::init_test();
+    collections::zlog::init_test();
 
     cx.update(|cx| {
         let settings_store = SettingsStore::test(cx);
@@ -6882,7 +6882,7 @@ async fn test_remote_worktree_without_git_emits_root_repo_event_after_first_upda
     let worktree = cx.update(|cx| {
         Worktree::remote(
             1,
-            clock::ReplicaId::new(1),
+            text::clock::ReplicaId::new(1),
             proto::WorktreeMetadata {
                 id: 1,
                 root_name: "project".to_string(),
@@ -6976,7 +6976,7 @@ async fn test_remote_single_file_worktree_abs_path(cx: &mut TestAppContext) {
     let worktree = cx.update(|cx| {
         Worktree::remote(
             1,
-            clock::ReplicaId::new(1),
+            text::clock::ReplicaId::new(1),
             proto::WorktreeMetadata {
                 id: 1,
                 root_name: "config".to_string(),
@@ -7105,7 +7105,7 @@ fn test_remote_worktree_language_matching(cx: &mut TestAppContext) {
         cx.update(|cx| {
             let worktree = Worktree::remote(
                 1,
-                clock::ReplicaId::new(1),
+                text::clock::ReplicaId::new(1),
                 proto::WorktreeMetadata {
                     id: 1,
                     root_name: root_name.into(),
@@ -7167,7 +7167,7 @@ async fn test_remote_worktree_with_git_emits_root_repo_event_when_repo_info_arri
     let worktree = cx.update(|cx| {
         Worktree::remote(
             1,
-            clock::ReplicaId::new(1),
+            text::clock::ReplicaId::new(1),
             proto::WorktreeMetadata {
                 id: 1,
                 root_name: "project".to_string(),
@@ -7267,7 +7267,7 @@ async fn test_remote_worktree_root_repo_metadata_cleared_only_by_completed_scan(
     let worktree = cx.update(|cx| {
         Worktree::remote(
             1,
-            clock::ReplicaId::new(1),
+            text::clock::ReplicaId::new(1),
             proto::WorktreeMetadata {
                 id: 1,
                 root_name: "feature-a".to_string(),
@@ -7383,7 +7383,7 @@ async fn test_remote_worktree_update_entries_carry_changed_paths(cx: &mut TestAp
     let remote = cx.update(|cx| {
         Worktree::remote(
             1,
-            clock::ReplicaId::new(1),
+            text::clock::ReplicaId::new(1),
             proto::WorktreeMetadata {
                 id: 1,
                 root_name: "root".to_string(),

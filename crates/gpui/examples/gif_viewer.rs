@@ -4,7 +4,7 @@
 mod example_support;
 
 use gpui::{App, Context, Render, Window, WindowOptions, div, img, prelude::*};
-use gpui_platform::application;
+use crate::gpui_platform::application;
 use std::path::PathBuf;
 
 struct GifViewer {
@@ -57,6 +57,6 @@ fn main() {
 #[cfg(target_family = "wasm")]
 #[wasm_bindgen::prelude::wasm_bindgen(start)]
 pub fn start() {
-    gpui_platform::web_init();
+    crate::gpui_platform::web_init();
     run_example();
 }

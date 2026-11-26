@@ -144,7 +144,7 @@ fn run_visual_tests(project_path: PathBuf, update_baseline: bool) -> Result<()> 
     // Create the visual test context with deterministic task scheduling
     // Use real Assets so that SVG icons render properly
     let mut cx = VisualTestAppContext::with_asset_source(
-        gpui_platform::current_platform(false),
+        gpui::gpui_platform::current_platform(false),
         Arc::new(Assets),
     );
 
@@ -169,10 +169,10 @@ fn run_visual_tests(project_path: PathBuf, update_baseline: bool) -> Result<()> 
 
     // Initialize all Zed subsystems
     cx.update(|cx| {
-        gpui_tokio::init(cx);
+        gpui::gpui_tokio::init(cx);
         theme_settings::init(theme::LoadThemes::JustBase, cx);
         workspace::init(app_state.clone(), cx);
-        release_channel::init(semver::Version::new(0, 0, 0), cx);
+        paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         picker::command_palette::init(cx);
         editor::init(cx);
         project_panel::title_bar::init(cx);
@@ -813,7 +813,7 @@ fn init_app_state(cx: &mut App) -> Arc<AppState> {
     let languages = Arc::new(language::LanguageRegistry::test(
         cx.background_executor().clone(),
     ));
-    let clock = Arc::new(clock::FakeSystemClock::new());
+    let clock = Arc::new(text::clock::FakeSystemClock::new());
     let http_client = http_client::FakeHttpClient::with_404_response();
     let client = client::Client::new(clock, http_client, cx);
     let session = cx.new(|cx| session::AppSession::new(Session::test(), cx));

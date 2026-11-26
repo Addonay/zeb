@@ -33,7 +33,7 @@ use project::{
     project_settings::ProjectSettings,
     search::SearchQuery,
 };
-use rope::TextSummary;
+use text::rope::TextSummary;
 use rpc::proto::{self, update_view};
 use settings::Settings;
 use std::{

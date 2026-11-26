@@ -60,21 +60,19 @@ ignored = ["profiling", "tracing"]
 
 
 [features]
-tracy = ["ztracing/tracy"]
+tracy = []
 track-project-leak = ["gpui/leak-detection"]
-test-support = ["gpui/test-support", "dep:image", "workspace/test-support", "project/test-support", "editor/test-support", "project_panel/test-support"]
-visual-tests = ["gpui/test-support", "gpui_platform/test-support", "dep:image", "dep:tempfile", "dep:env_logger", "workspace/test-support", "project/test-support", "editor/test-support", "project_panel/test-support", "clock/test-support", "db/test-support", "fs/test-support"]
+test-support = ["gpui/test-support", "workspace/test-support", "project/test-support", "editor/test-support", "project_panel/test-support"]
+visual-tests = ["gpui/test-support", "dep:tempfile", "dep:env_logger", "workspace/test-support", "project/test-support", "editor/test-support", "project_panel/test-support", "text/test-support", "db/test-support", "fs/test-support"]
 __end_to_end_harness = []
 
 [dependencies]
 anyhow.workspace = true
-askpass.workspace = true
 assets.workspace = true
 chrono.workspace = true
 clap.workspace = true
 cli.workspace = true
 client.workspace = true
-clock = { workspace = true, optional = true }
 collections.workspace = true
 convert_case.workspace = true
 db.workspace = true
@@ -87,13 +85,10 @@ file_icons.workspace = true
 fs.workspace = true
 futures.workspace = true
 fuzzy.workspace = true
-fuzzy_nucleo.workspace = true
 git.workspace = true
 git_hosting_providers.workspace = true
 git_ui.workspace = true
-gpui = { workspace = true, features = ["profiler", "stacker"] }
-gpui_platform = { workspace = true, features = ["wayland", "x11"] }
-gpui_tokio.workspace = true
+gpui = { workspace = true, features = ["profiler", "stacker", "wayland", "x11"] }
 http_client.workspace = true
 human_bytes.workspace = true
 image = { workspace = true, optional = true }
@@ -116,13 +111,10 @@ picker.workspace = true
 profiling.workspace = true
 project.workspace = true
 project_panel.workspace = true
-proto.workspace = true
 rayon.workspace = true
-release_channel.workspace = true
 remote.workspace = true
 reqwest = { workspace = true, features = ["multipart"] }
-reqwest_client.workspace = true
-rope.workspace = true
+rpc.workspace = true
 schemars.workspace = true
 semver.workspace = true
 serde.workspace = true
@@ -147,16 +139,13 @@ util.workspace = true
 uuid.workspace = true
 vim.workspace = true
 vim_mode_setting.workspace = true
-watch.workspace = true
 workspace.workspace = true
 zed_actions.workspace = true
 zed_credentials_provider.workspace = true
-zed_env_vars.workspace = true
-zlog.workspace = true
-ztracing.workspace = true
 
 [dev-dependencies]
 anyhow.workspace = true
+collections.workspace = true
 ctor.workspace = true
 editor = { workspace = true, features = ["test-support"] }
 env_logger.workspace = true
@@ -169,11 +158,11 @@ itertools.workspace = true
 language = { workspace = true, features = ["test-support"] }
 lsp = { workspace = true, features = ["test-support"] }
 menu.workspace = true
+paths.workspace = true
 picker = { workspace = true, features = ["test-support"] }
 pretty_assertions.workspace = true
 project = { workspace = true, features = ["test-support"] }
 project_panel = { workspace = true, features = ["test-support"] }
-release_channel.workspace = true
 remote = { workspace = true, features = ["test-support"] }
 remote_server = { workspace = true, features = ["test-support"] }
 semver.workspace = true
@@ -183,7 +172,6 @@ theme = { workspace = true, features = ["test-support"] }
 theme_settings = { workspace = true, features = ["test-support"] }
 util.workspace = true
 workspace = { workspace = true, features = ["test-support"] }
-zlog.workspace = true
 
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.build-dependencies]
 image.workspace = true

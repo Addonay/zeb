@@ -8,9 +8,9 @@ use crate::{
 use anyhow::Result;
 
 use futures::Future;
-use gpui_util::ResultExt;
+use collections::gpui_util::ResultExt;
 use image::{ImageError, ImageFormat};
-use scheduler::Instant;
+use crate::scheduler::Instant;
 use std::{
     fs,
     io::{self},

@@ -42,7 +42,7 @@ use language::{
 };
 use node_runtime::NodeRuntime;
 use project::{ContextProviderWithTasks, Project};
-use release_channel::ReleaseChannel;
+use paths::release_channel::ReleaseChannel;
 use remote::{ConnectionState, RemoteClient, RemoteClientEvent};
 use semver::Version;
 use serde::{Deserialize, Serialize};
@@ -1256,7 +1256,7 @@ impl ExtensionStore {
     /// no longer in the manifest, or whose files have changed on disk.
     /// Then it loads any themes, languages, or grammars that are newly
     /// added to the manifest, or whose files have changed on disk.
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn extensions_updated(
         &mut self,
         mut new_index: ExtensionIndex,

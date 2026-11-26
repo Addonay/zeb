@@ -1,3 +1,4 @@
+pub mod watch;
 pub mod fs_watcher;
 mod git_clone_progress;
 
@@ -35,7 +36,7 @@ use futures::{AsyncRead, FutureExt as _, Stream, StreamExt, future::BoxFuture};
 use git::repository::{GitRepository, RealGitRepository, untrusted_git_command};
 #[cfg(windows)]
 use is_executable::IsExecutable;
-use rope::Rope;
+use text::rope::Rope;
 use serde::{Deserialize, Serialize};
 use smol::io::AsyncWriteExt;
 #[cfg(feature = "test-support")]
@@ -483,13 +484,13 @@ impl MTime {
     }
 }
 
-impl From<proto::Timestamp> for MTime {
-    fn from(timestamp: proto::Timestamp) -> Self {
+impl From<rpc::proto::Timestamp> for MTime {
+    fn from(timestamp: rpc::proto::Timestamp) -> Self {
         MTime(timestamp.into())
     }
 }
 
-impl From<MTime> for proto::Timestamp {
+impl From<MTime> for rpc::proto::Timestamp {
     fn from(mtime: MTime) -> Self {
         mtime.0.into()
     }

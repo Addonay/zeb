@@ -1,3 +1,4 @@
+pub mod proto;
 pub mod auth;
 mod conn;
 mod message_stream;
@@ -7,9 +8,7 @@ mod peer;
 pub use conn::Connection;
 pub use notification::*;
 pub use peer::*;
-pub use proto;
-pub use proto::{Receipt, TypedEnvelope, error::*};
-mod macros;
+pub use crate::proto::{Receipt, TypedEnvelope, error::*};
 
 #[cfg(feature = "gpui")]
 mod proto_client;

@@ -1,6 +1,6 @@
 use crate::commit_view::{CommitView, CommitViewOptions};
 use anyhow::Result;
-use askpass::AskPassDelegate;
+use util::askpass::AskPassDelegate;
 use editor::hover_markdown_style;
 use futures::Future;
 use git::blame::BlameEntry;

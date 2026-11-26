@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json, value::RawValue};
 use util::command::{Child, Stdio};
 
-use gpui_util::{ResultExt, TryFutureExt};
+use collections::gpui_util::{ResultExt, TryFutureExt};
 use std::path::Path;
 use std::{
     any::TypeId,
@@ -740,7 +740,7 @@ impl LanguageServer {
         Stdout: AsyncRead + Unpin + Send + 'static,
     {
         let stdout = BufReader::new(stdout);
-        let _clear_response_handlers = gpui_util::defer({
+        let _clear_response_handlers = collections::gpui_util::defer({
             let response_handlers = response_handlers.clone();
             move || {
                 response_handlers.lock().take();
@@ -1154,10 +1154,10 @@ impl LanguageServer {
             },
             trace: None,
             workspace_folders: Some(workspace_folders),
-            client_info: release_channel::ReleaseChannel::try_global(cx).map(|release_channel| {
+            client_info: paths::release_channel::ReleaseChannel::try_global(cx).map(|release_channel| {
                 ClientInfo {
                     name: release_channel.display_name().to_string(),
-                    version: Some(release_channel::AppVersion::global(cx).to_string()),
+                    version: Some(paths::release_channel::AppVersion::global(cx).to_string()),
                 }
             }),
             locale: None,
@@ -1585,7 +1585,7 @@ impl LanguageServer {
                 return ConnectionResult::Result(Err(e));
             }
 
-            let cancel_on_drop = gpui_util::defer(move || {
+            let cancel_on_drop = collections::gpui_util::defer(move || {
                 if let Some(outbound_tx) = outbound_tx.upgrade() {
                     Self::notify_internal::<notification::Cancel>(
                         &outbound_tx,
@@ -2080,7 +2080,7 @@ impl FakeLanguageServer {
                 let responded_tx = responded_tx.clone();
                 let executor = cx.background_executor().clone();
                 async move {
-                    let _guard = gpui_util::defer({
+                    let _guard = collections::gpui_util::defer({
                         let responded_tx = responded_tx.clone();
                         move || {
                             responded_tx.unbounded_send(()).ok();
@@ -2168,13 +2168,13 @@ mod tests {
 
     #[ctor::ctor(unsafe)]
     fn init_logger() {
-        zlog::init_test();
+        collections::zlog::init_test();
     }
 
     #[gpui::test]
     async fn test_fake(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         });
         let (server, mut fake) = FakeLanguageServer::new(
             LanguageServerId(0),
@@ -2367,7 +2367,7 @@ mod tests {
     #[gpui::test]
     async fn test_subscription_leaks_handlers_after_server_drop(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         });
         let (server, mut fake) = FakeLanguageServer::new(
             LanguageServerId(0),
@@ -2436,7 +2436,7 @@ mod tests {
     #[gpui::test]
     async fn test_unit_params_request_with_empty_object_params(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         });
         let (server, fake) = FakeLanguageServer::new(
             LanguageServerId(0),
@@ -2481,7 +2481,7 @@ mod tests {
     #[gpui::test]
     async fn test_unit_result_response_with_empty_object(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         });
         let (server, fake) = FakeLanguageServer::new(
             LanguageServerId(0),
@@ -2595,7 +2595,7 @@ mod tests {
     #[gpui::test]
     async fn test_default_initialize_params(cx: &mut TestAppContext) {
         cx.update(|cx| {
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         });
         let (server, _fake) = FakeLanguageServer::new(
             LanguageServerId(0),

@@ -9,7 +9,7 @@ use std::{
     cmp::Ordering,
     ops::{Add, AddAssign, Range, Sub},
 };
-use sum_tree::Bias;
+use collections::sum_tree::Bias;
 use text::BufferId;
 
 /// A multibuffer anchor derived from an anchor into a specific excerpted buffer.
@@ -311,7 +311,7 @@ impl ToPoint for ExcerptAnchor {
         Anchor::from(*self).to_point(snapshot)
     }
 
-    fn to_point_utf16(&self, snapshot: &MultiBufferSnapshot) -> rope::PointUtf16 {
+    fn to_point_utf16(&self, snapshot: &MultiBufferSnapshot) -> text::rope::PointUtf16 {
         Anchor::from(*self).to_point_utf16(snapshot)
     }
 }
@@ -517,7 +517,7 @@ impl ToPoint for Anchor {
     fn to_point(&self, snapshot: &MultiBufferSnapshot) -> Point {
         self.summary(snapshot)
     }
-    fn to_point_utf16(&self, snapshot: &MultiBufferSnapshot) -> rope::PointUtf16 {
+    fn to_point_utf16(&self, snapshot: &MultiBufferSnapshot) -> text::rope::PointUtf16 {
         self.summary(snapshot)
     }
 }

@@ -3,7 +3,7 @@ use crate::{
     locator::Locator,
 };
 use std::{cmp::Ordering, fmt::Debug, ops::Range};
-use sum_tree::{Bias, Dimensions};
+use collections::sum_tree::{Bias, Dimensions};
 
 /// A timestamped position in a buffer.
 #[doc(alias = "TextAnchor")]
@@ -15,8 +15,8 @@ pub struct Anchor {
     // we store the replica id and sequence number of the timestamp inline
     // to avoid the alignment of our fields from increasing the size of this struct
     // This saves 8 bytes, by allowing replica id, value and bias to occupy the padding
-    pub(crate) timestamp_replica_id: clock::ReplicaId,
-    pub(crate) timestamp_value: clock::Seq,
+    pub(crate) timestamp_replica_id: crate::clock::ReplicaId,
+    pub(crate) timestamp_value: crate::clock::Seq,
 
     /// The byte offset into the text inserted in the operation
     /// at `timestamp`.
@@ -46,7 +46,7 @@ impl Debug for Anchor {
 }
 
 impl Anchor {
-    pub fn new(timestamp: clock::Lamport, offset: u32, bias: Bias, buffer_id: BufferId) -> Self {
+    pub fn new(timestamp: crate::clock::Lamport, offset: u32, bias: Bias, buffer_id: BufferId) -> Self {
         Self {
             timestamp_replica_id: timestamp.replica_id,
             timestamp_value: timestamp.value,
@@ -58,8 +58,8 @@ impl Anchor {
 
     pub fn min_for_buffer(buffer_id: BufferId) -> Self {
         Self {
-            timestamp_replica_id: clock::Lamport::MIN.replica_id,
-            timestamp_value: clock::Lamport::MIN.value,
+            timestamp_replica_id: crate::clock::Lamport::MIN.replica_id,
+            timestamp_value: crate::clock::Lamport::MIN.value,
             offset: u32::MIN,
             bias: Bias::Left,
             buffer_id,
@@ -68,8 +68,8 @@ impl Anchor {
 
     pub fn max_for_buffer(buffer_id: BufferId) -> Self {
         Self {
-            timestamp_replica_id: clock::Lamport::MAX.replica_id,
-            timestamp_value: clock::Lamport::MAX.value,
+            timestamp_replica_id: crate::clock::Lamport::MAX.replica_id,
+            timestamp_value: crate::clock::Lamport::MAX.value,
             offset: u32::MAX,
             bias: Bias::Right,
             buffer_id,
@@ -164,20 +164,20 @@ impl Anchor {
     }
 
     pub fn is_min(&self) -> bool {
-        self.timestamp() == clock::Lamport::MIN
+        self.timestamp() == crate::clock::Lamport::MIN
             && self.offset == u32::MIN
             && self.bias == Bias::Left
     }
 
     pub fn is_max(&self) -> bool {
-        self.timestamp() == clock::Lamport::MAX
+        self.timestamp() == crate::clock::Lamport::MAX
             && self.offset == u32::MAX
             && self.bias == Bias::Right
     }
 
     #[inline]
-    pub fn timestamp(&self) -> clock::Lamport {
-        clock::Lamport {
+    pub fn timestamp(&self) -> crate::clock::Lamport {
+        crate::clock::Lamport {
             replica_id: self.timestamp_replica_id,
             value: self.timestamp_value,
         }

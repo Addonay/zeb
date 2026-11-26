@@ -1,5 +1,6 @@
 //! Paths to locations used by Zed.
 
+pub mod release_channel;
 use std::env;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, OnceLock};

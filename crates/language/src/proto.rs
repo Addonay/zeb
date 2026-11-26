@@ -5,7 +5,7 @@ use crate::{
     diagnostic_set::DiagnosticEntry,
 };
 use anyhow::{Context as _, Result};
-use clock::ReplicaId;
+use text::clock::ReplicaId;
 use gpui::SharedString;
 use lsp::{DiagnosticSeverity, LanguageServerId};
 use rpc::proto;
@@ -124,7 +124,7 @@ pub fn serialize_edit_operation(operation: &EditOperation) -> proto::operation::
 
 /// Serializes an entry in the undo map to be sent over RPC.
 pub fn serialize_undo_map_entry(
-    (edit_id, counts): (&clock::Lamport, &[(clock::Lamport, u32)]),
+    (edit_id, counts): (&text::clock::Lamport, &[(text::clock::Lamport, u32)]),
 ) -> proto::UndoMapEntry {
     proto::UndoMapEntry {
         replica_id: edit_id.replica_id.as_u16() as u32,
@@ -301,7 +301,7 @@ pub fn deserialize_operation(message: proto::Operation) -> Result<crate::Operati
             }
             proto::operation::Variant::Undo(undo) => {
                 crate::Operation::Buffer(text::Operation::Undo(UndoOperation {
-                    timestamp: clock::Lamport {
+                    timestamp: text::clock::Lamport {
                         replica_id: ReplicaId::new(undo.replica_id as u16),
                         value: undo.lamport_timestamp,
                     },
@@ -311,7 +311,7 @@ pub fn deserialize_operation(message: proto::Operation) -> Result<crate::Operati
                         .into_iter()
                         .map(|c| {
                             (
-                                clock::Lamport {
+                                text::clock::Lamport {
                                     replica_id: ReplicaId::new(c.replica_id as u16),
                                     value: c.lamport_timestamp,
                                 },
@@ -337,7 +337,7 @@ pub fn deserialize_operation(message: proto::Operation) -> Result<crate::Operati
                     .collect::<Vec<_>>();
 
                 crate::Operation::UpdateSelections {
-                    lamport_timestamp: clock::Lamport {
+                    lamport_timestamp: text::clock::Lamport {
                         replica_id: ReplicaId::new(message.replica_id as u16),
                         value: message.lamport_timestamp,
                     },
@@ -352,7 +352,7 @@ pub fn deserialize_operation(message: proto::Operation) -> Result<crate::Operati
             }
             proto::operation::Variant::UpdateDiagnostics(message) => {
                 crate::Operation::UpdateDiagnostics {
-                    lamport_timestamp: clock::Lamport {
+                    lamport_timestamp: text::clock::Lamport {
                         replica_id: ReplicaId::new(message.replica_id as u16),
                         value: message.lamport_timestamp,
                     },
@@ -363,7 +363,7 @@ pub fn deserialize_operation(message: proto::Operation) -> Result<crate::Operati
             proto::operation::Variant::UpdateCompletionTriggers(message) => {
                 crate::Operation::UpdateCompletionTriggers {
                     triggers: message.triggers,
-                    lamport_timestamp: clock::Lamport {
+                    lamport_timestamp: text::clock::Lamport {
                         replica_id: ReplicaId::new(message.replica_id as u16),
                         value: message.lamport_timestamp,
                     },
@@ -372,7 +372,7 @@ pub fn deserialize_operation(message: proto::Operation) -> Result<crate::Operati
             }
             proto::operation::Variant::UpdateLineEnding(message) => {
                 crate::Operation::UpdateLineEnding {
-                    lamport_timestamp: clock::Lamport {
+                    lamport_timestamp: text::clock::Lamport {
                         replica_id: ReplicaId::new(message.replica_id as u16),
                         value: message.lamport_timestamp,
                     },
@@ -390,7 +390,7 @@ pub fn deserialize_operation(message: proto::Operation) -> Result<crate::Operati
 /// Deserializes an [`EditOperation`] from the RPC representation.
 pub fn deserialize_edit_operation(edit: proto::operation::Edit) -> EditOperation {
     EditOperation {
-        timestamp: clock::Lamport {
+        timestamp: text::clock::Lamport {
             replica_id: ReplicaId::new(edit.replica_id as u16),
             value: edit.lamport_timestamp,
         },
@@ -403,9 +403,9 @@ pub fn deserialize_edit_operation(edit: proto::operation::Edit) -> EditOperation
 /// Deserializes an entry in the undo map from the RPC representation.
 pub fn deserialize_undo_map_entry(
     entry: proto::UndoMapEntry,
-) -> (clock::Lamport, Vec<(clock::Lamport, u32)>) {
+) -> (text::clock::Lamport, Vec<(text::clock::Lamport, u32)>) {
     (
-        clock::Lamport {
+        text::clock::Lamport {
             replica_id: ReplicaId::new(entry.replica_id as u16),
             value: entry.local_timestamp,
         },
@@ -414,7 +414,7 @@ pub fn deserialize_undo_map_entry(
             .into_iter()
             .map(|undo_count| {
                 (
-                    clock::Lamport {
+                    text::clock::Lamport {
                         replica_id: ReplicaId::new(undo_count.replica_id as u16),
                         value: undo_count.lamport_timestamp,
                     },
@@ -524,7 +524,7 @@ pub fn deserialize_anchor(anchor: proto::Anchor) -> Option<Anchor> {
     } else {
         None
     };
-    let timestamp = clock::Lamport {
+    let timestamp = text::clock::Lamport {
         replica_id: ReplicaId::new(anchor.replica_id as u16),
         value: anchor.timestamp,
     };
@@ -541,7 +541,7 @@ pub fn deserialize_anchor(anchor: proto::Anchor) -> Option<Anchor> {
 }
 
 /// Returns a `[clock::Lamport`] timestamp for the given [`proto::Operation`].
-pub fn lamport_timestamp_for_operation(operation: &proto::Operation) -> Option<clock::Lamport> {
+pub fn lamport_timestamp_for_operation(operation: &proto::Operation) -> Option<text::clock::Lamport> {
     let replica_id;
     let value;
     match operation.variant.as_ref()? {
@@ -571,7 +571,7 @@ pub fn lamport_timestamp_for_operation(operation: &proto::Operation) -> Option<c
         }
     }
 
-    Some(clock::Lamport {
+    Some(text::clock::Lamport {
         replica_id: ReplicaId::new(replica_id as u16),
         value,
     })
@@ -605,7 +605,7 @@ pub fn deserialize_transaction(transaction: proto::Transaction) -> Result<Transa
 }
 
 /// Serializes a [`clock::Lamport`] timestamp to be sent over RPC.
-pub fn serialize_timestamp(timestamp: clock::Lamport) -> proto::LamportTimestamp {
+pub fn serialize_timestamp(timestamp: text::clock::Lamport) -> proto::LamportTimestamp {
     proto::LamportTimestamp {
         replica_id: timestamp.replica_id.as_u16() as u32,
         value: timestamp.value,
@@ -613,8 +613,8 @@ pub fn serialize_timestamp(timestamp: clock::Lamport) -> proto::LamportTimestamp
 }
 
 /// Deserializes a [`clock::Lamport`] timestamp from the RPC representation.
-pub fn deserialize_timestamp(timestamp: proto::LamportTimestamp) -> clock::Lamport {
-    clock::Lamport {
+pub fn deserialize_timestamp(timestamp: proto::LamportTimestamp) -> text::clock::Lamport {
+    text::clock::Lamport {
         replica_id: ReplicaId::new(timestamp.replica_id as u16),
         value: timestamp.value,
     }
@@ -634,10 +634,10 @@ pub fn deserialize_range(range: proto::Range) -> Range<FullOffset> {
 }
 
 /// Deserializes a clock version from the RPC representation.
-pub fn deserialize_version(message: &[proto::VectorClockEntry]) -> clock::Global {
-    let mut version = clock::Global::new();
+pub fn deserialize_version(message: &[proto::VectorClockEntry]) -> text::clock::Global {
+    let mut version = text::clock::Global::new();
     for entry in message {
-        version.observe(clock::Lamport {
+        version.observe(text::clock::Lamport {
             replica_id: ReplicaId::new(entry.replica_id as u16),
             value: entry.timestamp,
         });
@@ -646,7 +646,7 @@ pub fn deserialize_version(message: &[proto::VectorClockEntry]) -> clock::Global
 }
 
 /// Serializes a clock version to be sent over RPC.
-pub fn serialize_version(version: &clock::Global) -> Vec<proto::VectorClockEntry> {
+pub fn serialize_version(version: &text::clock::Global) -> Vec<proto::VectorClockEntry> {
     version
         .iter()
         .map(|entry| proto::VectorClockEntry {

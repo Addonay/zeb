@@ -384,7 +384,7 @@ impl From<FileStatus> for GitSummary {
     }
 }
 
-impl sum_tree::ContextLessSummary for GitSummary {
+impl collections::sum_tree::ContextLessSummary for GitSummary {
     fn zero() -> Self {
         Default::default()
     }

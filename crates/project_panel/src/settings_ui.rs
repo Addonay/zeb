@@ -17,7 +17,7 @@ use gpui::{
 use language::Buffer;
 use crate::platform_title_bar::PlatformTitleBar;
 use project::{Project, ProjectPath, Worktree, WorktreeId};
-use release_channel::ReleaseChannel;
+use paths::release_channel::ReleaseChannel;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use settings::{

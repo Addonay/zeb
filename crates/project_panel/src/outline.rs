@@ -4,7 +4,7 @@ use std::{cmp, sync::Arc};
 use editor::scroll::ScrollOffset;
 use editor::{Anchor, AnchorRangeExt, Editor, scroll::Autoscroll};
 use editor::{MultiBufferOffset, RowHighlightOptions, SelectionEffects};
-use fuzzy_nucleo::StringMatch;
+use fuzzy::fuzzy_nucleo::StringMatch;
 use gpui::{
     App, Context, DismissEvent, Entity, EventEmitter, FocusHandle, Focusable, HighlightStyle,
     ParentElement, Point, Rems, Render, Styled, StyledText, Task, WeakEntity, Window, div, rems,
@@ -992,7 +992,7 @@ mod tests {
     ) {
         editor.update_in(cx, |editor, window, cx| {
             editor.change_selections(SelectionEffects::no_scroll(), window, cx, |s| {
-                s.select_ranges([rope::Point::new(buffer_row, 0)..rope::Point::new(buffer_row, 0)])
+                s.select_ranges([text::rope::Point::new(buffer_row, 0)..rope::Point::new(buffer_row, 0)])
             });
         });
     }
@@ -1200,7 +1200,7 @@ mod tests {
         let selections = editor.update(cx, |editor, cx| {
             editor
                 .selections
-                .all::<rope::Point>(&editor.display_snapshot(cx))
+                .all::<text::rope::Point>(&editor.display_snapshot(cx))
                 .into_iter()
                 .map(|s| s.start..s.end)
                 .collect::<Vec<_>>()

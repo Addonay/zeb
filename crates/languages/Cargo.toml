@@ -11,14 +11,10 @@ workspace = true
 [lib]
 doctest = false
 
+
 [features]
-test-support = [
-    "load-grammars"
-]
-load-grammars = [
-    "grammars/load-grammars",
-    "tree-sitter",
-]
+test-support = ["load-grammars"]
+load-grammars = ["grammars/load-grammars", "tree-sitter"]
 
 [dependencies]
 anyhow.workspace = true
@@ -40,28 +36,28 @@ log.workspace = true
 lsp.workspace = true
 node_runtime.workspace = true
 parking_lot.workspace = true
+pet.workspace = true
 pet-conda.workspace = true
 pet-core.workspace = true
 pet-fs.workspace = true
 pet-poetry.workspace = true
 pet-reporter.workspace = true
 pet-virtualenv.workspace = true
-pet.workspace = true
 project.workspace = true
 regex.workspace = true
-rope.workspace = true
+semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_json_lenient.workspace = true
 settings.workspace = true
 smallvec.workspace = true
-semver.workspace = true
 smol.workspace = true
 snippet.workspace = true
 task.workspace = true
 terminal.workspace = true
+text.workspace = true
 theme.workspace = true
-tree-sitter = { workspace = true, optional = true , features = ["wasm"] }
+tree-sitter = { workspace = true, optional = true, features = ["wasm"] }
 url.workspace = true
 util.workspace = true
 
@@ -70,9 +66,10 @@ fs = { workspace = true, features = ["test-support"] }
 indoc.workspace = true
 language = { workspace = true, features = ["test-support"] }
 pretty_assertions.workspace = true
-tempfile.workspace = true
 settings = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
 theme = { workspace = true, features = ["test-support"] }
+tree-sitter = { workspace = true, features = ["wasm"] }
 tree-sitter-bash.workspace = true
 tree-sitter-c.workspace = true
 tree-sitter-cpp.workspace = true
@@ -80,5 +77,4 @@ tree-sitter-css.workspace = true
 tree-sitter-python.workspace = true
 tree-sitter-rust.workspace = true
 tree-sitter-typescript.workspace = true
-tree-sitter = { workspace = true, features = ["wasm"] }
 unindent.workspace = true

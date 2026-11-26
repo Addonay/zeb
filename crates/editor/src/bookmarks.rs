@@ -12,7 +12,7 @@ use project::{
     Project,
     bookmark_store::{BookmarkStore, BookmarkStoreEvent},
 };
-use rope::Point;
+use text::rope::Point;
 use text::Bias;
 use theme::ActiveTheme as _;
 use ui::{Context, Window};

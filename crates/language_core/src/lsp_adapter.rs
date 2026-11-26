@@ -1,4 +1,4 @@
-use gpui_shared_string::SharedString;
+use gpui::gpui_shared_string::SharedString;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq)]

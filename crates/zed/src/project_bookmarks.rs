@@ -1,7 +1,7 @@
 use std::{collections::HashSet, sync::Arc};
 
 use futures::future::{FutureExt, Shared};
-use fuzzy_nucleo::{StringMatchCandidate, match_strings};
+use fuzzy::fuzzy_nucleo::{StringMatchCandidate, match_strings};
 use gpui::{
     App, Context, DismissEvent, Entity, ParentElement, SharedString, Task, WeakEntity, Window,
     actions,
@@ -610,7 +610,7 @@ mod tests {
     }
 
     fn init_test(cx: &mut TestAppContext) -> std::sync::Arc<AppState> {
-        zlog::init_test();
+        collections::zlog::init_test();
         cx.update(|cx| {
             let state = AppState::test(cx);
             theme_settings::init(theme::LoadThemes::JustBase, cx);

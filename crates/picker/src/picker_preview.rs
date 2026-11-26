@@ -9,7 +9,7 @@ use gpui::{
 use language::{Bias, Buffer, HighlightedText, HighlightedTextBuilder, ToPoint};
 use crate::{MatchLocation, PreviewBackend, PreviewLayout, PreviewSource, PreviewUpdate};
 use project::{Project, ProjectPath, Symbol, Worktree};
-use rope::Point;
+use text::rope::Point;
 use settings::Settings;
 use ui::{ActiveTheme, Color, div, prelude::*, v_flex};
 use util::ResultExt as _;

@@ -10,7 +10,7 @@ use anyhow::Context as _;
 use collections::{HashMap, HashSet};
 use editor::Editor;
 use file_icons::FileIcons;
-use fuzzy_nucleo::{PathMatch, PathMatchCandidate};
+use fuzzy::fuzzy_nucleo::{PathMatch, PathMatchCandidate};
 use gpui::{
     Action, AnyElement, App, Context, DismissEvent, Entity, EventEmitter, FocusHandle, Focusable,
     KeyContext, Modifiers, ModifiersChangedEvent, ParentElement, Render, Styled, Task, TaskExt,
@@ -791,7 +791,7 @@ fn matching_history_items<'a>(
             .and_then(|w| w.get(&worktree).cloned());
 
         matching_history_paths.extend(
-            fuzzy_nucleo::match_fixed_path_set(
+            fuzzy::fuzzy_nucleo::match_fixed_path_set(
                 candidates,
                 worktree.to_usize(),
                 worktree_root_name,
@@ -1331,12 +1331,12 @@ impl FileFinderDelegate {
         self.cancel_flag = Arc::new(AtomicBool::new(false));
         let cancel_flag = self.cancel_flag.clone();
         cx.spawn_in(window, async move |picker, cx| {
-            let matches = fuzzy_nucleo::match_path_sets(
+            let matches = fuzzy::fuzzy_nucleo::match_path_sets(
                 candidate_sets.as_slice(),
                 query.path_query(),
                 &relative_to,
-                fuzzy_nucleo::PathMatchOptions {
-                    max_results: fuzzy_nucleo::MaxResults::limit::<100>(),
+                fuzzy::fuzzy_nucleo::PathMatchOptions {
+                    max_results: fuzzy::fuzzy_nucleo::MaxResults::limit::<100>(),
                     cancel_flag: Some(&cancel_flag),
                     ..Default::default()
                 },

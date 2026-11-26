@@ -89,7 +89,7 @@ const MAX_UNACKNOWLEDGED_SEARCH_BYTES: usize = 1024 * 1024;
 struct SearchBufferBatch {
     buffers: Vec<Entity<Buffer>>,
     handle: u64,
-    peer_id: proto::PeerId,
+    peer_id: rpc::proto::PeerId,
     project_id: u64,
     completion: oneshot::Sender<Result<()>>,
 }
@@ -381,7 +381,7 @@ impl HeadlessProject {
             is_local: true,
         } = event
         {
-            cx.background_spawn(self.session.request(proto::UpdateBuffer {
+            cx.background_spawn(self.session.request(rpc::proto::UpdateBuffer {
                 project_id: REMOTE_SERVER_PROJECT_ID,
                 buffer_id: buffer.read(cx).remote_id().to_proto(),
                 operations: vec![serialize_operation(operation)],
@@ -452,18 +452,18 @@ impl HeadlessProject {
                     });
                 }
                 self.session
-                    .send(proto::UpdateLanguageServer {
+                    .send(rpc::proto::UpdateLanguageServer {
                         project_id: REMOTE_SERVER_PROJECT_ID,
                         server_name: None,
                         language_server_id: id.to_proto(),
-                        variant: Some(proto::update_language_server::Variant::Removed(
-                            proto::ServerRemoved {},
+                        variant: Some(rpc::proto::update_language_server::Variant::Removed(
+                            rpc::proto::ServerRemoved {},
                         )),
                     })
                     .log_err();
             }
             LspStoreEvent::LanguageServerUpdate {
-                message: proto::update_language_server::Variant::MetadataUpdated(_),
+                message: rpc::proto::update_language_server::Variant::MetadataUpdated(_),
                 ..
             } => {}
             LspStoreEvent::LanguageServerUpdate {
@@ -472,7 +472,7 @@ impl HeadlessProject {
                 message,
             } => {
                 self.session
-                    .send(proto::UpdateLanguageServer {
+                    .send(rpc::proto::UpdateLanguageServer {
                         project_id: REMOTE_SERVER_PROJECT_ID,
                         server_name: name.as_ref().map(|name| name.to_string()),
                         language_server_id: language_server_id.to_proto(),
@@ -482,7 +482,7 @@ impl HeadlessProject {
             }
             LspStoreEvent::Notification(message) => {
                 self.session
-                    .send(proto::Toast {
+                    .send(rpc::proto::Toast {
                         project_id: REMOTE_SERVER_PROJECT_ID,
                         notification_id: "lsp".to_string(),
                         message: message.clone(),
@@ -492,19 +492,19 @@ impl HeadlessProject {
             LspStoreEvent::LanguageServerShowDocument(show_document_request) => {
                 let request = self
                     .session
-                    .request(proto::LanguageServerShowDocumentRequest {
+                    .request(rpc::proto::LanguageServerShowDocumentRequest {
                         project_id: REMOTE_SERVER_PROJECT_ID,
                         uri: show_document_request.uri.as_str().to_owned(),
                         external: show_document_request.external,
                         take_focus: show_document_request.take_focus,
                         selection_start: show_document_request.selection.map(|selection| {
-                            proto::PointUtf16 {
+                            rpc::proto::PointUtf16 {
                                 row: selection.start.line,
                                 column: selection.start.character,
                             }
                         }),
                         selection_end: show_document_request.selection.map(|selection| {
-                            proto::PointUtf16 {
+                            rpc::proto::PointUtf16 {
                                 row: selection.end.line,
                                 column: selection.end.character,
                             }
@@ -517,7 +517,7 @@ impl HeadlessProject {
                 .detach();
             }
             LspStoreEvent::LanguageServerPrompt(prompt) => {
-                let request = self.session.request(proto::LanguageServerPromptRequest {
+                let request = self.session.request(rpc::proto::LanguageServerPromptRequest {
                     project_id: REMOTE_SERVER_PROJECT_ID,
                     actions: prompt
                         .actions
@@ -544,9 +544,9 @@ impl HeadlessProject {
 
     pub async fn handle_add_worktree(
         this: Entity<Self>,
-        message: TypedEnvelope<proto::AddWorktree>,
+        message: TypedEnvelope<rpc::proto::AddWorktree>,
         mut cx: AsyncApp,
-    ) -> Result<proto::AddWorktreeResponse> {
+    ) -> Result<rpc::proto::AddWorktreeResponse> {
         use client::ErrorCodeExt;
         let fs = this.read_with(&cx, |this, _| this.fs.clone());
         let path = PathBuf::from(shellexpand::tilde(&message.payload.path).to_string());
@@ -563,7 +563,7 @@ impl HeadlessProject {
                 }
                 let parent = fs.canonicalize(parent).await.map_err(|_| {
                     anyhow!(
-                        proto::ErrorCode::DevServerProjectPathDoesNotExist
+                        rpc::proto::ErrorCode::DevServerProjectPathDoesNotExist
                             .with_tag("path", path.to_string_lossy().as_ref())
                     )
                 })?;
@@ -596,7 +596,7 @@ impl HeadlessProject {
 
         let response = this.read_with(&cx, |_, cx| {
             let worktree = worktree.read(cx);
-            proto::AddWorktreeResponse {
+            rpc::proto::AddWorktreeResponse {
                 worktree_id: worktree.id().to_proto(),
                 canonicalized_path: canonicalized.to_string_lossy().into_owned(),
                 root_repo_common_dir: worktree
@@ -632,23 +632,23 @@ impl HeadlessProject {
 
     pub async fn handle_remove_worktree(
         this: Entity<Self>,
-        envelope: TypedEnvelope<proto::RemoveWorktree>,
+        envelope: TypedEnvelope<rpc::proto::RemoveWorktree>,
         mut cx: AsyncApp,
-    ) -> Result<proto::Ack> {
+    ) -> Result<rpc::proto::Ack> {
         let worktree_id = WorktreeId::from_proto(envelope.payload.worktree_id);
         this.update(&mut cx, |this, cx| {
             this.worktree_store.update(cx, |worktree_store, cx| {
                 worktree_store.remove_worktree(worktree_id, cx);
             });
         });
-        Ok(proto::Ack {})
+        Ok(rpc::proto::Ack {})
     }
 
     pub async fn handle_open_buffer_by_path(
         this: Entity<Self>,
-        message: TypedEnvelope<proto::OpenBufferByPath>,
+        message: TypedEnvelope<rpc::proto::OpenBufferByPath>,
         mut cx: AsyncApp,
-    ) -> Result<proto::OpenBufferResponse> {
+    ) -> Result<rpc::proto::OpenBufferResponse> {
         let worktree_id = WorktreeId::from_proto(message.payload.worktree_id);
         let path = RelPath::from_unix_str(&message.payload.path)?.into();
         let (buffer_store, buffer) = this.update(&mut cx, |this, cx| {
@@ -667,21 +667,21 @@ impl HeadlessProject {
                 .detach_and_log_err(cx);
         });
 
-        Ok(proto::OpenBufferResponse {
+        Ok(rpc::proto::OpenBufferResponse {
             buffer_id: buffer_id.to_proto(),
         })
     }
 
     pub async fn handle_open_image_by_path(
         this: Entity<Self>,
-        message: TypedEnvelope<proto::OpenImageByPath>,
+        message: TypedEnvelope<rpc::proto::OpenImageByPath>,
         mut cx: AsyncApp,
-    ) -> Result<proto::OpenImageResponse> {
+    ) -> Result<rpc::proto::OpenImageResponse> {
         static NEXT_ID: AtomicU64 = AtomicU64::new(1);
         let worktree_id = WorktreeId::from_proto(message.payload.worktree_id);
         let path = RelPath::from_unix_str(&message.payload.path)?;
         let project_id = message.payload.project_id;
-        use proto::create_image_for_peer::Variant;
+        use rpc::proto::create_image_for_peer::Variant;
 
         let (worktree_store, session) = this.read_with(&cx, |this, _| {
             (this.worktree_store.clone(), this.session.clone())
@@ -707,14 +707,14 @@ impl HeadlessProject {
             .map(|f| format!("{:?}", f).to_lowercase())
             .unwrap_or_else(|_| "unknown".to_string());
 
-        let state = proto::ImageState {
+        let state = rpc::proto::ImageState {
             id: image_id.to_proto(),
             file: Some(proto_file),
             content_size: content.len() as u64,
             format,
         };
 
-        session.send(proto::CreateImageForPeer {
+        session.send(rpc::proto::CreateImageForPeer {
             project_id,
             peer_id: Some(REMOTE_SERVER_PEER_ID),
             variant: Some(Variant::State(state)),
@@ -722,26 +722,26 @@ impl HeadlessProject {
 
         const CHUNK_SIZE: usize = 1024 * 1024; // 1MB chunks
         for chunk in content.chunks(CHUNK_SIZE) {
-            session.send(proto::CreateImageForPeer {
+            session.send(rpc::proto::CreateImageForPeer {
                 project_id,
                 peer_id: Some(REMOTE_SERVER_PEER_ID),
-                variant: Some(Variant::Chunk(proto::ImageChunk {
+                variant: Some(Variant::Chunk(rpc::proto::ImageChunk {
                     image_id: image_id.to_proto(),
                     data: chunk.to_vec(),
                 })),
             })?;
         }
 
-        Ok(proto::OpenImageResponse {
+        Ok(rpc::proto::OpenImageResponse {
             image_id: image_id.to_proto(),
         })
     }
 
     pub async fn handle_trust_worktrees(
         this: Entity<Self>,
-        envelope: TypedEnvelope<proto::TrustWorktrees>,
+        envelope: TypedEnvelope<rpc::proto::TrustWorktrees>,
         mut cx: AsyncApp,
-    ) -> Result<proto::Ack> {
+    ) -> Result<rpc::proto::Ack> {
         let trusted_worktrees = cx
             .update(|cx| TrustedWorktrees::try_get_global(cx))
             .context("missing trusted worktrees")?;
@@ -758,14 +758,14 @@ impl HeadlessProject {
                 cx,
             );
         });
-        Ok(proto::Ack {})
+        Ok(rpc::proto::Ack {})
     }
 
     pub async fn handle_restrict_worktrees(
         this: Entity<Self>,
-        envelope: TypedEnvelope<proto::RestrictWorktrees>,
+        envelope: TypedEnvelope<rpc::proto::RestrictWorktrees>,
         mut cx: AsyncApp,
-    ) -> Result<proto::Ack> {
+    ) -> Result<rpc::proto::Ack> {
         let trusted_worktrees = cx
             .update(|cx| TrustedWorktrees::try_get_global(cx))
             .context("missing trusted worktrees")?;
@@ -780,14 +780,14 @@ impl HeadlessProject {
                 .collect::<HashSet<_>>();
             trusted_worktrees.restrict(worktree_store, restricted_paths, cx);
         });
-        Ok(proto::Ack {})
+        Ok(rpc::proto::Ack {})
     }
 
     pub async fn handle_download_file_by_path(
         this: Entity<Self>,
-        message: TypedEnvelope<proto::DownloadFileByPath>,
+        message: TypedEnvelope<rpc::proto::DownloadFileByPath>,
         mut cx: AsyncApp,
-    ) -> Result<proto::DownloadFileResponse> {
+    ) -> Result<rpc::proto::DownloadFileResponse> {
         log::debug!(
             "handle_download_file_by_path: received request: {:?}",
             message.payload
@@ -803,7 +803,7 @@ impl HeadlessProject {
             path,
             file_id
         );
-        use proto::create_file_for_peer::Variant;
+        use rpc::proto::create_file_for_peer::Variant;
 
         let (worktree_store, session): (Entity<WorktreeStore>, AnyProtoClient) = this
             .read_with(&cx, |this, _| {
@@ -832,14 +832,14 @@ impl HeadlessProject {
             file_id
         );
 
-        let state = proto::FileState {
+        let state = rpc::proto::FileState {
             id: file_id,
             file: Some(proto_file),
             content_size: content.len() as u64,
         };
 
         log::debug!("handle_download_file_by_path: sending State message");
-        session.send(proto::CreateFileForPeer {
+        session.send(rpc::proto::CreateFileForPeer {
             project_id,
             peer_id: Some(REMOTE_SERVER_PEER_ID),
             variant: Some(Variant::State(state)),
@@ -858,10 +858,10 @@ impl HeadlessProject {
                 num_chunks,
                 chunk.len()
             );
-            session.send(proto::CreateFileForPeer {
+            session.send(rpc::proto::CreateFileForPeer {
                 project_id,
                 peer_id: Some(REMOTE_SERVER_PEER_ID),
-                variant: Some(Variant::Chunk(proto::FileChunk {
+                variant: Some(Variant::Chunk(rpc::proto::FileChunk {
                     file_id,
                     data: chunk.to_vec(),
                 })),
@@ -872,14 +872,14 @@ impl HeadlessProject {
             "handle_download_file_by_path: returning file_id={}",
             file_id
         );
-        Ok(proto::DownloadFileResponse { file_id })
+        Ok(rpc::proto::DownloadFileResponse { file_id })
     }
 
     pub async fn handle_open_new_buffer(
         this: Entity<Self>,
-        _message: TypedEnvelope<proto::OpenNewBuffer>,
+        _message: TypedEnvelope<rpc::proto::OpenNewBuffer>,
         mut cx: AsyncApp,
-    ) -> Result<proto::OpenBufferResponse> {
+    ) -> Result<rpc::proto::OpenBufferResponse> {
         let (buffer_store, buffer) = this.update(&mut cx, |this, cx| {
             let buffer_store = this.buffer_store.clone();
             let buffer = this.buffer_store.update(cx, |buffer_store, cx| {
@@ -896,14 +896,14 @@ impl HeadlessProject {
                 .detach_and_log_err(cx);
         });
 
-        Ok(proto::OpenBufferResponse {
+        Ok(rpc::proto::OpenBufferResponse {
             buffer_id: buffer_id.to_proto(),
         })
     }
 
     async fn handle_toggle_lsp_logs(
         this: Entity<Self>,
-        envelope: TypedEnvelope<proto::ToggleLspLogs>,
+        envelope: TypedEnvelope<rpc::proto::ToggleLspLogs>,
         cx: AsyncApp,
     ) -> Result<()> {
         let peer_id = envelope.original_sender_id.unwrap_or(envelope.sender_id);
@@ -915,13 +915,13 @@ impl HeadlessProject {
                 .map(|global_log_store| global_log_store.0.clone())
                 .context("lsp logs store is missing")?;
             let toggled_log_kind =
-                match proto::toggle_lsp_logs::LogType::try_from(envelope.payload.log_type)
+                match rpc::proto::toggle_lsp_logs::LogType::try_from(envelope.payload.log_type)
                     .ok()
                     .context("invalid log type")?
                 {
-                    proto::toggle_lsp_logs::LogType::Log => LogKind::Logs,
-                    proto::toggle_lsp_logs::LogType::Trace => LogKind::Trace,
-                    proto::toggle_lsp_logs::LogType::Rpc => LogKind::Rpc,
+                    rpc::proto::toggle_lsp_logs::LogType::Log => LogKind::Logs,
+                    rpc::proto::toggle_lsp_logs::LogType::Trace => LogKind::Trace,
+                    rpc::proto::toggle_lsp_logs::LogType::Rpc => LogKind::Rpc,
                 };
             let server_key =
                 LanguageServerLogKey::new(LanguageServerKind::LocalSsh { lsp_store }, server_id);
@@ -942,9 +942,9 @@ impl HeadlessProject {
 
     async fn handle_open_server_settings(
         this: Entity<Self>,
-        _: TypedEnvelope<proto::OpenServerSettings>,
+        _: TypedEnvelope<rpc::proto::OpenServerSettings>,
         mut cx: AsyncApp,
-    ) -> Result<proto::OpenBufferResponse> {
+    ) -> Result<rpc::proto::OpenBufferResponse> {
         let settings_path = paths::settings_file();
         let (worktree, path) = this
             .update(&mut cx, |this, cx| {
@@ -988,16 +988,16 @@ impl HeadlessProject {
             buffer_id
         });
 
-        Ok(proto::OpenBufferResponse {
+        Ok(rpc::proto::OpenBufferResponse {
             buffer_id: buffer_id.to_proto(),
         })
     }
 
     async fn handle_spawn_kernel(
         this: Entity<Self>,
-        envelope: TypedEnvelope<proto::SpawnKernel>,
+        envelope: TypedEnvelope<rpc::proto::SpawnKernel>,
         cx: AsyncApp,
-    ) -> Result<proto::SpawnKernelResponse> {
+    ) -> Result<rpc::proto::SpawnKernelResponse> {
         let fs = this.update(&mut cx.clone(), |this, _| this.fs.clone());
 
         let mut ports = Vec::new();
@@ -1108,7 +1108,7 @@ impl HeadlessProject {
             this.kernels.insert(kernel_id.clone(), child);
         });
 
-        Ok(proto::SpawnKernelResponse {
+        Ok(rpc::proto::SpawnKernelResponse {
             kernel_id,
             connection_file: connection_file_content,
         })
@@ -1116,22 +1116,22 @@ impl HeadlessProject {
 
     async fn handle_kill_kernel(
         this: Entity<Self>,
-        envelope: TypedEnvelope<proto::KillKernel>,
+        envelope: TypedEnvelope<rpc::proto::KillKernel>,
         mut cx: AsyncApp,
-    ) -> Result<proto::Ack> {
+    ) -> Result<rpc::proto::Ack> {
         let kernel_id = envelope.payload.kernel_id;
         let child = this.update(&mut cx, |this, _| this.kernels.remove(&kernel_id));
         if let Some(mut child) = child {
             child.kill().log_err();
         }
-        Ok(proto::Ack {})
+        Ok(rpc::proto::Ack {})
     }
 
     async fn handle_find_search_candidates(
         this: Entity<Self>,
-        envelope: TypedEnvelope<proto::FindSearchCandidates>,
+        envelope: TypedEnvelope<rpc::proto::FindSearchCandidates>,
         mut cx: AsyncApp,
-    ) -> Result<proto::Ack> {
+    ) -> Result<rpc::proto::Ack> {
         let peer_id = envelope.original_sender_id.unwrap_or(envelope.sender_id);
         let message = envelope.payload;
         let query = SearchQuery::from_proto(
@@ -1178,12 +1178,12 @@ impl HeadlessProject {
             }
 
             client
-                .request(proto::FindSearchCandidatesChunk {
+                .request(rpc::proto::FindSearchCandidatesChunk {
                     handle,
                     peer_id: Some(peer_id),
                     project_id,
-                    variant: Some(proto::find_search_candidates_chunk::Variant::Done(
-                        proto::FindSearchCandidatesDone {},
+                    variant: Some(rpc::proto::find_search_candidates_chunk::Variant::Done(
+                        rpc::proto::FindSearchCandidatesDone {},
                     )),
                 })
                 .await?;
@@ -1193,7 +1193,7 @@ impl HeadlessProject {
             store.register_ongoing_project_search((peer_id, handle), task);
         });
 
-        Ok(proto::Ack {})
+        Ok(rpc::proto::Ack {})
     }
 
     async fn send_search_candidates(
@@ -1202,12 +1202,12 @@ impl HeadlessProject {
         buffer_ids: Vec<u64>,
     ) -> Result<()> {
         client
-            .request(proto::FindSearchCandidatesChunk {
+            .request(rpc::proto::FindSearchCandidatesChunk {
                 handle: batch.handle,
                 peer_id: Some(batch.peer_id),
                 project_id: batch.project_id,
-                variant: Some(proto::find_search_candidates_chunk::Variant::Matches(
-                    proto::FindSearchCandidatesMatches { buffer_ids },
+                variant: Some(rpc::proto::find_search_candidates_chunk::Variant::Matches(
+                    rpc::proto::FindSearchCandidatesMatches { buffer_ids },
                 )),
             })
             .await?;
@@ -1217,7 +1217,7 @@ impl HeadlessProject {
     // Goes from client to host.
     async fn handle_find_search_candidates_cancel(
         this: Entity<Self>,
-        envelope: TypedEnvelope<proto::FindSearchCandidatesCancelled>,
+        envelope: TypedEnvelope<rpc::proto::FindSearchCandidatesCancelled>,
         mut cx: AsyncApp,
     ) -> Result<()> {
         let buffer_store = this.read_with(&mut cx, |this, _| this.buffer_store.clone());
@@ -1226,9 +1226,9 @@ impl HeadlessProject {
 
     async fn handle_list_remote_directory(
         this: Entity<Self>,
-        envelope: TypedEnvelope<proto::ListRemoteDirectory>,
+        envelope: TypedEnvelope<rpc::proto::ListRemoteDirectory>,
         cx: AsyncApp,
-    ) -> Result<proto::ListRemoteDirectoryResponse> {
+    ) -> Result<rpc::proto::ListRemoteDirectoryResponse> {
         let fs = cx.read_entity(&this, |this, _| this.fs.clone());
         let expanded = PathBuf::from(shellexpand::tilde(&envelope.payload.path).to_string());
         let check_info = envelope
@@ -1246,11 +1246,11 @@ impl HeadlessProject {
                 entries.push(file_name.to_string_lossy().into_owned());
                 if check_info {
                     let is_dir = fs.is_dir(&path).await;
-                    entry_info.push(proto::EntryInfo { is_dir });
+                    entry_info.push(rpc::proto::EntryInfo { is_dir });
                 }
             }
         }
-        Ok(proto::ListRemoteDirectoryResponse {
+        Ok(rpc::proto::ListRemoteDirectoryResponse {
             entries,
             entry_info,
         })
@@ -1258,9 +1258,9 @@ impl HeadlessProject {
 
     async fn handle_get_path_metadata(
         this: Entity<Self>,
-        envelope: TypedEnvelope<proto::GetPathMetadata>,
+        envelope: TypedEnvelope<rpc::proto::GetPathMetadata>,
         cx: AsyncApp,
-    ) -> Result<proto::GetPathMetadataResponse> {
+    ) -> Result<rpc::proto::GetPathMetadataResponse> {
         let fs = cx.read_entity(&this, |this, _| this.fs.clone());
         let expanded = PathBuf::from(shellexpand::tilde(&envelope.payload.path).to_string());
 
@@ -1276,7 +1276,7 @@ impl HeadlessProject {
             expanded.to_string_lossy().into_owned()
         };
 
-        Ok(proto::GetPathMetadataResponse {
+        Ok(rpc::proto::GetPathMetadataResponse {
             exists: metadata.is_some(),
             is_dir,
             path,
@@ -1285,9 +1285,9 @@ impl HeadlessProject {
 
     async fn handle_shutdown_remote_server(
         _this: Entity<Self>,
-        _envelope: TypedEnvelope<proto::ShutdownRemoteServer>,
+        _envelope: TypedEnvelope<rpc::proto::ShutdownRemoteServer>,
         cx: AsyncApp,
-    ) -> Result<proto::Ack> {
+    ) -> Result<rpc::proto::Ack> {
         cx.spawn(async move |cx| {
             cx.update(|cx| {
                 // TODO: This is a hack, because in a headless project, shutdown isn't executed
@@ -1298,23 +1298,23 @@ impl HeadlessProject {
         })
         .detach();
 
-        Ok(proto::Ack {})
+        Ok(rpc::proto::Ack {})
     }
 
     pub async fn handle_ping(
         _this: Entity<Self>,
-        _envelope: TypedEnvelope<proto::Ping>,
+        _envelope: TypedEnvelope<rpc::proto::Ping>,
         _cx: AsyncApp,
-    ) -> Result<proto::Ack> {
+    ) -> Result<rpc::proto::Ack> {
         log::debug!("Received ping from client");
-        Ok(proto::Ack {})
+        Ok(rpc::proto::Ack {})
     }
 
     async fn handle_get_processes(
         _this: Entity<Self>,
-        _envelope: TypedEnvelope<proto::GetProcesses>,
+        _envelope: TypedEnvelope<rpc::proto::GetProcesses>,
         _cx: AsyncApp,
-    ) -> Result<proto::GetProcessesResponse> {
+    ) -> Result<rpc::proto::GetProcessesResponse> {
         let mut processes = Vec::new();
         let refresh_kind = RefreshKind::nothing().with_processes(
             ProcessRefreshKind::nothing()
@@ -1333,7 +1333,7 @@ impl HeadlessProject {
                 .map(|s| s.to_string_lossy().into_owned())
                 .collect::<Vec<_>>();
 
-            processes.push(proto::ProcessInfo {
+            processes.push(rpc::proto::ProcessInfo {
                 pid: process.pid().as_u32(),
                 name,
                 command,
@@ -1342,14 +1342,14 @@ impl HeadlessProject {
 
         processes.sort_by_key(|p| p.name.clone());
 
-        Ok(proto::GetProcessesResponse { processes })
+        Ok(rpc::proto::GetProcessesResponse { processes })
     }
 
     async fn handle_get_remote_profiling_data(
         this: Entity<Self>,
-        envelope: TypedEnvelope<proto::GetRemoteProfilingData>,
+        envelope: TypedEnvelope<rpc::proto::GetRemoteProfilingData>,
         cx: AsyncApp,
-    ) -> Result<proto::GetRemoteProfilingDataResponse> {
+    ) -> Result<rpc::proto::GetRemoteProfilingDataResponse> {
         let foreground_only = envelope.payload.foreground_only;
 
         let (deltas, now_nanos) = cx.update(|cx| {
@@ -1371,14 +1371,14 @@ impl HeadlessProject {
 
         let threads = deltas
             .into_iter()
-            .map(|delta| proto::RemoteProfilingThread {
+            .map(|delta| rpc::proto::RemoteProfilingThread {
                 thread_name: delta.thread_name,
                 thread_id: delta.thread_id,
                 timings: delta
                     .new_timings
                     .into_iter()
-                    .map(|t| proto::RemoteProfilingTiming {
-                        location: Some(proto::RemoteProfilingLocation {
+                    .map(|t| rpc::proto::RemoteProfilingTiming {
+                        location: Some(rpc::proto::RemoteProfilingLocation {
                             file: t.location.file.to_string(),
                             line: t.location.line,
                             column: t.location.column,
@@ -1390,14 +1390,14 @@ impl HeadlessProject {
             })
             .collect();
 
-        Ok(proto::GetRemoteProfilingDataResponse { threads, now_nanos })
+        Ok(rpc::proto::GetRemoteProfilingDataResponse { threads, now_nanos })
     }
 
     async fn handle_get_directory_environment(
         this: Entity<Self>,
-        envelope: TypedEnvelope<proto::GetDirectoryEnvironment>,
+        envelope: TypedEnvelope<rpc::proto::GetDirectoryEnvironment>,
         mut cx: AsyncApp,
-    ) -> Result<proto::DirectoryEnvironment> {
+    ) -> Result<rpc::proto::DirectoryEnvironment> {
         let shell = task::shell_from_proto(envelope.payload.shell.context("missing shell")?)?;
         let directory = PathBuf::from(envelope.payload.directory);
         let environment = this
@@ -1410,14 +1410,14 @@ impl HeadlessProject {
             .context("failed to get directory environment")?
             .into_iter()
             .collect();
-        Ok(proto::DirectoryEnvironment { environment })
+        Ok(rpc::proto::DirectoryEnvironment { environment })
     }
 
     async fn handle_get_terminal_shell(
         _this: Entity<Self>,
-        envelope: TypedEnvelope<proto::GetTerminalShell>,
+        envelope: TypedEnvelope<rpc::proto::GetTerminalShell>,
         cx: AsyncApp,
-    ) -> Result<proto::GetTerminalShellResponse> {
+    ) -> Result<rpc::proto::GetTerminalShellResponse> {
         let worktree_id = envelope.payload.worktree_id.map(WorktreeId::from_proto);
         let shell = cx.update(|cx| {
             let settings_location = worktree_id.map(|worktree_id| SettingsLocation {
@@ -1428,7 +1428,7 @@ impl HeadlessProject {
         });
         log::debug!("handle_get_terminal_shell: resolved remote terminal shell setting: {shell:?}");
 
-        Ok(proto::GetTerminalShellResponse {
+        Ok(rpc::proto::GetTerminalShellResponse {
             shell: Some(task::shell_to_proto(shell)),
         })
     }
@@ -1436,16 +1436,16 @@ impl HeadlessProject {
 
 fn prompt_to_proto(
     prompt: &project::LanguageServerPromptRequest,
-) -> proto::language_server_prompt_request::Level {
+) -> rpc::proto::language_server_prompt_request::Level {
     match prompt.level {
-        PromptLevel::Info => proto::language_server_prompt_request::Level::Info(
-            proto::language_server_prompt_request::Info {},
+        PromptLevel::Info => rpc::proto::language_server_prompt_request::Level::Info(
+            rpc::proto::language_server_prompt_request::Info {},
         ),
-        PromptLevel::Warning => proto::language_server_prompt_request::Level::Warning(
-            proto::language_server_prompt_request::Warning {},
+        PromptLevel::Warning => rpc::proto::language_server_prompt_request::Level::Warning(
+            rpc::proto::language_server_prompt_request::Warning {},
         ),
-        PromptLevel::Critical => proto::language_server_prompt_request::Level::Critical(
-            proto::language_server_prompt_request::Critical {},
+        PromptLevel::Critical => rpc::proto::language_server_prompt_request::Level::Critical(
+            rpc::proto::language_server_prompt_request::Critical {},
         ),
     }
 }

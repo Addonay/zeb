@@ -353,7 +353,7 @@ impl OpenListener {
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 pub fn listen_for_cli_connections(opener: OpenListener) -> Result<()> {
-    use release_channel::RELEASE_CHANNEL_NAME;
+    use paths::release_channel::RELEASE_CHANNEL_NAME;
     use std::os::unix::net::UnixDatagram;
 
     let sock_path = paths::data_dir().join(format!("zed-{}.sock", *RELEASE_CHANNEL_NAME));
@@ -1101,7 +1101,7 @@ mod tests {
     use gpui::{AppContext as _, TestAppContext, UpdateGlobal as _};
     use language::LineEnding;
     use remote::SshConnectionOptions;
-    use rope::Rope;
+    use text::rope::Rope;
     use serde_json::json;
     use session::Session;
     use std::{path::Path, sync::Arc, task::Poll};

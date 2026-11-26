@@ -3,7 +3,7 @@
 /// We neead to find a way to test Windows-Non-Windows interactions.
 use crate::headless_project::HeadlessProject;
 use client::{Client, UserStore};
-use clock::FakeSystemClock;
+use text::clock::FakeSystemClock;
 use collections::{HashMap, HashSet};
 use languages::rust_lang;
 
@@ -474,8 +474,8 @@ async fn test_remote_buffer_path_swap(cx: &mut TestAppContext, server_cx: &mut T
             let message = buffer.read_with(cx, |buffer, cx| {
                 let mut file = buffer.file().unwrap().to_proto(cx);
                 file.path = path.to_owned();
-                proto::UpdateBufferFile {
-                    project_id: proto::REMOTE_SERVER_PROJECT_ID,
+                rpc::proto::UpdateBufferFile {
+                    project_id: rpc::proto::REMOTE_SERVER_PROJECT_ID,
                     buffer_id: buffer.remote_id().to_proto(),
                     file: Some(file),
                 }
@@ -732,7 +732,7 @@ async fn test_remote_project_search_backpressure_survives_cancellation(
     let client = project.read_with(cx, |project, cx| {
         project.remote_client().unwrap().read(cx).proto_client()
     });
-    let pause_incoming = client.request(proto::Ping {});
+    let pause_incoming = client.request(rpc::proto::Ping {});
     cx.run_until_parked();
     let received_buffers = Rc::new(RefCell::new(Vec::new()));
     let _subscription = cx.update(|cx| {
@@ -844,7 +844,7 @@ async fn test_remote_project_search_limits_unacknowledged_bytes(
     let client = project.read_with(cx, |project, cx| {
         project.remote_client().unwrap().read(cx).proto_client()
     });
-    let pause_incoming = client.request(proto::Ping {});
+    let pause_incoming = client.request(rpc::proto::Ping {});
     cx.run_until_parked();
     let expected_paths = (0..64)
         .map(|index| format!("project{}{index:03}.txt", std::path::MAIN_SEPARATOR))
@@ -874,7 +874,7 @@ async fn test_remote_project_search_limits_unacknowledged_bytes(
     assert!(search.as_mut().now_or_never().is_none());
     cx.run_until_parked();
     let first_batch_bytes = shared_bytes(server_cx);
-    let pause_second_batch = client.request(proto::Ping {});
+    let pause_second_batch = client.request(rpc::proto::Ping {});
     cx.run_until_parked();
     drop(pause_incoming);
     cx.run_until_parked();
@@ -906,7 +906,7 @@ async fn test_remote_buffer_transfer_owned_by_buffer_store(
             .update(cx, |store, cx| store.wait_for_remote_buffer(buffer_id, cx))
     });
     let transfer = buffer_store.update(server_cx, |store, cx| {
-        store.create_buffer_for_peer(&buffer, proto::REMOTE_SERVER_PEER_ID, cx)
+        store.create_buffer_for_peer(&buffer, rpc::proto::REMOTE_SERVER_PEER_ID, cx)
     });
     drop(transfer);
     server_cx.update(|_| drop(buffer));
@@ -1242,8 +1242,8 @@ async fn test_remote_settings(cx: &mut TestAppContext, server_cx: &mut TestAppCo
             .read_with(cx, |remote_client, _| {
                 remote_client
                     .proto_client()
-                    .request(proto::GetTerminalShell {
-                        project_id: proto::REMOTE_SERVER_PROJECT_ID,
+                    .request(rpc::proto::GetTerminalShell {
+                        project_id: rpc::proto::REMOTE_SERVER_PROJECT_ID,
                         worktree_id: None,
                     })
             })
@@ -2243,7 +2243,7 @@ async fn test_remote_code_action_resolve(cx: &mut TestAppContext, server_cx: &mu
         let settings_store = SettingsStore::test(cx);
         cx.set_global(settings_store);
         theme_settings::init(theme::LoadThemes::JustBase, cx);
-        release_channel::init(semver::Version::new(0, 0, 0), cx);
+        paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         editor::init(cx);
     });
 
@@ -3002,7 +3002,7 @@ async fn test_remote_code_lens_resolve(cx: &mut TestAppContext, server_cx: &mut 
         let settings_store = SettingsStore::test(cx);
         cx.set_global(settings_store);
         theme_settings::init(theme::LoadThemes::JustBase, cx);
-        release_channel::init(semver::Version::new(0, 0, 0), cx);
+        paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         editor::init(cx);
         SettingsStore::update_global(cx, |store, cx| {
             store.update_user_settings(cx, |settings| {
@@ -3934,7 +3934,7 @@ async fn test_removing_missing_worktree_does_not_send_project_update(
         project.remote_client().unwrap().read(cx).proto_client()
     });
     proto_client
-        .request(proto::RemoveWorktree {
+        .request(rpc::proto::RemoveWorktree {
             worktree_id: outside_worktree_id.to_proto(),
         })
         .await
@@ -4611,12 +4611,12 @@ async fn test_remote_search_commits_streams_proto_chunks(
     });
     let proto_client = remote_client.read_with(cx, |remote_client, _| remote_client.proto_client());
     let mut stream = proto_client
-        .request_stream(proto::SearchCommits {
-            project_id: proto::REMOTE_SERVER_PROJECT_ID,
+        .request_stream(rpc::proto::SearchCommits {
+            project_id: rpc::proto::REMOTE_SERVER_PROJECT_ID,
             repository_id: repository_id.to_proto(),
-            log_source: Some(proto::GitLogSource {
-                source: Some(proto::git_log_source::Source::All(
-                    proto::GitLogSourceAll {},
+            log_source: Some(rpc::proto::GitLogSource {
+                source: Some(rpc::proto::git_log_source::Source::All(
+                    rpc::proto::GitLogSourceAll {},
                 )),
             }),
             query: "needle".to_string(),
@@ -5067,7 +5067,7 @@ async fn test_remote_git_diffs_when_recv_update_repository_delay(
         let settings_store = SettingsStore::test(cx);
         cx.set_global(settings_store);
         theme_settings::init(theme::LoadThemes::JustBase, cx);
-        release_channel::init(semver::Version::new(0, 0, 0), cx);
+        paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         editor::init(cx);
     });
 
@@ -5730,7 +5730,7 @@ async fn test_remote_restore_unstaged_hunk_clears_diff(
         let settings_store = SettingsStore::test(cx);
         cx.set_global(settings_store);
         theme_settings::init(theme::LoadThemes::JustBase, cx);
-        release_channel::init(semver::Version::new(0, 0, 0), cx);
+        paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         editor::init(cx);
     });
 
@@ -5912,8 +5912,8 @@ async fn test_remote_delete_project_entry_with_trash(
         remote_client.read_with(cx, |remote_client, _cx| remote_client.proto_client());
 
     proto_client
-        .request(proto::DeleteProjectEntry {
-            project_id: proto::REMOTE_SERVER_PROJECT_ID,
+        .request(rpc::proto::DeleteProjectEntry {
+            project_id: rpc::proto::REMOTE_SERVER_PROJECT_ID,
             entry_id: entry_id.to_proto(),
             #[allow(deprecated)]
             use_trash: true,
@@ -6074,7 +6074,7 @@ async fn test_remote_log_streams_follow_aggregate_demand(
         );
     });
 
-    let peer_id = proto::PeerId { owner_id: 1, id: 1 };
+    let peer_id = rpc::proto::PeerId { owner_id: 1, id: 1 };
     local_log_store.update(cx, |log_store, cx| {
         log_store.retain_view_log_stream(&remote_server_key, LogKind::Rpc, cx);
     });
@@ -6379,10 +6379,10 @@ pub async fn init_test(
 ) -> (Entity<Project>, Entity<HeadlessProject>) {
     let server_fs = server_fs.clone();
     cx.update(|cx| {
-        release_channel::init(semver::Version::new(0, 0, 0), cx);
+        paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
     });
     server_cx.update(|cx| {
-        release_channel::init(semver::Version::new(0, 0, 0), cx);
+        paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
     });
     init_logger();
 
@@ -6420,7 +6420,7 @@ pub async fn init_test(
 }
 
 fn init_logger() {
-    zlog::init_test();
+    collections::zlog::init_test();
 }
 
 #[cfg(not(windows))]

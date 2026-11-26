@@ -335,7 +335,7 @@ pub(crate) fn refresh_enabled_in_any_buffer(
     };
 }
 
-pub(crate) type InitialBufferVersionsMap = HashMap<language::BufferId, clock::Global>;
+pub(crate) type InitialBufferVersionsMap = HashMap<language::BufferId, text::clock::Global>;
 
 pub(crate) fn construct_initial_buffer_versions_map<
     D: ToOffset + Copy,

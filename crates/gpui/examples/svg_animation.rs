@@ -19,7 +19,7 @@ use gpui::{
     Transformation, Window, WindowBounds, WindowOptions, div, ease_out_quint, percentage,
     prelude::*, px, rgb, size, svg,
 };
-use gpui_platform::application;
+use crate::gpui_platform::application;
 
 const ARROW_CIRCLE_SVG: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -217,6 +217,6 @@ fn main() {
 #[cfg(target_family = "wasm")]
 #[wasm_bindgen::prelude::wasm_bindgen(start)]
 pub fn start() {
-    gpui_platform::web_init();
+    crate::gpui_platform::web_init();
     run_example();
 }

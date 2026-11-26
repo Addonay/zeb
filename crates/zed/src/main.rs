@@ -56,18 +56,18 @@ use gpui::{
     WindowHandle,
 };
 
-use gpui_tokio::Tokio;
+use gpui::gpui_tokio::Tokio;
 use language::LanguageRegistry;
 use project_panel::ProjectPanel;
 use remote::RemoteConnectionOptions;
-use reqwest_client::ReqwestClient;
+use http_client::reqwest_client::ReqwestClient;
 
 use assets::Assets;
 use node_runtime::{NodeBinaryOptions, NodeRuntime};
 use parking_lot::Mutex;
 use project::{Project, ProjectGroupKey, project_settings::ProjectSettings, trusted_worktrees};
 use project_panel::recent_projects::{RemoteSettings, open_remote_project};
-use release_channel::{AppCommitSha, AppVersion, ReleaseChannel};
+use paths::release_channel::{AppCommitSha, AppVersion, ReleaseChannel};
 use session::{AppSession, Session};
 use settings::{Settings, SettingsStore, watch_config_file};
 use std::{
@@ -104,7 +104,7 @@ use crate::zed::{OpenRequestKind, eager_load_active_theme_and_icon_theme};
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn build_application() -> Application {
-    let platform = gpui_platform::current_platform(false);
+    let platform = gpui::gpui_platform::current_platform(false);
     if std::env::var("ZED_EXPERIMENTAL_A11Y").as_deref() == Ok("1") {
         Application::with_platform(platform)
     } else {
@@ -236,7 +236,7 @@ fn main() {
     // `zed --askpass` Makes zed operate in nc/netcat mode for use with askpass
     #[cfg(not(target_os = "windows"))]
     if let Some(socket) = &args.askpass {
-        askpass::main(socket);
+        util::askpass::main(socket);
         return;
     }
 
@@ -263,7 +263,7 @@ fn main() {
 
     #[cfg(target_os = "windows")]
     match util::get_zed_cli_path() {
-        Ok(path) => askpass::set_askpass_program(path),
+        Ok(path) => util::askpass::set_askpass_program(path),
         Err(err) => {
             eprintln!("Error: {}", err);
             if std::option_env!("ZED_BUNDLE").is_some() {
@@ -278,18 +278,18 @@ fn main() {
         return;
     }
 
-    zlog::init();
+    collections::zlog::init();
 
     if stdout_is_a_pty() {
-        zlog::init_output_stdout();
+        collections::zlog::init_output_stdout();
     } else {
-        let result = zlog::init_output_file(paths::log_file(), Some(paths::old_log_file()));
+        let result = collections::zlog::init_output_file(paths::log_file(), Some(paths::old_log_file()));
         if let Err(err) = result {
             eprintln!("Could not open log file: {}... Defaulting to stdout", err);
-            zlog::init_output_stdout();
+            collections::zlog::init_output_stdout();
         };
     }
-    ztracing::init();
+    collections::ztracing::init();
 
     #[cfg(unix)]
     util::increase_open_file_limit().log_err();
@@ -303,7 +303,7 @@ fn main() {
         let system_specs = crate::system_specs::SystemSpecs::new_stateless(
             app_version,
             app_commit_sha,
-            *release_channel::RELEASE_CHANNEL,
+            *paths::release_channel::RELEASE_CHANNEL,
             client::guessed_os_name(),
             client::os_version(),
         );
@@ -343,8 +343,8 @@ fn main() {
 
     let (open_listener, mut open_rx) = OpenListener::new();
 
-    let failed_single_instance_check = if *zed_env_vars::ZED_STATELESS
-        || *release_channel::RELEASE_CHANNEL == ReleaseChannel::Dev
+    let failed_single_instance_check = if *util::zed_env_vars::ZED_STATELESS
+        || *paths::release_channel::RELEASE_CHANNEL == ReleaseChannel::Dev
     {
         false
     } else {
@@ -444,8 +444,8 @@ fn main() {
         menu::init();
         zed_actions::init();
 
-        release_channel::init(app_version, cx);
-        gpui_tokio::init(cx);
+        paths::release_channel::init(app_version, cx);
+        gpui::gpui_tokio::init(cx);
         if let Some(app_commit_sha) = app_commit_sha {
             AppCommitSha::set_global(app_commit_sha, cx);
         }
@@ -484,7 +484,7 @@ fn main() {
         let mut languages = LanguageRegistry::new(cx.background_executor().clone());
         languages.set_language_server_download_dir(paths::languages_dir().clone());
         let languages = Arc::new(languages);
-        let (mut tx, rx) = watch::channel(None);
+        let (mut tx, rx) = fs::watch::channel(None);
         cx.observe_global::<SettingsStore>(move |cx| {
             let settings = &ProjectSettings::get_global(cx).node;
             let options = NodeBinaryOptions {

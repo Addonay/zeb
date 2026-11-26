@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use path::rel_path::RelPathBuf;
+use util::path::rel_path::RelPathBuf;
 use util::rel_path::RelPath;
 
 /// [RootPathTrie] is a workhorse of [super::ManifestTree]. It is responsible for determining the closest known entry for a given path.

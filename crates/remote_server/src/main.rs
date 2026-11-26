@@ -20,7 +20,7 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
 
     if let Some(socket_path) = &cli.askpass {
-        askpass::main(socket_path);
+        util::askpass::main(socket_path);
         return Ok(());
     }
 

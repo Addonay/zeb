@@ -2,7 +2,7 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
 use futures::channel::oneshot;
-use scheduler::Instant;
+use crate::scheduler::Instant;
 
 use super::{HangDetector, HangIncident};
 

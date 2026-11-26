@@ -112,12 +112,12 @@ use project::{InlayId, lsp_store::LspFoldingRange, lsp_store::TokenType};
 use serde::Deserialize;
 use settings::Settings;
 use smallvec::SmallVec;
-use sum_tree::{Bias, TreeMap};
+use collections::sum_tree::{Bias, TreeMap};
 use text::{BufferId, LineIndent, Patch};
 use theme::StatusColors;
 use ui::{SharedString, px};
 use unicode_segmentation::UnicodeSegmentation;
-use ztracing::instrument;
+use collections::ztracing::instrument;
 
 use std::cell::RefCell;
 use std::collections::hash_map::Entry;

@@ -31,7 +31,7 @@ pub(super) struct SemanticTokenState {
     rules: SemanticTokenRules,
     enabled: bool,
     update_task: Task<()>,
-    fetched_for_buffers: HashMap<BufferId, clock::Global>,
+    fetched_for_buffers: HashMap<BufferId, text::clock::Global>,
 }
 
 impl SemanticTokenState {
@@ -527,7 +527,7 @@ mod tests {
         AnchorRangeExt, ExpandExcerptDirection, MultiBuffer, MultiBufferOffset, PathKey,
     };
     use project::Project;
-    use rope::{Point, PointUtf16};
+    use text::rope::{Point, PointUtf16};
     use serde_json::json;
     use settings::{
         ConfiguredLanguageServer, GlobalLspSettingsContent, LanguageSettingsContent,

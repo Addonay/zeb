@@ -15,7 +15,7 @@ use crate::command_palette_hooks::{
 };
 use command_palette_settings::CommandPaletteSettings;
 
-use fuzzy_nucleo::{StringMatch, StringMatchCandidate};
+use fuzzy::fuzzy_nucleo::{StringMatch, StringMatchCandidate};
 use gpui::{
     Action, App, Context, DismissEvent, Entity, EventEmitter, FocusHandle, Focusable, MouseButton,
     ParentElement, Render, Styled, Task, TaskExt, WeakEntity, Window, actions,
@@ -612,11 +612,11 @@ impl PickerDelegate for CommandPaletteDelegate {
                     .map(|(ix, command)| StringMatchCandidate::new(ix, &command.name))
                     .collect::<Vec<_>>();
 
-                let mut matches = fuzzy_nucleo::match_strings_async(
+                let mut matches = fuzzy::fuzzy_nucleo::match_strings_async(
                     &candidates,
                     &query,
-                    fuzzy_nucleo::StringMatchOptions {
-                        max_results: fuzzy_nucleo::MaxResults::limit::<10_000>(),
+                    fuzzy::fuzzy_nucleo::StringMatchOptions {
+                        max_results: fuzzy::fuzzy_nucleo::MaxResults::limit::<10_000>(),
                         ..Default::default()
                     },
                     executor,

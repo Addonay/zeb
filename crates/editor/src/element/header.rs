@@ -17,7 +17,7 @@ use multi_buffer::{Anchor, ExcerptBoundaryInfo, MultiBuffer};
 use project::Entry;
 use settings::{RelativeLineNumbers, Settings};
 use smallvec::SmallVec;
-use sum_tree::Bias;
+use collections::sum_tree::Bias;
 use text::BufferId;
 use theme::ActiveTheme;
 use ui::{

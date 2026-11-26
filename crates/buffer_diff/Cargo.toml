@@ -12,34 +12,31 @@ workspace = true
 path = "src/buffer_diff.rs"
 doctest = false
 
+[package.metadata.cargo-shear]
+ignored = ["tracing"]
+
+
 [features]
 test-support = ["settings", "dep:pretty_assertions"]
 
 [dependencies]
-clock.workspace = true
-imara-diff.workspace = true
+collections.workspace = true
 gpui.workspace = true
+imara-diff.workspace = true
 language.workspace = true
 log.workspace = true
 pretty_assertions = { workspace = true, optional = true }
-rope.workspace = true
 settings = { workspace = true, optional = true }
-sum_tree.workspace = true
 text.workspace = true
 tracing.workspace = true
 util.workspace = true
-ztracing.workspace = true
 
 [dev-dependencies]
+collections.workspace = true
 ctor.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
 pretty_assertions.workspace = true
 rand.workspace = true
-
 settings.workspace = true
 text = { workspace = true, features = ["test-support"] }
 unindent.workspace = true
-zlog.workspace = true
-
-[package.metadata.cargo-shear]
-ignored = ["tracing"]

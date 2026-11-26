@@ -35,7 +35,7 @@ pub enum Notification {
 }
 
 impl Notification {
-    pub fn to_proto(&self) -> proto::Notification {
+    pub fn to_proto(&self) -> crate::proto::Notification {
         let mut value = serde_json::to_value(self).unwrap();
         let mut entity_id = None;
         let value = value.as_object_mut().unwrap();
@@ -47,7 +47,7 @@ impl Notification {
         {
             entity_id = e.remove().as_u64();
         }
-        proto::Notification {
+        crate::proto::Notification {
             kind,
             entity_id,
             content: serde_json::to_string(&value).unwrap(),
@@ -55,7 +55,7 @@ impl Notification {
         }
     }
 
-    pub fn from_proto(notification: &proto::Notification) -> Option<Self> {
+    pub fn from_proto(notification: &crate::proto::Notification) -> Option<Self> {
         let mut value = serde_json::from_str::<Value>(&notification.content).ok()?;
         let object = value.as_object_mut()?;
         object.insert(KIND.into(), notification.kind.to_string().into());

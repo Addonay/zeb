@@ -2,7 +2,7 @@ use std::{ops::Range, slice::ChunksExact, sync::Arc};
 
 use anyhow::Result;
 
-use clock::Global;
+use text::clock::Global;
 use collections::{HashMap, HashSet};
 use futures::{
     FutureExt as _,

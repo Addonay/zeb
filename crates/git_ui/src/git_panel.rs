@@ -21,7 +21,7 @@ use crate::{
     git_panel_settings::GitPanelSettings, git_status_icon, repository_selector::RepositorySelector,
 };
 use anyhow::Context as _;
-use askpass::AskPassDelegate;
+use util::askpass::AskPassDelegate;
 use branch_mode::{BranchBase, ChangesMode};
 use collections::{BTreeMap, HashMap, HashSet};
 use db::kvp::KeyValueStore;
@@ -9871,7 +9871,7 @@ mod tests {
     use super::*;
 
     fn init_test(cx: &mut gpui::TestAppContext) {
-        zlog::init_test();
+        collections::zlog::init_test();
 
         cx.update(|cx| {
             let settings_store = SettingsStore::test(cx);

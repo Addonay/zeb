@@ -1,3 +1,4 @@
+pub mod fuzzy_nucleo;
 mod char_bag;
 mod matcher;
 mod paths;

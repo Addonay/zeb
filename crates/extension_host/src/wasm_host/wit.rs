@@ -12,7 +12,7 @@ use extension::{DebugRequest, DebugTaskDefinition, KeyValueStoreDelegate, Worktr
 use gpui::BackgroundExecutor;
 use language::LanguageName;
 use lsp::LanguageServerName;
-use release_channel::ReleaseChannel;
+use paths::release_channel::ReleaseChannel;
 use task::{DebugScenario, SpawnInTerminal, TaskTemplate, ZedDebugConfig};
 
 use latest::dap::StartDebuggingRequestArgumentsRequest;

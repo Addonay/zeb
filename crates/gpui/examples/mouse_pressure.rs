@@ -7,7 +7,7 @@ use gpui::{
     App, Bounds, Context, MousePressureEvent, PressureStage, Window, WindowBounds, WindowOptions,
     div, prelude::*, px, rgb, size,
 };
-use gpui_platform::application;
+use crate::gpui_platform::application;
 
 struct MousePressureExample {
     pressure_stage: PressureStage,
@@ -82,6 +82,6 @@ fn main() {
 #[cfg(target_family = "wasm")]
 #[wasm_bindgen::prelude::wasm_bindgen(start)]
 pub fn start() {
-    gpui_platform::web_init();
+    crate::gpui_platform::web_init();
     run_example();
 }

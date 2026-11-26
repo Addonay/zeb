@@ -1,6 +1,6 @@
 use super::*;
 use crate::Buffer;
-use clock::ReplicaId;
+use text::clock::ReplicaId;
 use collections::BTreeMap;
 use futures::FutureExt as _;
 use futures_lite::future::yield_now;
@@ -40,7 +40,7 @@ pub static TRAILING_WHITESPACE_REGEX: LazyLock<regex::Regex> = LazyLock::new(|| 
 #[cfg(test)]
 #[ctor::ctor(unsafe)]
 fn init_logger() {
-    zlog::init_test();
+    collections::zlog::init_test();
 }
 
 #[gpui::test]

@@ -1,4 +1,4 @@
-use askpass::EncryptedPassword;
+use util::askpass::EncryptedPassword;
 use editor::Editor;
 use futures::channel::oneshot;
 use gpui::{AppContext, DismissEvent, Entity, EventEmitter, Focusable, Styled, Task};
@@ -71,7 +71,7 @@ impl AskPassModal {
                 this.clear(window, cx);
                 text
             });
-            let pw = askpass::EncryptedPassword::try_from(text.as_ref()).ok()?;
+            let pw = util::askpass::EncryptedPassword::try_from(text.as_ref()).ok()?;
             text.zeroize();
             tx.send(pw).ok();
             Some(())

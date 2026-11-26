@@ -12,6 +12,7 @@ workspace = true
 path = "src/lsp.rs"
 doctest = false
 
+
 [features]
 test-support = ["async-pipe"]
 
@@ -20,15 +21,14 @@ anyhow.workspace = true
 async-channel = { workspace = true, features = ["std"] }
 async-pipe = { workspace = true, optional = true }
 collections.workspace = true
-futures-lite.workspace = true
 futures.workspace = true
+futures-lite.workspace = true
 gpui.workspace = true
-gpui_util.workspace = true
 log.workspace = true
 lsp-types.workspace = true
 parking_lot.workspace = true
+paths.workspace = true
 postage.workspace = true
-release_channel.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -36,9 +36,8 @@ util.workspace = true
 
 [dev-dependencies]
 async-pipe.workspace = true
-gpui_util.workspace = true
+collections.workspace = true
 ctor.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
 semver.workspace = true
 util = { workspace = true, features = ["test-support"] }
-zlog.workspace = true

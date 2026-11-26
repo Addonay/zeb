@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use itertools::Itertools;
-use scheduler::Instant;
+use crate::scheduler::Instant;
 
 #[cfg(feature = "profiler")]
 use crate::action::Action;

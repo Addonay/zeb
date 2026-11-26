@@ -4,7 +4,7 @@ use futures_lite::stream::StreamExt;
 use gpui::{App, AppContext as _, AsyncApp, Context, Entity, EventEmitter, Global, Task};
 use rpc::{Notification, TypedEnvelope, proto};
 use std::{ops::Range, sync::Arc};
-use sum_tree::{Bias, Dimensions, SumTree};
+use collections::sum_tree::{Bias, Dimensions, SumTree};
 use time::OffsetDateTime;
 use util::ResultExt;
 
@@ -132,7 +132,7 @@ impl NotificationStore {
         } else {
             self.notifications.first().map(|entry| entry.id)
         };
-        let request = self.client.request(proto::GetNotifications { before_id });
+        let request = self.client.request(rpc::proto::GetNotifications { before_id });
         Some(cx.spawn(async move |this, cx| {
             let this = this
                 .upgrade()
@@ -167,7 +167,7 @@ impl NotificationStore {
 
     async fn handle_new_notification(
         this: Entity<Self>,
-        envelope: TypedEnvelope<proto::AddNotification>,
+        envelope: TypedEnvelope<rpc::proto::AddNotification>,
         mut cx: AsyncApp,
     ) -> Result<()> {
         Self::add_notifications(
@@ -185,7 +185,7 @@ impl NotificationStore {
 
     async fn handle_delete_notification(
         this: Entity<Self>,
-        envelope: TypedEnvelope<proto::DeleteNotification>,
+        envelope: TypedEnvelope<rpc::proto::DeleteNotification>,
         mut cx: AsyncApp,
     ) -> Result<()> {
         this.update(&mut cx, |this, cx| {
@@ -196,7 +196,7 @@ impl NotificationStore {
 
     async fn add_notifications(
         this: Entity<Self>,
-        notifications: Vec<proto::Notification>,
+        notifications: Vec<rpc::proto::Notification>,
         options: AddNotificationsOptions,
         cx: &mut AsyncApp,
     ) -> Result<()> {
@@ -332,7 +332,7 @@ impl NotificationStore {
 
 impl EventEmitter<NotificationEvent> for NotificationStore {}
 
-impl sum_tree::Item for NotificationEntry {
+impl collections::sum_tree::Item for NotificationEntry {
     type Summary = NotificationSummary;
 
     fn summary(&self, _cx: ()) -> Self::Summary {
@@ -343,7 +343,7 @@ impl sum_tree::Item for NotificationEntry {
     }
 }
 
-impl sum_tree::ContextLessSummary for NotificationSummary {
+impl collections::sum_tree::ContextLessSummary for NotificationSummary {
     fn zero() -> Self {
         Default::default()
     }
@@ -354,7 +354,7 @@ impl sum_tree::ContextLessSummary for NotificationSummary {
     }
 }
 
-impl sum_tree::Dimension<'_, NotificationSummary> for NotificationId {
+impl collections::sum_tree::Dimension<'_, NotificationSummary> for NotificationId {
     fn zero(_cx: ()) -> Self {
         Default::default()
     }
@@ -365,7 +365,7 @@ impl sum_tree::Dimension<'_, NotificationSummary> for NotificationId {
     }
 }
 
-impl sum_tree::Dimension<'_, NotificationSummary> for Count {
+impl collections::sum_tree::Dimension<'_, NotificationSummary> for Count {
     fn zero(_cx: ()) -> Self {
         Default::default()
     }

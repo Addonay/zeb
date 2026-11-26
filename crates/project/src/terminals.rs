@@ -644,7 +644,7 @@ fn create_remote_shell(
     remote_client: Entity<RemoteClient>,
     cx: &mut App,
 ) -> Result<(Shell, HashMap<String, String>)> {
-    insert_zed_terminal_env(&mut env, &release_channel::AppVersion::global(cx));
+    insert_zed_terminal_env(&mut env, &paths::release_channel::AppVersion::global(cx));
 
     let (program, args) = match spawn_command {
         Some((program, args)) => (Some(program.clone()), args),
@@ -829,10 +829,10 @@ mod tests {
         server_cx: &mut TestAppContext,
     ) -> Entity<RemoteClient> {
         cx.update(|cx| {
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         });
         server_cx.update(|cx| {
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         });
 
         let (opts, server_session, connect_guard) = RemoteClient::fake_server(cx, server_cx);
@@ -856,7 +856,7 @@ mod tests {
             let settings_store = settings::SettingsStore::test(cx);
             cx.set_global(settings_store);
             let client = client::Client::new(
-                Arc::new(clock::FakeSystemClock::new()),
+                Arc::new(text::clock::FakeSystemClock::new()),
                 http_client::FakeHttpClient::with_404_response(),
                 cx,
             );

@@ -526,7 +526,7 @@ impl RemoteClientDelegate for MockDelegate {
     fn ask_password(
         &self,
         _prompt: String,
-        _sender: futures::channel::oneshot::Sender<askpass::EncryptedPassword>,
+        _sender: futures::channel::oneshot::Sender<util::askpass::EncryptedPassword>,
         _cancellation: futures::channel::oneshot::Receiver<()>,
         _cx: &mut AsyncApp,
     ) {
@@ -536,7 +536,7 @@ impl RemoteClientDelegate for MockDelegate {
     fn download_server_binary_locally(
         &self,
         _platform: crate::RemotePlatform,
-        _release_channel: release_channel::ReleaseChannel,
+        _release_channel: paths::release_channel::ReleaseChannel,
         _version: Option<semver::Version>,
         _cx: &mut AsyncApp,
     ) -> Task<Result<PathBuf>> {
@@ -546,7 +546,7 @@ impl RemoteClientDelegate for MockDelegate {
     fn get_download_url(
         &self,
         _platform: crate::RemotePlatform,
-        _release_channel: release_channel::ReleaseChannel,
+        _release_channel: paths::release_channel::ReleaseChannel,
         _version: Option<semver::Version>,
         _cx: &mut AsyncApp,
     ) -> Task<Result<Option<String>>> {

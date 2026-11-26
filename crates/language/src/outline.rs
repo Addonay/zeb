@@ -1,5 +1,5 @@
 use crate::{BufferSnapshot, Language, Point, ToPoint, ToTreeSitterPoint};
-use fuzzy_nucleo::{MaxResults, StringMatch, StringMatchCandidate, StringMatchOptions};
+use fuzzy::fuzzy_nucleo::{MaxResults, StringMatch, StringMatchCandidate, StringMatchOptions};
 use gpui::{BackgroundExecutor, HighlightStyle, SharedString};
 use std::{ops::Range, sync::Arc};
 use theme::SyntaxTheme;
@@ -212,7 +212,7 @@ impl<T> Outline<T> {
         if query.is_empty() {
             return Vec::new();
         }
-        let mut matches = fuzzy_nucleo::match_strings_async(
+        let mut matches = fuzzy::fuzzy_nucleo::match_strings_async(
             &self.candidates,
             query,
             StringMatchOptions {

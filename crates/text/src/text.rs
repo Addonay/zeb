@@ -1,3 +1,6 @@
+pub mod clock;
+pub mod file_content;
+pub mod rope;
 mod anchor;
 pub mod locator;
 #[cfg(any(test, feature = "test-support"))]
@@ -12,17 +15,17 @@ mod undo_map;
 
 pub use anchor::*;
 use anyhow::{Context as _, Result};
-use clock::Lamport;
-pub use clock::ReplicaId;
+use crate::clock::Lamport;
+pub use crate::clock::ReplicaId;
 use collections::{HashMap, HashSet};
-use gpui_util::debug_panic;
+use collections::gpui_util::debug_panic;
 use locator::Locator;
 use operation_queue::OperationQueue;
 pub use patch::Patch;
 use postage::{oneshot, prelude::*};
 
 use regex::Regex;
-pub use rope::*;
+pub use crate::rope::*;
 pub use selection::*;
 use smallvec::SmallVec;
 use std::{
@@ -38,8 +41,8 @@ use std::{
     time::{Duration, Instant},
 };
 pub use subscription::*;
-pub use sum_tree::Bias;
-use sum_tree::{Dimensions, FilterCursor, SumTree, Summary, TreeMap, TreeSet};
+pub use collections::sum_tree::Bias;
+use collections::sum_tree::{Dimensions, FilterCursor, SumTree, Summary, TreeMap, TreeSet};
 use undo_map::UndoMap;
 
 #[cfg(any(test, feature = "test-support"))]
@@ -54,17 +57,17 @@ static LINE_SEPARATORS_REGEX: LazyLock<Regex> =
 /// reducing memory usage.
 const MAX_INSERTION_LEN: usize = if cfg!(test) { 16 } else { u32::MAX as usize };
 
-pub type TransactionId = clock::Lamport;
+pub type TransactionId = crate::clock::Lamport;
 
 pub struct Buffer {
     snapshot: BufferSnapshot,
     history: History,
     deferred_ops: OperationQueue<Operation>,
     deferred_replicas: HashSet<ReplicaId>,
-    pub lamport_clock: clock::Lamport,
+    pub lamport_clock: crate::clock::Lamport,
     subscriptions: Topic<usize>,
-    edit_id_resolvers: HashMap<clock::Lamport, Vec<oneshot::Sender<()>>>,
-    wait_for_version_txs: Vec<(clock::Global, oneshot::Sender<()>)>,
+    edit_id_resolvers: HashMap<crate::clock::Lamport, Vec<oneshot::Sender<()>>>,
+    wait_for_version_txs: Vec<(crate::clock::Global, oneshot::Sender<()>)>,
 }
 
 #[repr(transparent)]
@@ -117,7 +120,7 @@ pub struct BufferSnapshot {
     insertions: SumTree<InsertionFragment>,
     insertion_slices: TreeSet<InsertionSlice>,
     undo_map: UndoMap,
-    pub version: clock::Global,
+    pub version: crate::clock::Global,
     remote_id: BufferId,
     replica_id: ReplicaId,
     line_ending: LineEnding,
@@ -134,8 +137,8 @@ pub struct HistoryEntry {
 #[derive(Clone, Debug)]
 pub struct Transaction {
     pub id: TransactionId,
-    pub edit_ids: Vec<clock::Lamport>,
-    pub start: clock::Global,
+    pub edit_ids: Vec<crate::clock::Lamport>,
+    pub start: crate::clock::Global,
 }
 
 impl Transaction {
@@ -152,7 +155,7 @@ impl HistoryEntry {
 
 struct History {
     base_text: Rope,
-    operations: TreeMap<clock::Lamport, Operation>,
+    operations: TreeMap<crate::clock::Lamport, Operation>,
     undo_stack: Vec<HistoryEntry>,
     redo_stack: Vec<HistoryEntry>,
     transaction_depth: usize,
@@ -163,10 +166,10 @@ struct History {
 struct InsertionSlice {
     // Inline the lamports to allow the replica ids to share the same alignment
     // saving 4 bytes space edit_id: clock::Lamport,
-    edit_id_value: clock::Seq,
+    edit_id_value: crate::clock::Seq,
     edit_id_replica_id: ReplicaId,
     // insertion_id: clock::Lamport,
-    insertion_id_value: clock::Seq,
+    insertion_id_value: crate::clock::Seq,
     insertion_id_replica_id: ReplicaId,
     range: Range<u32>,
 }
@@ -203,7 +206,7 @@ impl PartialOrd for InsertionSlice {
 }
 
 impl InsertionSlice {
-    fn from_fragment(edit_id: clock::Lamport, fragment: &Fragment) -> Self {
+    fn from_fragment(edit_id: crate::clock::Lamport, fragment: &Fragment) -> Self {
         Self {
             edit_id_value: edit_id.value,
             edit_id_replica_id: edit_id.replica_id,
@@ -237,9 +240,9 @@ impl History {
 
     fn start_transaction(
         &mut self,
-        start: clock::Global,
+        start: crate::clock::Global,
         now: Instant,
-        clock: &mut clock::Lamport,
+        clock: &mut crate::clock::Lamport,
     ) -> Option<TransactionId> {
         self.transaction_depth += 1;
         if self.transaction_depth == 1 {
@@ -367,9 +370,9 @@ impl History {
     /// the transaction created by this method
     fn push_empty_transaction(
         &mut self,
-        start: clock::Global,
+        start: crate::clock::Global,
         now: Instant,
-        clock: &mut clock::Lamport,
+        clock: &mut crate::clock::Lamport,
     ) -> TransactionId {
         assert_eq!(self.transaction_depth, 0);
         let id = clock.tick();
@@ -387,7 +390,7 @@ impl History {
         id
     }
 
-    fn push_undo(&mut self, op_id: clock::Lamport) {
+    fn push_undo(&mut self, op_id: crate::clock::Lamport) {
         assert_ne!(self.transaction_depth, 0);
         if let Some(Operation::Edit(_)) = self.operations.get(&op_id) {
             let last_transaction = self.undo_stack.last_mut().unwrap();
@@ -512,11 +515,11 @@ impl History {
 }
 
 struct Edits<'a, D: TextDimension, F: FnMut(&FragmentSummary) -> bool> {
-    visible_cursor: rope::Cursor<'a>,
-    deleted_cursor: rope::Cursor<'a>,
+    visible_cursor: crate::rope::Cursor<'a>,
+    deleted_cursor: crate::rope::Cursor<'a>,
     fragments_cursor: Option<FilterCursor<'a, 'static, F, Fragment, FragmentTextSummary>>,
     undos: &'a UndoMap,
-    since: &'a clock::Global,
+    since: &'a crate::clock::Global,
     old_end: D,
     new_end: D,
     range: Range<(&'a Locator, u32)>,
@@ -568,21 +571,21 @@ impl<D1, D2> Edit<(D1, D2)> {
 #[derive(Eq, PartialEq, Clone, Debug)]
 struct Fragment {
     id: Locator,
-    timestamp: clock::Lamport,
+    timestamp: crate::clock::Lamport,
     insertion_offset: u32,
     len: u32,
     visible: bool,
-    deletions: SmallVec<[clock::Lamport; 2]>,
-    max_undos: clock::Global,
+    deletions: SmallVec<[crate::clock::Lamport; 2]>,
+    max_undos: crate::clock::Global,
 }
 
 #[derive(Eq, PartialEq, Clone, Debug)]
 struct FragmentSummary {
     text: FragmentTextSummary,
     max_id: Locator,
-    max_version: clock::Global,
-    min_insertion_version: clock::Global,
-    max_insertion_version: clock::Global,
+    max_version: crate::clock::Global,
+    min_insertion_version: crate::clock::Global,
+    max_insertion_version: crate::clock::Global,
 }
 
 #[derive(Copy, Default, Clone, Debug, PartialEq, Eq)]
@@ -591,12 +594,12 @@ struct FragmentTextSummary {
     deleted: usize,
 }
 
-impl<'a> sum_tree::Dimension<'a, FragmentSummary> for FragmentTextSummary {
-    fn zero(_: &Option<clock::Global>) -> Self {
+impl<'a> collections::sum_tree::Dimension<'a, FragmentSummary> for FragmentTextSummary {
+    fn zero(_: &Option<crate::clock::Global>) -> Self {
         Default::default()
     }
 
-    fn add_summary(&mut self, summary: &'a FragmentSummary, _: &Option<clock::Global>) {
+    fn add_summary(&mut self, summary: &'a FragmentSummary, _: &Option<crate::clock::Global>) {
         self.visible += summary.text.visible;
         self.deleted += summary.text.deleted;
     }
@@ -604,14 +607,14 @@ impl<'a> sum_tree::Dimension<'a, FragmentSummary> for FragmentTextSummary {
 
 #[derive(Eq, PartialEq, Clone, Debug)]
 struct InsertionFragment {
-    timestamp: clock::Lamport,
+    timestamp: crate::clock::Lamport,
     split_offset: u32,
     fragment_id: Locator,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct InsertionFragmentKey {
-    timestamp: clock::Lamport,
+    timestamp: crate::clock::Lamport,
     split_offset: u32,
 }
 
@@ -623,17 +626,17 @@ pub enum Operation {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EditOperation {
-    pub timestamp: clock::Lamport,
-    pub version: clock::Global,
+    pub timestamp: crate::clock::Lamport,
+    pub version: crate::clock::Global,
     pub ranges: Vec<Range<FullOffset>>,
     pub new_text: Vec<Arc<str>>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UndoOperation {
-    pub timestamp: clock::Lamport,
-    pub version: clock::Global,
-    pub counts: HashMap<clock::Lamport, u32>,
+    pub timestamp: crate::clock::Lamport,
+    pub version: crate::clock::Global,
+    pub counts: HashMap<crate::clock::Lamport, u32>,
 }
 
 /// Stores information about the indentation of a line (tabs and spaces).
@@ -762,12 +765,12 @@ impl Buffer {
         let mut fragments = SumTree::new(&None);
         let mut insertions = SumTree::default();
 
-        let mut lamport_clock = clock::Lamport::new(replica_id);
-        let mut version = clock::Global::new();
+        let mut lamport_clock = crate::clock::Lamport::new(replica_id);
+        let mut version = crate::clock::Global::new();
 
         let visible_text = history.base_text.clone();
         if !visible_text.is_empty() {
-            let insertion_timestamp = clock::Lamport::new(ReplicaId::LOCAL);
+            let insertion_timestamp = crate::clock::Lamport::new(ReplicaId::LOCAL);
             lamport_clock.observe(insertion_timestamp);
             version.observe(insertion_timestamp);
 
@@ -826,7 +829,7 @@ impl Buffer {
         }
     }
 
-    pub fn version(&self) -> clock::Global {
+    pub fn version(&self) -> crate::clock::Global {
         self.version.clone()
     }
 
@@ -844,7 +847,7 @@ impl Buffer {
             history: History::new(self.base_text().clone()),
             deferred_ops: OperationQueue::new(),
             deferred_replicas: HashSet::default(),
-            lamport_clock: clock::Lamport::new(ReplicaId::LOCAL_BRANCH),
+            lamport_clock: crate::clock::Lamport::new(ReplicaId::LOCAL_BRANCH),
             subscriptions: Default::default(),
             edit_id_resolvers: Default::default(),
             wait_for_version_txs: Default::default(),
@@ -892,7 +895,7 @@ impl Buffer {
     fn apply_local_edit<S: ToOffset, T: Into<Arc<str>>>(
         &mut self,
         edits: impl ExactSizeIterator<Item = (Range<S>, T)>,
-        timestamp: clock::Lamport,
+        timestamp: crate::clock::Lamport,
     ) -> EditOperation {
         let edits: Vec<_> = edits
             .map(|(range, new_text)| (range.to_offset(&*self), new_text.into()))
@@ -956,10 +959,10 @@ impl Buffer {
 
     fn apply_remote_edit(
         &mut self,
-        version: &clock::Global,
+        version: &crate::clock::Global,
         ranges: &[Range<FullOffset>],
         new_text: &[Arc<str>],
-        timestamp: clock::Lamport,
+        timestamp: crate::clock::Lamport,
     ) {
         if ranges.is_empty() {
             return;
@@ -1151,7 +1154,7 @@ impl Buffer {
 
     fn fragment_ids_for_edits<'a>(
         &'a self,
-        edit_ids: impl Iterator<Item = &'a clock::Lamport>,
+        edit_ids: impl Iterator<Item = &'a crate::clock::Lamport>,
     ) -> Vec<&'a Locator> {
         // Get all of the insertion slices changed by the given edits.
         let mut insertion_slices = Vec::new();
@@ -1319,11 +1322,11 @@ impl Buffer {
             .start_transaction(self.version.clone(), now, &mut self.lamport_clock)
     }
 
-    pub fn end_transaction(&mut self) -> Option<(TransactionId, clock::Global)> {
+    pub fn end_transaction(&mut self) -> Option<(TransactionId, crate::clock::Global)> {
         self.end_transaction_at(Instant::now())
     }
 
-    pub fn end_transaction_at(&mut self, now: Instant) -> Option<(TransactionId, clock::Global)> {
+    pub fn end_transaction_at(&mut self, now: Instant) -> Option<(TransactionId, crate::clock::Global)> {
         if let Some(entry) = self.history.end_transaction(now) {
             let since = entry.transaction.start.clone();
             let id = self.history.group().unwrap();
@@ -1345,7 +1348,7 @@ impl Buffer {
         &self.history.base_text
     }
 
-    pub fn operations(&self) -> &TreeMap<clock::Lamport, Operation> {
+    pub fn operations(&self) -> &TreeMap<crate::clock::Lamport, Operation> {
         &self.history.operations
     }
 
@@ -1431,7 +1434,7 @@ impl Buffer {
         operation
     }
 
-    pub fn undo_operations(&mut self, counts: HashMap<clock::Lamport, u32>) -> Operation {
+    pub fn undo_operations(&mut self, counts: HashMap<crate::clock::Lamport, u32>) -> Operation {
         let timestamp = self.lamport_clock.tick();
         let version = self.version();
         self.snapshot.version.observe(timestamp);
@@ -1481,7 +1484,7 @@ impl Buffer {
 
     pub fn edited_ranges_for_edit_ids<'a, D>(
         &'a self,
-        edit_ids: impl IntoIterator<Item = &'a clock::Lamport>,
+        edit_ids: impl IntoIterator<Item = &'a crate::clock::Lamport>,
     ) -> impl 'a + Iterator<Item = Range<D>>
     where
         D: TextDimension,
@@ -1549,7 +1552,7 @@ impl Buffer {
         self.subscriptions.subscribe()
     }
 
-    pub fn wait_for_edits<It: IntoIterator<Item = clock::Lamport>>(
+    pub fn wait_for_edits<It: IntoIterator<Item = crate::clock::Lamport>>(
         &mut self,
         edit_ids: It,
     ) -> impl 'static + Future<Output = Result<()>> + use<It> {
@@ -1600,7 +1603,7 @@ impl Buffer {
 
     pub fn wait_for_version(
         &mut self,
-        version: clock::Global,
+        version: crate::clock::Global,
     ) -> impl Future<Output = Result<()>> + use<> {
         let mut rx = None;
         if !self.snapshot.version.observed_all(&version) {
@@ -1623,7 +1626,7 @@ impl Buffer {
         self.wait_for_version_txs.clear();
     }
 
-    fn resolve_edit(&mut self, edit_id: clock::Lamport) {
+    fn resolve_edit(&mut self, edit_id: crate::clock::Lamport) {
         for mut tx in self
             .edit_id_resolvers
             .remove(&edit_id)
@@ -1679,7 +1682,7 @@ impl Buffer {
 }
 
 pub struct EditedBufferSnapshot {
-    pub base_version: clock::Global,
+    pub base_version: crate::clock::Global,
     pub snapshot: BufferSnapshot,
     pub did_edit: bool,
 }
@@ -1863,14 +1866,14 @@ impl Buffer {
 
 fn push_fragments_for_insertion(
     new_text: &str,
-    timestamp: clock::Lamport,
+    timestamp: crate::clock::Lamport,
     insertion_offset: &mut u32,
     new_fragments: &mut FragmentBuilder,
-    new_insertions: &mut Vec<sum_tree::Edit<InsertionFragment>>,
+    new_insertions: &mut Vec<collections::sum_tree::Edit<InsertionFragment>>,
     insertion_slices: &mut Vec<InsertionSlice>,
     new_ropes: &mut RopeBuilder,
     next_fragment_id: &Locator,
-    edit_timestamp: clock::Lamport,
+    edit_timestamp: crate::clock::Lamport,
 ) {
     let mut text_offset = 0;
     while text_offset < new_text.len() {
@@ -1916,7 +1919,7 @@ impl BufferSnapshot {
     fn apply_edit_internal(
         &mut self,
         edits: Vec<(Range<usize>, Arc<str>)>,
-        timestamp: clock::Lamport,
+        timestamp: crate::clock::Lamport,
     ) -> (EditOperation, Patch<usize>) {
         let mut edits_patch = Patch::default();
         let mut edit_op = EditOperation {
@@ -2073,7 +2076,7 @@ impl BufferSnapshot {
         &self.visible_text
     }
 
-    pub fn rope_for_version(&self, version: &clock::Global) -> Rope {
+    pub fn rope_for_version(&self, version: &crate::clock::Global) -> Rope {
         let mut rope = Rope::new();
 
         let mut cursor = self
@@ -2266,7 +2269,7 @@ impl BufferSnapshot {
         self.visible_text.point_utf16_to_point(point)
     }
 
-    pub fn version(&self) -> &clock::Global {
+    pub fn version(&self) -> &crate::clock::Global {
         &self.version
     }
 
@@ -2280,18 +2283,18 @@ impl BufferSnapshot {
         self.visible_text.reversed_chars_at(offset)
     }
 
-    pub fn reversed_chunks_in_range<T: ToOffset>(&self, range: Range<T>) -> rope::Chunks<'_> {
+    pub fn reversed_chunks_in_range<T: ToOffset>(&self, range: Range<T>) -> crate::rope::Chunks<'_> {
         let range = range.start.to_offset(self)..range.end.to_offset(self);
         self.visible_text.reversed_chunks_in_range(range)
     }
 
-    pub fn bytes_in_range<T: ToOffset>(&self, range: Range<T>) -> rope::Bytes<'_> {
+    pub fn bytes_in_range<T: ToOffset>(&self, range: Range<T>) -> crate::rope::Bytes<'_> {
         let start = range.start.to_offset(self);
         let end = range.end.to_offset(self);
         self.visible_text.bytes_in_range(start..end)
     }
 
-    pub fn reversed_bytes_in_range<T: ToOffset>(&self, range: Range<T>) -> rope::Bytes<'_> {
+    pub fn reversed_bytes_in_range<T: ToOffset>(&self, range: Range<T>) -> crate::rope::Bytes<'_> {
         let start = range.start.to_offset(self);
         let end = range.end.to_offset(self);
         self.visible_text.reversed_bytes_in_range(start..end)
@@ -2507,7 +2510,7 @@ impl BufferSnapshot {
                 anchor.offset,
                 anchor.bias,
                 anchor.buffer_id,
-                anchor.timestamp() == clock::Lamport::MAX,
+                anchor.timestamp() == crate::clock::Lamport::MAX,
                 anchor.offset == u32::MAX,
                 anchor.bias == Bias::Right,
             );
@@ -2633,7 +2636,7 @@ impl BufferSnapshot {
             anchor.bias,
         ) {
             (_, _, Some((prev, insertion))) => {
-                let comparison = sum_tree::KeyedItem::key(insertion).cmp(&anchor_key);
+                let comparison = collections::sum_tree::KeyedItem::key(insertion).cmp(&anchor_key);
                 if comparison == Ordering::Greater
                     || (anchor.bias == Bias::Left
                         && comparison == Ordering::Equal
@@ -2732,7 +2735,7 @@ impl BufferSnapshot {
 
     pub fn edits_since<'a, D>(
         &'a self,
-        since: &'a clock::Global,
+        since: &'a crate::clock::Global,
     ) -> impl 'a + Iterator<Item = Edit<D>>
     where
         D: TextDimension + Ord,
@@ -2745,7 +2748,7 @@ impl BufferSnapshot {
 
     pub fn anchored_edits_since<'a, D>(
         &'a self,
-        since: &'a clock::Global,
+        since: &'a crate::clock::Global,
     ) -> impl 'a + Iterator<Item = (Edit<D>, Range<Anchor>)>
     where
         D: TextDimension + Ord,
@@ -2758,7 +2761,7 @@ impl BufferSnapshot {
 
     pub fn edits_since_in_range<'a, D>(
         &'a self,
-        since: &'a clock::Global,
+        since: &'a crate::clock::Global,
         range: Range<Anchor>,
     ) -> impl 'a + Iterator<Item = Edit<D>>
     where
@@ -2770,7 +2773,7 @@ impl BufferSnapshot {
 
     pub fn anchored_edits_since_in_range<'a, D>(
         &'a self,
-        since: &'a clock::Global,
+        since: &'a crate::clock::Global,
         range: Range<Anchor>,
     ) -> impl 'a + Iterator<Item = (Edit<D>, Range<Anchor>)>
     where
@@ -2819,7 +2822,7 @@ impl BufferSnapshot {
         .flatten()
     }
 
-    pub fn has_edits_since_in_range(&self, since: &clock::Global, range: Range<Anchor>) -> bool {
+    pub fn has_edits_since_in_range(&self, since: &crate::clock::Global, range: Range<Anchor>) -> bool {
         if *since != self.version {
             let start_fragment_id = self.fragment_id_for_anchor(&range.start);
             let end_fragment_id = self.fragment_id_for_anchor(&range.end);
@@ -2844,7 +2847,7 @@ impl BufferSnapshot {
         false
     }
 
-    pub fn has_edits_since(&self, since: &clock::Global) -> bool {
+    pub fn has_edits_since(&self, since: &crate::clock::Global) -> bool {
         if *since != self.version {
             let mut cursor = self.fragments.filter::<_, usize>(&None, move |summary| {
                 !since.observed_all(&summary.max_version)
@@ -2862,7 +2865,7 @@ impl BufferSnapshot {
         false
     }
 
-    pub fn range_to_version(&self, range: Range<usize>, version: &clock::Global) -> Range<usize> {
+    pub fn range_to_version(&self, range: Range<usize>, version: &crate::clock::Global) -> Range<usize> {
         let mut offsets = self.offsets_to_version([range.start, range.end], version);
         offsets.next().unwrap()..offsets.next().unwrap()
     }
@@ -2872,7 +2875,7 @@ impl BufferSnapshot {
     pub fn offsets_to_version<'a>(
         &'a self,
         offsets: impl 'a + IntoIterator<Item = usize>,
-        version: &'a clock::Global,
+        version: &'a crate::clock::Global,
     ) -> impl 'a + Iterator<Item = usize> {
         let mut edits = self.edits_since(version).peekable();
         let mut last_old_end = 0;
@@ -2954,21 +2957,21 @@ impl FragmentBuilder {
         }
         Self { chunks, summary }
     }
-    fn append(&mut self, items: SumTree<Fragment>, cx: &Option<clock::Global>) {
+    fn append(&mut self, items: SumTree<Fragment>, cx: &Option<crate::clock::Global>) {
         if !items.is_empty() {
             self.summary.add_summary(items.summary(), cx);
             self.chunks.push(FragmentChunk::Tree(items));
         }
     }
-    fn push(&mut self, fragment: Fragment, cx: &Option<clock::Global>) {
+    fn push(&mut self, fragment: Fragment, cx: &Option<crate::clock::Global>) {
         self.summary
-            .add_summary(&sum_tree::Item::summary(&fragment, cx), cx);
+            .add_summary(&collections::sum_tree::Item::summary(&fragment, cx), cx);
         match self.chunks.last_mut() {
             Some(FragmentChunk::Loose(fragments)) => fragments.push(fragment),
             _ => self.chunks.push(FragmentChunk::Loose(vec![fragment])),
         }
     }
-    fn to_sum_tree(self, cx: &Option<clock::Global>) -> SumTree<Fragment> {
+    fn to_sum_tree(self, cx: &Option<crate::clock::Global>) -> SumTree<Fragment> {
         // Appending a `Tree` chunk only touches the right spine and grafts the
         // subtree by cloning `Arc`s, so the untouched regions stay shared with
         // the previous fragment tree. `Loose` runs (newly inserted or rewritten
@@ -2994,14 +2997,14 @@ impl FragmentBuilder {
 }
 
 struct RopeBuilder<'a> {
-    old_visible_cursor: rope::Cursor<'a>,
-    old_deleted_cursor: rope::Cursor<'a>,
+    old_visible_cursor: crate::rope::Cursor<'a>,
+    old_deleted_cursor: crate::rope::Cursor<'a>,
     new_visible: Rope,
     new_deleted: Rope,
 }
 
 impl<'a> RopeBuilder<'a> {
-    fn new(old_visible_cursor: rope::Cursor<'a>, old_deleted_cursor: rope::Cursor<'a>) -> Self {
+    fn new(old_visible_cursor: crate::rope::Cursor<'a>, old_deleted_cursor: crate::rope::Cursor<'a>) -> Self {
         Self {
             old_visible_cursor,
             old_deleted_cursor,
@@ -3158,7 +3161,7 @@ impl Fragment {
         !undos.is_undone(self.timestamp) && self.deletions.iter().all(|d| undos.is_undone(*d))
     }
 
-    fn was_visible(&self, version: &clock::Global, undos: &UndoMap) -> bool {
+    fn was_visible(&self, version: &crate::clock::Global, undos: &UndoMap) -> bool {
         (version.observed(self.timestamp) && !undos.was_undone(self.timestamp, version))
             && self
                 .deletions
@@ -3167,18 +3170,18 @@ impl Fragment {
     }
 }
 
-impl sum_tree::Item for Fragment {
+impl collections::sum_tree::Item for Fragment {
     type Summary = FragmentSummary;
 
-    fn summary(&self, _cx: &Option<clock::Global>) -> Self::Summary {
-        let mut max_version = clock::Global::new();
+    fn summary(&self, _cx: &Option<crate::clock::Global>) -> Self::Summary {
+        let mut max_version = crate::clock::Global::new();
         max_version.observe(self.timestamp);
         for deletion in &self.deletions {
             max_version.observe(*deletion);
         }
         max_version.join(&self.max_undos);
 
-        let mut min_insertion_version = clock::Global::new();
+        let mut min_insertion_version = crate::clock::Global::new();
         min_insertion_version.observe(self.timestamp);
         let max_insertion_version = min_insertion_version.clone();
         if self.visible {
@@ -3207,8 +3210,8 @@ impl sum_tree::Item for Fragment {
     }
 }
 
-impl sum_tree::Summary for FragmentSummary {
-    type Context<'a> = &'a Option<clock::Global>;
+impl collections::sum_tree::Summary for FragmentSummary {
+    type Context<'a> = &'a Option<crate::clock::Global>;
 
     fn zero(_cx: Self::Context<'_>) -> Self {
         Default::default()
@@ -3231,14 +3234,14 @@ impl Default for FragmentSummary {
         FragmentSummary {
             max_id: Locator::min(),
             text: FragmentTextSummary::default(),
-            max_version: clock::Global::new(),
-            min_insertion_version: clock::Global::new(),
-            max_insertion_version: clock::Global::new(),
+            max_version: crate::clock::Global::new(),
+            min_insertion_version: crate::clock::Global::new(),
+            max_insertion_version: crate::clock::Global::new(),
         }
     }
 }
 
-impl sum_tree::Item for InsertionFragment {
+impl collections::sum_tree::Item for InsertionFragment {
     type Summary = InsertionFragmentKey;
 
     fn summary(&self, _cx: ()) -> Self::Summary {
@@ -3249,11 +3252,11 @@ impl sum_tree::Item for InsertionFragment {
     }
 }
 
-impl sum_tree::KeyedItem for InsertionFragment {
+impl collections::sum_tree::KeyedItem for InsertionFragment {
     type Key = InsertionFragmentKey;
 
     fn key(&self) -> Self::Key {
-        sum_tree::Item::summary(self, ())
+        collections::sum_tree::Item::summary(self, ())
     }
 }
 
@@ -3266,12 +3269,12 @@ impl InsertionFragment {
         }
     }
 
-    fn insert_new(fragment: &Fragment) -> sum_tree::Edit<Self> {
-        sum_tree::Edit::Insert(Self::new(fragment))
+    fn insert_new(fragment: &Fragment) -> collections::sum_tree::Edit<Self> {
+        collections::sum_tree::Edit::Insert(Self::new(fragment))
     }
 }
 
-impl sum_tree::ContextLessSummary for InsertionFragmentKey {
+impl collections::sum_tree::ContextLessSummary for InsertionFragmentKey {
     fn zero() -> Self {
         InsertionFragmentKey {
             timestamp: Lamport::MIN,
@@ -3310,41 +3313,41 @@ impl ops::Sub for FullOffset {
     }
 }
 
-impl sum_tree::Dimension<'_, FragmentSummary> for usize {
-    fn zero(_: &Option<clock::Global>) -> Self {
+impl collections::sum_tree::Dimension<'_, FragmentSummary> for usize {
+    fn zero(_: &Option<crate::clock::Global>) -> Self {
         Default::default()
     }
 
-    fn add_summary(&mut self, summary: &FragmentSummary, _: &Option<clock::Global>) {
+    fn add_summary(&mut self, summary: &FragmentSummary, _: &Option<crate::clock::Global>) {
         *self += summary.text.visible;
     }
 }
 
-impl sum_tree::Dimension<'_, FragmentSummary> for FullOffset {
-    fn zero(_: &Option<clock::Global>) -> Self {
+impl collections::sum_tree::Dimension<'_, FragmentSummary> for FullOffset {
+    fn zero(_: &Option<crate::clock::Global>) -> Self {
         Default::default()
     }
 
-    fn add_summary(&mut self, summary: &FragmentSummary, _: &Option<clock::Global>) {
+    fn add_summary(&mut self, summary: &FragmentSummary, _: &Option<crate::clock::Global>) {
         self.0 += summary.text.visible + summary.text.deleted;
     }
 }
 
-impl<'a> sum_tree::Dimension<'a, FragmentSummary> for Option<&'a Locator> {
-    fn zero(_: &Option<clock::Global>) -> Self {
+impl<'a> collections::sum_tree::Dimension<'a, FragmentSummary> for Option<&'a Locator> {
+    fn zero(_: &Option<crate::clock::Global>) -> Self {
         Default::default()
     }
 
-    fn add_summary(&mut self, summary: &'a FragmentSummary, _: &Option<clock::Global>) {
+    fn add_summary(&mut self, summary: &'a FragmentSummary, _: &Option<crate::clock::Global>) {
         *self = Some(&summary.max_id);
     }
 }
 
-impl sum_tree::SeekTarget<'_, FragmentSummary, FragmentTextSummary> for usize {
+impl collections::sum_tree::SeekTarget<'_, FragmentSummary, FragmentTextSummary> for usize {
     fn cmp(
         &self,
         cursor_location: &FragmentTextSummary,
-        _: &Option<clock::Global>,
+        _: &Option<crate::clock::Global>,
     ) -> cmp::Ordering {
         Ord::cmp(self, &cursor_location.visible)
     }
@@ -3372,12 +3375,12 @@ impl Default for VersionedFullOffset {
     }
 }
 
-impl<'a> sum_tree::Dimension<'a, FragmentSummary> for VersionedFullOffset {
-    fn zero(_cx: &Option<clock::Global>) -> Self {
+impl<'a> collections::sum_tree::Dimension<'a, FragmentSummary> for VersionedFullOffset {
+    fn zero(_cx: &Option<crate::clock::Global>) -> Self {
         Default::default()
     }
 
-    fn add_summary(&mut self, summary: &'a FragmentSummary, cx: &Option<clock::Global>) {
+    fn add_summary(&mut self, summary: &'a FragmentSummary, cx: &Option<crate::clock::Global>) {
         if let Self::Offset(offset) = self {
             let version = cx.as_ref().unwrap();
             if version.observed_all(&summary.max_insertion_version) {
@@ -3389,8 +3392,8 @@ impl<'a> sum_tree::Dimension<'a, FragmentSummary> for VersionedFullOffset {
     }
 }
 
-impl sum_tree::SeekTarget<'_, FragmentSummary, Self> for VersionedFullOffset {
-    fn cmp(&self, cursor_position: &Self, _: &Option<clock::Global>) -> cmp::Ordering {
+impl collections::sum_tree::SeekTarget<'_, FragmentSummary, Self> for VersionedFullOffset {
+    fn cmp(&self, cursor_position: &Self, _: &Option<crate::clock::Global>) -> cmp::Ordering {
         match (self, cursor_position) {
             (Self::Offset(a), Self::Offset(b)) => Ord::cmp(a, b),
             (Self::Offset(_), Self::Invalid) => cmp::Ordering::Less,
@@ -3404,7 +3407,7 @@ impl Operation {
         operation_queue::Operation::lamport_timestamp(self).replica_id
     }
 
-    pub fn timestamp(&self) -> clock::Lamport {
+    pub fn timestamp(&self) -> crate::clock::Lamport {
         match self {
             Operation::Edit(edit) => edit.timestamp,
             Operation::Undo(undo) => undo.timestamp,
@@ -3424,7 +3427,7 @@ impl Operation {
 }
 
 impl operation_queue::Operation for Operation {
-    fn lamport_timestamp(&self) -> clock::Lamport {
+    fn lamport_timestamp(&self) -> crate::clock::Lamport {
         match self {
             Operation::Edit(edit) => edit.timestamp,
             Operation::Undo(undo) => undo.timestamp,

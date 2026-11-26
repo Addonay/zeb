@@ -126,35 +126,35 @@ impl ActivityIndicator {
                 &project.read(cx).lsp_store(),
                 |activity_indicator, _, event, cx| {
                     if let LspStoreEvent::LanguageServerUpdate { name, message, .. } = event {
-                        if let proto::update_language_server::Variant::StatusUpdate(status_update) =
+                        if let rpc::proto::update_language_server::Variant::StatusUpdate(status_update) =
                             message
                         {
                             let Some(name) = name.clone() else {
                                 return;
                             };
                             let status = match &status_update.status {
-                                Some(proto::status_update::Status::Binary(binary_status)) => {
+                                Some(rpc::proto::status_update::Status::Binary(binary_status)) => {
                                     if let Some(binary_status) =
-                                        proto::ServerBinaryStatus::try_from(*binary_status).ok()
+                                        rpc::proto::ServerBinaryStatus::try_from(*binary_status).ok()
                                     {
                                         let binary_status = match binary_status {
-                                            proto::ServerBinaryStatus::None => BinaryStatus::None,
-                                            proto::ServerBinaryStatus::CheckingForUpdate => {
+                                            rpc::proto::ServerBinaryStatus::None => BinaryStatus::None,
+                                            rpc::proto::ServerBinaryStatus::CheckingForUpdate => {
                                                 BinaryStatus::CheckingForUpdate
                                             }
-                                            proto::ServerBinaryStatus::Downloading => {
+                                            rpc::proto::ServerBinaryStatus::Downloading => {
                                                 BinaryStatus::Downloading
                                             }
-                                            proto::ServerBinaryStatus::Starting => {
+                                            rpc::proto::ServerBinaryStatus::Starting => {
                                                 BinaryStatus::Starting
                                             }
-                                            proto::ServerBinaryStatus::Stopping => {
+                                            rpc::proto::ServerBinaryStatus::Stopping => {
                                                 BinaryStatus::Stopping
                                             }
-                                            proto::ServerBinaryStatus::Stopped => {
+                                            rpc::proto::ServerBinaryStatus::Stopped => {
                                                 BinaryStatus::Stopped
                                             }
-                                            proto::ServerBinaryStatus::Failed => {
+                                            rpc::proto::ServerBinaryStatus::Failed => {
                                                 let Some(error) = status_update.message.clone()
                                                 else {
                                                     return;
@@ -167,14 +167,14 @@ impl ActivityIndicator {
                                         return;
                                     }
                                 }
-                                Some(proto::status_update::Status::Health(health_status)) => {
+                                Some(rpc::proto::status_update::Status::Health(health_status)) => {
                                     if let Some(health) =
-                                        proto::ServerHealth::try_from(*health_status).ok()
+                                        rpc::proto::ServerHealth::try_from(*health_status).ok()
                                     {
                                         let health = match health {
-                                            proto::ServerHealth::Ok => ServerHealth::Ok,
-                                            proto::ServerHealth::Warning => ServerHealth::Warning,
-                                            proto::ServerHealth::Error => ServerHealth::Error,
+                                            rpc::proto::ServerHealth::Ok => ServerHealth::Ok,
+                                            rpc::proto::ServerHealth::Warning => ServerHealth::Warning,
+                                            rpc::proto::ServerHealth::Error => ServerHealth::Error,
                                         };
                                         LanguageServerStatusUpdate::Health(
                                             health,

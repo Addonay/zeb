@@ -17,8 +17,16 @@ name = "integration"
 required-features = ["test-support"]
 path = "tests/integration/fs_tests.rs"
 
+[package.metadata.cargo-shear]
+ignored = ["async-std"]
+
+
+[features]
+test-support = ["gpui/test-support", "git/test-support", "util/test-support"]
+
 [dependencies]
 anyhow.workspace = true
+arc-swap.workspace = true
 async-channel.workspace = true
 async-tar.workspace = true
 async-trait.workspace = true
@@ -29,31 +37,26 @@ gpui.workspace = true
 ignore.workspace = true
 libc.workspace = true
 log.workspace = true
+notify = "9.0.0-rc.4"
 parking_lot.workspace = true
 paths.workspace = true
-rope.workspace = true
-proto.workspace = true
-thiserror.workspace = true
+rpc.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 slotmap.workspace = true
 smol.workspace = true
 tempfile.workspace = true
 text.workspace = true
-util.workspace = true
-notify = "9.0.0-rc.4"
+thiserror.workspace = true
 trash = { git = "https://github.com/zed-industries/trash-rs", rev = "41c6c800d884a89351f3b8856d12894cccee261d" }
+util.workspace = true
+
+[dev-dependencies]
+collections.workspace = true
+ctor.workspace = true
+fs = { workspace = true, features = ["test-support"] }
+git = { workspace = true, features = ["test-support"] }
+gpui = { workspace = true, features = ["test-support"] }
 
 [target.'cfg(unix)'.dependencies]
 rustix.workspace = true
-
-[package.metadata.cargo-shear]
-ignored = ["async-std"]
-
-[dev-dependencies]
-fs = { workspace = true, features = ["test-support"] }
-gpui = { workspace = true, features = ["test-support"] }
-git = { workspace = true, features = ["test-support"] }
-
-[features]
-test-support = ["gpui/test-support", "git/test-support", "util/test-support"]

@@ -25,11 +25,11 @@ use crate::{
 };
 
 use anyhow::{Context as _, Result};
-use clock::Lamport;
-pub use clock::ReplicaId;
+use text::clock::Lamport;
+pub use text::clock::ReplicaId;
 use collections::{HashMap, HashSet};
 use encoding_rs::Encoding;
-use file_content::{ByteContent, decode_byte_header};
+use text::file_content::{ByteContent, decode_byte_header};
 use fs::MTime;
 use futures::channel::oneshot;
 use futures_lite::future::yield_now;
@@ -60,7 +60,7 @@ use std::{
     time::{Duration, Instant},
     vec,
 };
-use sum_tree::TreeMap;
+use collections::sum_tree::TreeMap;
 use text::operation_queue::OperationQueue;
 use text::*;
 pub use text::{
@@ -111,33 +111,33 @@ pub struct Buffer {
     saved_mtime: Option<MTime>,
     /// The version vector when this buffer was last loaded from
     /// or saved to disk.
-    saved_version: clock::Global,
-    preview_version: clock::Global,
+    saved_version: text::clock::Global,
+    preview_version: text::clock::Global,
     transaction_depth: usize,
     was_dirty_before_starting_transaction: Option<bool>,
     reload_task: Option<Task<Result<()>>>,
     language: Option<Arc<Language>>,
     content_language_detection_enabled: bool,
     autoindent_requests: Vec<Arc<AutoindentRequest>>,
-    wait_for_autoindent_txs: Vec<oneshot::Sender<Option<clock::Lamport>>>,
+    wait_for_autoindent_txs: Vec<oneshot::Sender<Option<text::clock::Lamport>>>,
     pending_autoindent: Option<Task<()>>,
     sync_parse_timeout: Option<Duration>,
     syntax_map: Mutex<SyntaxMap>,
     reparse: Option<Task<()>>,
-    parse_status: (watch::Sender<ParseStatus>, watch::Receiver<ParseStatus>),
+    parse_status: (fs::watch::Sender<ParseStatus>, fs::watch::Receiver<ParseStatus>),
     non_text_state_update_count: usize,
     diagnostics: TreeMap<LanguageServerId, DiagnosticSet>,
     remote_selections: TreeMap<ReplicaId, SelectionSet>,
-    diagnostics_timestamp: clock::Lamport,
+    diagnostics_timestamp: text::clock::Lamport,
     completion_triggers: BTreeSet<String>,
     completion_triggers_per_language_server: HashMap<LanguageServerId, BTreeSet<String>>,
-    completion_triggers_timestamp: clock::Lamport,
+    completion_triggers_timestamp: text::clock::Lamport,
     deferred_ops: OperationQueue<Operation>,
     capability: Capability,
     has_conflict: bool,
     /// Memoize calls to has_changes_since(saved_version).
     /// The contents of a cell are (self.version, has_changes) at the time of a last call.
-    has_unsaved_edits: Cell<(clock::Global, bool)>,
+    has_unsaved_edits: Cell<(text::clock::Global, bool)>,
     changed_buffer_sets: Vec<rc::Weak<RefCell<HashSet<BufferId>>>>,
     modeline: Option<Arc<ModelineSettings>>,
     _subscriptions: Vec<gpui::Subscription>,
@@ -174,7 +174,7 @@ impl TreeSitterData {
         }
     }
 
-    fn version(&self) -> &clock::Global {
+    fn version(&self) -> &text::clock::Global {
         self.chunks.version()
     }
 }
@@ -256,7 +256,7 @@ struct SelectionSet {
     line_mode: bool,
     cursor_shape: CursorShape,
     selections: Arc<[Selection<Anchor>]>,
-    lamport_timestamp: clock::Lamport,
+    lamport_timestamp: text::clock::Lamport,
 }
 
 /// An operation used to synchronize this buffer with its other replicas.
@@ -272,7 +272,7 @@ pub enum Operation {
         /// The diagnostics.
         diagnostics: Arc<[DiagnosticEntry<Anchor>]>,
         /// The buffer's lamport timestamp.
-        lamport_timestamp: clock::Lamport,
+        lamport_timestamp: text::clock::Lamport,
     },
 
     /// An update to the most recent selections in this buffer.
@@ -280,7 +280,7 @@ pub enum Operation {
         /// The selections.
         selections: Arc<[Selection<Anchor>]>,
         /// The buffer's lamport timestamp.
-        lamport_timestamp: clock::Lamport,
+        lamport_timestamp: text::clock::Lamport,
         /// Whether the selections are in 'line mode'.
         line_mode: bool,
         /// The [`CursorShape`] associated with these selections.
@@ -293,7 +293,7 @@ pub enum Operation {
         /// The characters that trigger autocompletion.
         triggers: Vec<String>,
         /// The buffer's lamport timestamp.
-        lamport_timestamp: clock::Lamport,
+        lamport_timestamp: text::clock::Lamport,
         /// The language server ID.
         server_id: LanguageServerId,
     },
@@ -303,7 +303,7 @@ pub enum Operation {
         /// The line ending type.
         line_ending: LineEnding,
         /// The buffer's lamport timestamp.
-        lamport_timestamp: clock::Lamport,
+        lamport_timestamp: text::clock::Lamport,
     },
 }
 
@@ -592,7 +592,7 @@ pub struct Chunk<'a> {
 /// A set of edits to a given version of a buffer, computed asynchronously.
 #[derive(Debug, Clone)]
 pub struct Diff {
-    pub base_version: clock::Global,
+    pub base_version: text::clock::Global,
     pub line_ending: LineEnding,
     pub edits: Vec<(Range<usize>, Arc<str>)>,
 }
@@ -1059,7 +1059,7 @@ impl Buffer {
     /// Serialize as protobufs all of the changes to the buffer since the given version.
     pub fn serialize_ops(
         &self,
-        since: Option<clock::Global>,
+        since: Option<text::clock::Global>,
         cx: &App,
     ) -> Task<Vec<proto::Operation>> {
         let mut operations = Vec::new();
@@ -1113,7 +1113,7 @@ impl Buffer {
     }
 
     /// Assign a language to the buffer, blocking for up to 1ms to reparse the buffer, returning the buffer.
-    #[ztracing::instrument(skip_all, fields(lang = language.config.name.0.as_str()))]
+    #[collections::ztracing::instrument(skip_all, fields(lang = language.config.name.0.as_str()))]
     pub fn with_language(mut self, language: Arc<Language>, cx: &mut Context<Self>) -> Self {
         self.set_language(Some(language), cx);
         self
@@ -1161,7 +1161,7 @@ impl Buffer {
             } else {
                 Some(Duration::from_millis(1))
             },
-            parse_status: watch::channel(ParseStatus::Idle),
+            parse_status: fs::watch::channel(ParseStatus::Idle),
             autoindent_requests: Default::default(),
             wait_for_autoindent_txs: Default::default(),
             pending_autoindent: Default::default(),
@@ -1210,7 +1210,7 @@ impl Buffer {
         self.resolved_settings.as_ref()
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn build_snapshot(
         text: Rope,
         language: Option<Arc<Language>>,
@@ -1304,7 +1304,7 @@ impl Buffer {
         })
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn preview_edits(
         &self,
         edits: Arc<[(Range<Anchor>, Arc<str>)]>,
@@ -1436,7 +1436,7 @@ impl Buffer {
 
     /// Retrieve a snapshot of the buffer's raw text, without any
     /// language-related state like the syntax tree or diagnostics.
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn text_snapshot(&self) -> text::BufferSnapshot {
         // todo lw
         self.text.snapshot().clone()
@@ -1448,7 +1448,7 @@ impl Buffer {
     }
 
     /// The version of the buffer that was last saved or reloaded from disk.
-    pub fn saved_version(&self) -> &clock::Global {
+    pub fn saved_version(&self) -> &text::clock::Global {
         &self.saved_version
     }
 
@@ -1495,7 +1495,7 @@ impl Buffer {
         self.set_language_(language, true, cx);
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn set_language_(
         &mut self,
         language: Option<Arc<Language>>,
@@ -1576,7 +1576,7 @@ impl Buffer {
     /// This method is called to signal that the buffer has been saved.
     pub fn did_save(
         &mut self,
-        version: clock::Global,
+        version: text::clock::Global,
         mtime: Option<MTime>,
         cx: &mut Context<Self>,
     ) {
@@ -1700,7 +1700,7 @@ impl Buffer {
     /// This method is called to signal that the buffer has been reloaded.
     pub fn did_reload(
         &mut self,
-        version: clock::Global,
+        version: text::clock::Global,
         line_ending: LineEnding,
         mtime: Option<MTime>,
         cx: &mut Context<Self>,
@@ -1864,7 +1864,7 @@ impl Buffer {
     /// initiate an additional reparse recursively. To avoid concurrent parses
     /// for the same buffer, we only initiate a new parse if we are not already
     /// parsing in the background.
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn reparse(&mut self, cx: &mut Context<Self>, may_block: bool) {
         if self.text.version() != *self.tree_sitter_data.version() {
             Self::invalidate_tree_sitter_data(&mut self.tree_sitter_data, self.text.snapshot());
@@ -1968,7 +1968,7 @@ impl Buffer {
         cx.notify();
     }
 
-    pub fn parse_status(&self) -> watch::Receiver<ParseStatus> {
+    pub fn parse_status(&self) -> fs::watch::Receiver<ParseStatus> {
         self.parse_status.1.clone()
     }
 
@@ -2640,7 +2640,7 @@ impl Buffer {
     }
 
     /// Waits for the buffer to receive operations with the given timestamps.
-    pub fn wait_for_edits<It: IntoIterator<Item = clock::Lamport>>(
+    pub fn wait_for_edits<It: IntoIterator<Item = text::clock::Lamport>>(
         &mut self,
         edit_ids: It,
     ) -> impl Future<Output = Result<()>> + use<It> {
@@ -2658,7 +2658,7 @@ impl Buffer {
     /// Waits for the buffer to receive operations up to the given version.
     pub fn wait_for_version(
         &mut self,
-        version: clock::Global,
+        version: text::clock::Global,
     ) -> impl Future<Output = Result<()>> + use<> {
         self.text.wait_for_version(version)
     }
@@ -2672,7 +2672,7 @@ impl Buffer {
     /// Resolves with the id of the edit that applied the pending autoindent, if it changed anything.
     pub fn wait_for_autoindent_applied(
         &mut self,
-    ) -> Option<oneshot::Receiver<Option<clock::Lamport>>> {
+    ) -> Option<oneshot::Receiver<Option<text::clock::Lamport>>> {
         let mut rx = None;
         if !self.autoindent_requests.is_empty() {
             let channel = oneshot::channel();
@@ -2753,7 +2753,7 @@ impl Buffer {
     }
 
     /// Replaces the buffer's entire text.
-    pub fn set_text<T>(&mut self, text: T, cx: &mut Context<Self>) -> Option<clock::Lamport>
+    pub fn set_text<T>(&mut self, text: T, cx: &mut Context<Self>) -> Option<text::clock::Lamport>
     where
         T: Into<Arc<str>>,
     {
@@ -2762,7 +2762,7 @@ impl Buffer {
     }
 
     /// Appends the given text to the end of the buffer.
-    pub fn append<T>(&mut self, text: T, cx: &mut Context<Self>) -> Option<clock::Lamport>
+    pub fn append<T>(&mut self, text: T, cx: &mut Context<Self>) -> Option<text::clock::Lamport>
     where
         T: Into<Arc<str>>,
     {
@@ -2784,7 +2784,7 @@ impl Buffer {
         edits_iter: I,
         autoindent_mode: Option<AutoindentMode>,
         cx: &mut Context<Self>,
-    ) -> Option<clock::Lamport>
+    ) -> Option<text::clock::Lamport>
     where
         I: IntoIterator<Item = (Range<S>, T)>,
         S: ToOffset,
@@ -2806,7 +2806,7 @@ impl Buffer {
         edits_iter: I,
         autoindent_mode: Option<AutoindentMode>,
         cx: &mut Context<Self>,
-    ) -> Option<clock::Lamport>
+    ) -> Option<text::clock::Lamport>
     where
         I: IntoIterator<Item = (Range<S>, T)>,
         S: ToOffset,
@@ -2827,7 +2827,7 @@ impl Buffer {
         edits_iter: I,
         autoindent_mode: Option<AutoindentMode>,
         cx: &mut Context<Self>,
-    ) -> Option<clock::Lamport>
+    ) -> Option<text::clock::Lamport>
     where
         I: IntoIterator<Item = (Range<S>, T)>,
         S: ToOffset,
@@ -2849,7 +2849,7 @@ impl Buffer {
         coalesce_adjacent: bool,
         autoindent_exclusion: AutoIndentExclusion,
         cx: &mut Context<Self>,
-    ) -> Option<clock::Lamport>
+    ) -> Option<text::clock::Lamport>
     where
         I: IntoIterator<Item = (Range<S>, T)>,
         S: ToOffset,
@@ -3032,7 +3032,7 @@ impl Buffer {
 
     fn did_edit(
         &mut self,
-        old_version: &clock::Global,
+        old_version: &text::clock::Global,
         was_dirty: bool,
         source: BufferEditSource,
         cx: &mut Context<Self>,
@@ -3284,7 +3284,7 @@ impl Buffer {
         &mut self,
         server_id: LanguageServerId,
         diagnostics: DiagnosticSet,
-        lamport_timestamp: clock::Lamport,
+        lamport_timestamp: text::clock::Lamport,
         cx: &mut Context<Self>,
     ) {
         if lamport_timestamp > self.diagnostics_timestamp {
@@ -3554,7 +3554,7 @@ impl EditedBufferSnapshot {
         &self.snapshot
     }
 
-    pub fn base_version(&self) -> &clock::Global {
+    pub fn base_version(&self) -> &text::clock::Global {
         &self.text.base_version
     }
 }
@@ -4076,7 +4076,7 @@ impl BufferSnapshot {
         self.syntax.captures(range, &self.text, query)
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn get_highlights(&self, range: Range<usize>) -> (SyntaxMapCaptures<'_>, Vec<HighlightMap>) {
         let captures = self.syntax.captures(range, &self.text, |grammar| {
             grammar
@@ -4096,7 +4096,7 @@ impl BufferSnapshot {
     /// in an arbitrary way due to being stored in a [`Rope`](text::Rope). The text is also
     /// returned in chunks where each chunk has a single syntax highlighting style and
     /// diagnostic status.
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn chunks<T: ToOffset>(
         &self,
         range: Range<T>,
@@ -5885,7 +5885,7 @@ impl<'a> Iterator for BufferChunks<'a> {
 }
 
 impl operation_queue::Operation for Operation {
-    fn lamport_timestamp(&self) -> clock::Lamport {
+    fn lamport_timestamp(&self) -> text::clock::Lamport {
         match self {
             Operation::Buffer(_) => {
                 unreachable!("buffer operations should never be deferred at this layer")

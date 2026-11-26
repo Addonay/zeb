@@ -18,7 +18,7 @@ use workspace::{
 
 #[ctor::ctor(unsafe)]
 fn init_logger() {
-    zlog::init_test();
+    collections::zlog::init_test();
 }
 
 #[test]
@@ -3953,8 +3953,8 @@ async fn test_remote_diff_prefix_avoids_unnecessary_metadata(
     cx: &mut TestAppContext,
     server_cx: &mut TestAppContext,
 ) {
-    cx.update(|cx| release_channel::init("0.0.0".parse().unwrap(), cx));
-    server_cx.update(|cx| release_channel::init("0.0.0".parse().unwrap(), cx));
+    cx.update(|cx| paths::release_channel::init("0.0.0".parse().unwrap(), cx));
+    server_cx.update(|cx| paths::release_channel::init("0.0.0".parse().unwrap(), cx));
     let app_state = init_test(cx);
     let server_app_state = init_test(server_cx);
     let server_fs = server_app_state.fs.as_fake();
@@ -4134,8 +4134,8 @@ async fn test_deleted_remote_history_items_not_shown(
     cx: &mut TestAppContext,
     server_cx: &mut TestAppContext,
 ) {
-    cx.update(|cx| release_channel::init("0.0.0".parse().unwrap(), cx));
-    server_cx.update(|cx| release_channel::init("0.0.0".parse().unwrap(), cx));
+    cx.update(|cx| paths::release_channel::init("0.0.0".parse().unwrap(), cx));
+    server_cx.update(|cx| paths::release_channel::init("0.0.0".parse().unwrap(), cx));
     let app_state = init_test(cx);
     let server_app_state = init_test(server_cx);
     server_app_state

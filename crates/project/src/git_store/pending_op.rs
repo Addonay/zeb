@@ -1,6 +1,6 @@
 use git::repository::RepoPath;
 use std::ops::Add;
-use sum_tree::{ContextLessSummary, Item, KeyedItem};
+use collections::sum_tree::{ContextLessSummary, Item, KeyedItem};
 use worktree::{PathKey, PathSummary};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -13,7 +13,7 @@ use crate::{
     StyleRefinement, Styled, TransformationMatrix, Window, ease_in_out, ease_out_quint, heartbeat,
     linear, point, px, quadratic, radians, size,
 };
-use gpui_util::ResultExt;
+use collections::gpui_util::ResultExt;
 
 /// An SVG element.
 pub struct Svg {

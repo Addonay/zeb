@@ -13,7 +13,7 @@ use workspace::{
 
 #[ctor::ctor(unsafe)]
 fn init_logger() {
-    zlog::init_test();
+    collections::zlog::init_test();
 }
 
 #[gpui::test]

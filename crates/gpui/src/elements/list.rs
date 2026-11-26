@@ -14,9 +14,9 @@ use crate::{
     Window, point, px, size,
 };
 use collections::VecDeque;
-use refineable::Refineable as _;
+use crate::refineable::Refineable as _;
 use std::{cell::RefCell, ops::Range, rc::Rc};
-use sum_tree::{Bias, Dimensions, SumTree};
+use collections::sum_tree::{Bias, Dimensions, SumTree};
 
 type RenderItemFn = dyn FnMut(usize, &mut Window, &mut App) -> AnyElement + 'static;
 
@@ -1664,7 +1664,7 @@ impl Styled for List {
     }
 }
 
-impl sum_tree::Item for ListItem {
+impl collections::sum_tree::Item for ListItem {
     type Summary = ListItemSummary;
 
     fn summary(&self, _: ()) -> Self::Summary {
@@ -1698,7 +1698,7 @@ impl sum_tree::Item for ListItem {
     }
 }
 
-impl sum_tree::ContextLessSummary for ListItemSummary {
+impl collections::sum_tree::ContextLessSummary for ListItemSummary {
     fn zero() -> Self {
         Default::default()
     }
@@ -1713,7 +1713,7 @@ impl sum_tree::ContextLessSummary for ListItemSummary {
     }
 }
 
-impl<'a> sum_tree::Dimension<'a, ListItemSummary> for Count {
+impl<'a> collections::sum_tree::Dimension<'a, ListItemSummary> for Count {
     fn zero(_cx: ()) -> Self {
         Default::default()
     }
@@ -1723,7 +1723,7 @@ impl<'a> sum_tree::Dimension<'a, ListItemSummary> for Count {
     }
 }
 
-impl<'a> sum_tree::Dimension<'a, ListItemSummary> for Height {
+impl<'a> collections::sum_tree::Dimension<'a, ListItemSummary> for Height {
     fn zero(_cx: ()) -> Self {
         Default::default()
     }
@@ -1733,13 +1733,13 @@ impl<'a> sum_tree::Dimension<'a, ListItemSummary> for Height {
     }
 }
 
-impl sum_tree::SeekTarget<'_, ListItemSummary, ListItemSummary> for Count {
+impl collections::sum_tree::SeekTarget<'_, ListItemSummary, ListItemSummary> for Count {
     fn cmp(&self, other: &ListItemSummary, _: ()) -> std::cmp::Ordering {
         Ord::cmp(&self.0, &other.count)
     }
 }
 
-impl sum_tree::SeekTarget<'_, ListItemSummary, ListItemSummary> for Height {
+impl collections::sum_tree::SeekTarget<'_, ListItemSummary, ListItemSummary> for Height {
     fn cmp(&self, other: &ListItemSummary, _: ()) -> std::cmp::Ordering {
         Ord::cmp(&self.0, &other.height)
     }

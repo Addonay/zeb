@@ -8,22 +8,21 @@ license = "GPL-3.0-or-later"
 [lints]
 workspace = true
 
-[features]
-default = []
-test-support = ["gpui/test-support", "settings/test-support", "theme/test-support"]
-
 [lib]
 path = "src/theme_settings.rs"
 doctest = false
+
+
+[features]
+default = []
+test-support = ["gpui/test-support", "settings/test-support", "theme/test-support"]
 
 [dependencies]
 anyhow.workspace = true
 collections.workspace = true
 gpui.workspace = true
-gpui_util.workspace = true
 log.workspace = true
 palette.workspace = true
-refineable.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true

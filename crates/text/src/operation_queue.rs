@@ -1,9 +1,9 @@
-use clock::Lamport;
+use crate::clock::Lamport;
 use std::{fmt::Debug, ops::Add};
-use sum_tree::{ContextLessSummary, Dimension, Edit, Item, KeyedItem, SumTree};
+use collections::sum_tree::{ContextLessSummary, Dimension, Edit, Item, KeyedItem, SumTree};
 
 pub trait Operation: Clone + Debug {
-    fn lamport_timestamp(&self) -> clock::Lamport;
+    fn lamport_timestamp(&self) -> crate::clock::Lamport;
 }
 
 #[derive(Clone, Debug)]
@@ -13,7 +13,7 @@ struct OperationItem<T>(T);
 pub struct OperationQueue<T: Operation>(SumTree<OperationItem<T>>);
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub struct OperationKey(clock::Lamport);
+pub struct OperationKey(crate::clock::Lamport);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct OperationSummary {
@@ -22,7 +22,7 @@ pub struct OperationSummary {
 }
 
 impl OperationKey {
-    pub fn new(timestamp: clock::Lamport) -> Self {
+    pub fn new(timestamp: crate::clock::Lamport) -> Self {
         Self(timestamp)
     }
 }
@@ -127,13 +127,13 @@ impl<T: Operation> KeyedItem for OperationItem<T> {
 
 #[cfg(test)]
 mod tests {
-    use clock::ReplicaId;
+    use crate::clock::ReplicaId;
 
     use super::*;
 
     #[test]
     fn test_len() {
-        let mut clock = clock::Lamport::new(ReplicaId::LOCAL);
+        let mut clock = crate::clock::Lamport::new(ReplicaId::LOCAL);
 
         let mut queue = OperationQueue::new();
         assert_eq!(queue.len(), 0);
@@ -155,10 +155,10 @@ mod tests {
     }
 
     #[derive(Clone, Debug, Eq, PartialEq)]
-    struct TestOperation(clock::Lamport);
+    struct TestOperation(crate::clock::Lamport);
 
     impl Operation for TestOperation {
-        fn lamport_timestamp(&self) -> clock::Lamport {
+        fn lamport_timestamp(&self) -> crate::clock::Lamport {
             self.0
         }
     }

@@ -2,7 +2,7 @@ use editor::Editor;
 use gpui::{App, Context, Entity, SharedString};
 use language::Buffer;
 use picker::notifications::status_toast::StatusToast;
-use proto::RpcError;
+use rpc::proto::RpcError;
 use ui::prelude::*;
 use workspace::Workspace;
 
@@ -187,11 +187,11 @@ mod tests {
     #[test]
     fn test_format_git_error_toast_message_prefers_raw_rpc_message() {
         let rpc_error = RpcError::from_proto(
-            &proto::Error {
+            &rpc::proto::Error {
                 message:
                     "Your local changes to the following files would be overwritten by merge\n"
                         .to_string(),
-                code: proto::ErrorCode::Internal as i32,
+                code: rpc::proto::ErrorCode::Internal as i32,
                 tags: Default::default(),
             },
             "Pull",
@@ -207,11 +207,11 @@ mod tests {
     #[test]
     fn test_format_git_error_toast_message_prefers_raw_rpc_message_when_wrapped() {
         let rpc_error = RpcError::from_proto(
-            &proto::Error {
+            &rpc::proto::Error {
                 message:
                     "Your local changes to the following files would be overwritten by merge\n"
                         .to_string(),
-                code: proto::ErrorCode::Internal as i32,
+                code: rpc::proto::ErrorCode::Internal as i32,
                 tags: Default::default(),
             },
             "Pull",

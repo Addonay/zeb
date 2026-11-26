@@ -4,7 +4,7 @@ use globset::GlobSet;
 use gpui::SharedString;
 use smallvec::SmallVec;
 use std::{cell::LazyCell, path::Path, sync::Arc};
-use sum_tree::Bias;
+use collections::sum_tree::Bias;
 use text::{Point, Rope};
 use unicase::UniCase;
 

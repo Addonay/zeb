@@ -13,7 +13,7 @@ use project::{
     Event as ProjectEvent, FakeFs, Project,
     lsp_store::log_store::{LanguageServerKind, LanguageServerLogKey, LogKind, LogStore},
 };
-use proto::PeerId;
+use rpc::proto::PeerId;
 use serde_json::json;
 use settings::SettingsStore;
 use util::path;
@@ -791,7 +791,7 @@ async fn test_unsharing_releases_only_project_downstream_rpc_streams(cx: &mut Te
 
 #[gpui::test]
 async fn test_lsp_log_view(cx: &mut TestAppContext) {
-    zlog::init_test();
+    collections::zlog::init_test();
 
     init_test(cx);
 
@@ -936,6 +936,6 @@ fn init_test(cx: &mut gpui::TestAppContext) {
         let settings_store = SettingsStore::test(cx);
         cx.set_global(settings_store);
         theme_settings::init(theme::LoadThemes::JustBase, cx);
-        release_channel::init(semver::Version::new(0, 0, 0), cx);
+        paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
     });
 }

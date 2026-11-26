@@ -1,4 +1,4 @@
-pub use ::proto::*;
+pub use crate::proto::*;
 
 use async_tungstenite::tungstenite::Message as WebSocketMessage;
 use futures::{SinkExt as _, StreamExt as _};

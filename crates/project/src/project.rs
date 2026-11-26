@@ -51,7 +51,7 @@ use buffer_store::{BufferStore, BufferStoreEvent};
 use client::{
     Client, Collaborator, PendingEntitySubscription, ProjectId, TypedEnvelope, UserStore, proto,
 };
-use clock::ReplicaId;
+use text::clock::ReplicaId;
 
 use collections::{BTreeSet, HashMap, HashSet, IndexSet};
 use debounced_delay::DebouncedDelay;
@@ -512,7 +512,7 @@ pub struct InlayHint {
 #[derive(Debug, Clone, PartialEq)]
 pub struct InlayHintTextEdits {
     pub edits: Vec<(Range<Anchor>, String)>,
-    pub buffer_version: clock::Global,
+    pub buffer_version: text::clock::Global,
 }
 
 /// The user's intent behind a given completion confirmation.
@@ -1926,7 +1926,7 @@ impl Project {
         root_paths: impl IntoIterator<Item = &Path>,
         cx: &mut AsyncApp,
     ) -> Entity<Project> {
-        use clock::FakeSystemClock;
+        use text::clock::FakeSystemClock;
 
         let fs = RealFs::new(None, cx.background_executor().clone());
         let languages = LanguageRegistry::test(cx.background_executor().clone());
@@ -1987,7 +1987,7 @@ impl Project {
         init_worktree_trust: bool,
         cx: &mut gpui::TestAppContext,
     ) -> Entity<Project> {
-        use clock::FakeSystemClock;
+        use text::clock::FakeSystemClock;
 
         let languages = LanguageRegistry::test(cx.executor());
         let clock = Arc::new(FakeSystemClock::new());
@@ -2032,7 +2032,7 @@ impl Project {
             host_reconnected: false,
             capability: Capability::ReadWrite,
             remote_id: 0,
-            replica_id: clock::ReplicaId::new(1),
+            replica_id: text::clock::ReplicaId::new(1),
         };
     }
 
@@ -3106,7 +3106,7 @@ impl Project {
         })
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn open_buffer(
         &mut self,
         path: impl Into<ProjectPath>,
@@ -3161,7 +3161,7 @@ impl Project {
 
     /// Opens the staged (HEAD-vs-index) diff for the given buffer, along with
     /// the index text buffer that is the diff's main buffer.
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn open_staged_diff(
         &mut self,
         buffer: Entity<Buffer>,
@@ -3174,7 +3174,7 @@ impl Project {
             .update(cx, |git_store, cx| git_store.open_staged_diff(buffer, cx))
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn open_uncommitted_diff(
         &mut self,
         buffer: Entity<Buffer>,
@@ -5288,7 +5288,7 @@ impl Project {
     pub fn blame_buffer(
         &self,
         buffer: &Entity<Buffer>,
-        version: Option<clock::Global>,
+        version: Option<text::clock::Global>,
         cx: &mut App,
     ) -> Task<Result<Option<Blame>>> {
         self.git_store.update(cx, |git_store, cx| {
@@ -6637,7 +6637,7 @@ impl<'a> Iterator for PathMatchCandidateSetIter<'a> {
     }
 }
 
-impl<'a> fuzzy_nucleo::PathMatchCandidateSet<'a> for PathMatchCandidateSet {
+impl<'a> fuzzy::fuzzy_nucleo::PathMatchCandidateSet<'a> for PathMatchCandidateSet {
     type Candidates = PathMatchCandidateSetNucleoIter<'a>;
     fn id(&self) -> usize {
         self.snapshot.id().to_usize()
@@ -6696,11 +6696,11 @@ pub struct PathMatchCandidateSetNucleoIter<'a> {
 }
 
 impl<'a> Iterator for PathMatchCandidateSetNucleoIter<'a> {
-    type Item = fuzzy_nucleo::PathMatchCandidate<'a>;
+    type Item = fuzzy::fuzzy_nucleo::PathMatchCandidate<'a>;
     fn next(&mut self) -> Option<Self::Item> {
         self.traversal
             .next()
-            .map(|entry| fuzzy_nucleo::PathMatchCandidate {
+            .map(|entry| fuzzy::fuzzy_nucleo::PathMatchCandidate {
                 is_dir: entry.kind.is_dir(),
                 path: &entry.path,
                 char_bag: entry.char_bag,

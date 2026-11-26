@@ -31,7 +31,7 @@ use gpui::{
     App, Bounds, Context, Div, Entity, IntoElement, KeyBinding, Render, SharedString, Window,
     WindowBounds, WindowOptions, actions, div, hsla, prelude::*, px, rgb, size,
 };
-use gpui_platform::application;
+use crate::gpui_platform::application;
 
 actions!(
     view_example,
@@ -174,6 +174,6 @@ fn main() {
 #[cfg(target_family = "wasm")]
 #[wasm_bindgen::prelude::wasm_bindgen(start)]
 pub fn start() {
-    gpui_platform::web_init();
+    crate::gpui_platform::web_init();
     run_example();
 }

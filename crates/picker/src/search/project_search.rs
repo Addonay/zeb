@@ -2483,7 +2483,7 @@ impl ProjectSearchView {
         }
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn highlight_matches(
         &self,
         match_ranges: &[Range<Anchor>],
@@ -4156,7 +4156,7 @@ pub mod tests {
                 buffer_store
                     .create_buffer_for_peer(
                         &untitled_buffer,
-                        proto::PeerId { owner_id: 0, id: 1 },
+                        rpc::proto::PeerId { owner_id: 0, id: 1 },
                         cx,
                     )
                     .detach_and_log_err(cx);

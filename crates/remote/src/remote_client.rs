@@ -12,7 +12,7 @@ use crate::{
     },
 };
 use anyhow::{Context as _, Result, anyhow};
-use askpass::EncryptedPassword;
+use util::askpass::EncryptedPassword;
 use async_trait::async_trait;
 use collections::HashMap;
 use futures::{
@@ -31,7 +31,7 @@ use gpui::{
 };
 use parking_lot::Mutex;
 
-use release_channel::ReleaseChannel;
+use paths::release_channel::ReleaseChannel;
 use rpc::{
     AnyProtoClient, ErrorExt, ProtoClient, ProtoMessageHandlerSet, RpcError,
     proto::{self, Envelope, EnvelopedMessage, PeerId, RequestMessage, build_typed_envelope},
@@ -2131,7 +2131,7 @@ mod tests {
 
         let (_cancellation_tx, cancellation_rx) = oneshot::channel();
         let initial_connection = cx.update(|cx| {
-            release_channel::init_test(Version::new(0, 0, 0), ReleaseChannel::Dev, cx);
+            paths::release_channel::init_test(Version::new(0, 0, 0), ReleaseChannel::Dev, cx);
             cx.default_global::<ConnectionPool>().connections.insert(
                 connection.connection_options(),
                 ConnectionPoolEntry::Connected(Arc::downgrade(&connection)),
@@ -2261,7 +2261,7 @@ mod tests {
         let (_cancellation_tx, cancellation_rx) = oneshot::channel();
         let error = cx
             .update(|cx| {
-                release_channel::init_test(Version::new(0, 0, 0), ReleaseChannel::Dev, cx);
+                paths::release_channel::init_test(Version::new(0, 0, 0), ReleaseChannel::Dev, cx);
                 RemoteClient::new(
                     ConnectionIdentifier::setup(),
                     connection,

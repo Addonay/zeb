@@ -4,7 +4,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
-use askpass::EncryptedPassword;
+use util::askpass::EncryptedPassword;
 use editor::Editor;
 use futures::{FutureExt as _, channel::oneshot, select};
 use gpui::{AppContext, AsyncApp, Entity, PromptLevel, WindowHandle};
@@ -658,7 +658,7 @@ mod tests {
                 {
                     let requested_paths = requested_paths.clone();
                     move |envelope| {
-                        if let Some(proto::envelope::Payload::AddWorktree(request)) =
+                        if let Some(rpc::proto::envelope::Payload::AddWorktree(request)) =
                             envelope.payload.as_mut()
                         {
                             // Record the path, then open one the fake server has.
@@ -674,9 +674,9 @@ mod tests {
 
         let (stale_opts, stale_session, stale_guard) = RemoteClient::fake_server(cx, server_cx);
         let ping_handler = server_cx.new(|_| ());
-        stale_session.add_request_handler::<proto::Ping, _, _, _>(
+        stale_session.add_request_handler::<rpc::proto::Ping, _, _, _>(
             ping_handler.downgrade(),
-            |_, _, _| async { Ok(proto::Ack {}) },
+            |_, _, _| async { Ok(rpc::proto::Ack {}) },
         );
         cx.update(|cx| {
             remote::MockConnection::set_path_style(&stale_opts, PathStyle::Windows, cx);
@@ -790,10 +790,10 @@ mod tests {
         let executor = cx.executor();
 
         cx.update(|cx| {
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         });
         server_cx.update(|cx| {
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         });
 
         let (opts, server_session, connect_guard) = RemoteClient::fake_server(cx, server_cx);
@@ -867,10 +867,10 @@ mod tests {
         server_cx: &mut TestAppContext,
     ) -> (RemoteConnectionOptions, Entity<HeadlessProject>) {
         cx.update(|cx| {
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         });
         server_cx.update(|cx| {
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         });
 
         let (opts, server_session, connect_guard) = RemoteClient::fake_server(cx, server_cx);
@@ -954,9 +954,9 @@ mod tests {
         let (other_opts, other_server_session, other_connect_guard) =
             RemoteClient::fake_server(cx, server_cx);
         let ping_handler = server_cx.new(|_| ());
-        other_server_session.add_request_handler::<proto::Ping, _, _, _>(
+        other_server_session.add_request_handler::<rpc::proto::Ping, _, _, _>(
             ping_handler.downgrade(),
-            |_, _, _| async { Ok(proto::Ack {}) },
+            |_, _, _| async { Ok(rpc::proto::Ack {}) },
         );
         drop(other_connect_guard);
         let other_remote_client = RemoteClient::connect_mock(other_opts.clone(), cx).await;
@@ -1111,10 +1111,10 @@ mod tests {
         let executor = cx.executor();
 
         cx.update(|cx| {
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         });
         server_cx.update(|cx| {
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         });
 
         let (opts, server_session, connect_guard) = RemoteClient::fake_server(cx, server_cx);
@@ -1206,10 +1206,10 @@ mod tests {
         let executor = cx.executor();
 
         cx.update(|cx| {
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         });
         server_cx.update(|cx| {
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         });
 
         let (opts, server_session, connect_guard) = RemoteClient::fake_server(cx, server_cx);
@@ -1436,8 +1436,8 @@ mod tests {
         Entity<HeadlessProject>,
     ) {
         let app_state = init_test(cx);
-        cx.update(|cx| release_channel::init(semver::Version::new(0, 0, 0), cx));
-        server_cx.update(|cx| release_channel::init(semver::Version::new(0, 0, 0), cx));
+        cx.update(|cx| paths::release_channel::init(semver::Version::new(0, 0, 0), cx));
+        server_cx.update(|cx| paths::release_channel::init(semver::Version::new(0, 0, 0), cx));
 
         let (opts, server_session, connect_guard) = RemoteClient::fake_server(cx, server_cx);
         let remote_fs = FakeFs::new(server_cx.executor());

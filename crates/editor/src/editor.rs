@@ -127,7 +127,7 @@ use aho_corasick::{AhoCorasick, AhoCorasickBuilder, BuildError};
 use anyhow::{Context as _, Result, anyhow, bail};
 use blink_manager::BlinkManager;
 use client::{Collaborator, ParticipantIndex};
-use clock::ReplicaId;
+use text::clock::ReplicaId;
 use code_context_menus::{
     AvailableCodeAction, CodeActionContents, CodeActionsItem, CodeActionsMenu, CodeContextMenu,
     CompletionsMenu, ContextMenuOrigin,
@@ -3756,7 +3756,7 @@ impl Editor {
         Some((query, selection_anchor_range))
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn update_selection_occurrence_highlights(
         &mut self,
         multi_buffer_snapshot: MultiBufferSnapshot,
@@ -3843,7 +3843,7 @@ impl Editor {
         })
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn refresh_outline_symbols_at_cursor(&mut self, cx: &mut Context<Editor>) {
         if !self.lsp_data_enabled() {
             return;
@@ -3874,7 +3874,7 @@ impl Editor {
         }
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn refresh_selected_text_highlights(
         &mut self,
         snapshot: &DisplaySnapshot,
@@ -10979,7 +10979,7 @@ pub trait SemanticsProvider {
         invalidate: InvalidationStrategy,
         buffer: Entity<Buffer>,
         ranges: Vec<Range<text::Anchor>>,
-        known_chunks: Option<(clock::Global, HashSet<Range<BufferRow>>)>,
+        known_chunks: Option<(text::clock::Global, HashSet<Range<BufferRow>>)>,
         cx: &mut App,
     ) -> Option<HashMap<Range<BufferRow>, Task<Result<CacheInlayHints>>>>;
 
@@ -11119,7 +11119,7 @@ impl SemanticsProvider for WeakEntity<Project> {
         invalidate: InvalidationStrategy,
         buffer: Entity<Buffer>,
         ranges: Vec<Range<text::Anchor>>,
-        known_chunks: Option<(clock::Global, HashSet<Range<BufferRow>>)>,
+        known_chunks: Option<(text::clock::Global, HashSet<Range<BufferRow>>)>,
         cx: &mut App,
     ) -> Option<HashMap<Range<BufferRow>, Task<Result<CacheInlayHints>>>> {
         self.update(cx, |project, cx| {
@@ -11695,7 +11695,7 @@ pub enum EditorEvent {
     /// Emitted when this editor creates, undoes, or redoes an edit transaction.
     Edited {
         /// The transaction that changed the editor's buffer.
-        transaction_id: clock::Lamport,
+        transaction_id: text::clock::Lamport,
     },
     Reparsed(BufferId),
     Focused,
@@ -11714,10 +11714,10 @@ pub enum EditorEvent {
         autoscroll: bool,
     },
     TransactionUndone {
-        transaction_id: clock::Lamport,
+        transaction_id: text::clock::Lamport,
     },
     TransactionBegun {
-        transaction_id: clock::Lamport,
+        transaction_id: text::clock::Lamport,
     },
     CursorShapeChanged,
     BreadcrumbsChanged,

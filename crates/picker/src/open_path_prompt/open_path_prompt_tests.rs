@@ -1060,7 +1060,7 @@ async fn test_relative_base_for_remote_root_before_and_after_initialization(
     let worktree = cx.update(|cx| {
         project::Worktree::remote(
             1,
-            clock::ReplicaId::new(1),
+            text::clock::ReplicaId::new(1),
             rpc::proto::WorktreeMetadata {
                 id: 1,
                 root_name: "project".to_string(),
@@ -1131,7 +1131,7 @@ async fn test_relative_base_follows_remote_file_root_once_initialized(cx: &mut T
     let root = cx.update(|cx| {
         project::Worktree::remote(
             1,
-            clock::ReplicaId::new(1),
+            text::clock::ReplicaId::new(1),
             rpc::proto::WorktreeMetadata {
                 id: 1,
                 root_name: "a.txt".to_string(),

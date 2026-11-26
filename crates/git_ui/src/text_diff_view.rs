@@ -35,7 +35,7 @@ pub struct TextDiffView {
     diff_editor: Entity<SplittableEditor>,
     title: SharedString,
     path: Option<SharedString>,
-    buffer_changes_tx: watch::Sender<()>,
+    buffer_changes_tx: fs::watch::Sender<()>,
     _recalculate_diff_task: Task<Result<()>>,
 }
 
@@ -194,7 +194,7 @@ impl TextDiffView {
             splittable
         });
 
-        let (mut buffer_changes_tx, mut buffer_changes_rx) = watch::channel(());
+        let (mut buffer_changes_tx, mut buffer_changes_rx) = fs::watch::channel(());
         if diff_buffer.read(cx).snapshot(cx).buffer_version() != &source_buffer.read(cx).version() {
             buffer_changes_tx.send(()).ok();
         }

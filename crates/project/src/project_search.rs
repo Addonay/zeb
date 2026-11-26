@@ -23,7 +23,7 @@ use rpc::{AnyProtoClient, proto};
 use text::Rope;
 
 use encoding_rs::Encoding;
-use file_content::{
+use text::file_content::{
     ByteContent, DecodingReader, FILE_ANALYSIS_BYTES, decode_byte_header, detect_encoding,
 };
 use util::{ResultExt, maybe, rel_path::RelPath};

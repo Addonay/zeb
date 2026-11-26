@@ -1,7 +1,7 @@
 use crate::UndoOperation;
-use clock::Lamport;
+use crate::clock::Lamport;
 use std::cmp;
-use sum_tree::{Bias, SumTree};
+use collections::sum_tree::{Bias, SumTree};
 
 #[derive(Copy, Clone, Debug)]
 struct UndoMapEntry {
@@ -9,7 +9,7 @@ struct UndoMapEntry {
     undo_count: u32,
 }
 
-impl sum_tree::Item for UndoMapEntry {
+impl collections::sum_tree::Item for UndoMapEntry {
     type Summary = UndoMapKey;
 
     fn summary(&self, _cx: ()) -> Self::Summary {
@@ -17,7 +17,7 @@ impl sum_tree::Item for UndoMapEntry {
     }
 }
 
-impl sum_tree::KeyedItem for UndoMapEntry {
+impl collections::sum_tree::KeyedItem for UndoMapEntry {
     type Key = UndoMapKey;
 
     fn key(&self) -> Self::Key {
@@ -27,11 +27,11 @@ impl sum_tree::KeyedItem for UndoMapEntry {
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct UndoMapKey {
-    edit_id: clock::Lamport,
-    undo_id: clock::Lamport,
+    edit_id: crate::clock::Lamport,
+    undo_id: crate::clock::Lamport,
 }
 
-impl sum_tree::ContextLessSummary for UndoMapKey {
+impl collections::sum_tree::ContextLessSummary for UndoMapKey {
     fn zero() -> Self {
         UndoMapKey {
             edit_id: Lamport::MIN,
@@ -53,7 +53,7 @@ impl UndoMap {
             .counts
             .iter()
             .map(|(edit_id, count)| {
-                sum_tree::Edit::Insert(UndoMapEntry {
+                collections::sum_tree::Edit::Insert(UndoMapEntry {
                     key: UndoMapKey {
                         edit_id: *edit_id,
                         undo_id: undo.timestamp,
@@ -65,10 +65,10 @@ impl UndoMap {
         self.0.edit(edits, ());
     }
 
-    pub fn is_undone(&self, edit_id: clock::Lamport) -> bool {
+    pub fn is_undone(&self, edit_id: crate::clock::Lamport) -> bool {
         self.undo_count(edit_id) % 2 == 1
     }
-    pub fn was_undone(&self, edit_id: clock::Lamport, version: &clock::Global) -> bool {
+    pub fn was_undone(&self, edit_id: crate::clock::Lamport, version: &crate::clock::Global) -> bool {
         let mut cursor = self.0.cursor::<UndoMapKey>(());
         cursor.seek(
             &UndoMapKey {
@@ -92,7 +92,7 @@ impl UndoMap {
         undo_count % 2 == 1
     }
 
-    pub fn undo_count(&self, edit_id: clock::Lamport) -> u32 {
+    pub fn undo_count(&self, edit_id: crate::clock::Lamport) -> u32 {
         let mut cursor = self.0.cursor::<UndoMapKey>(());
         cursor.seek(
             &UndoMapKey {

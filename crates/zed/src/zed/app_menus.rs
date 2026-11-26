@@ -1,5 +1,5 @@
 use gpui::{App, Menu, MenuItem, OsAction};
-use release_channel::ReleaseChannel;
+use paths::release_channel::ReleaseChannel;
 use ::project_panel::terminal_view::terminal_panel;
 use zed_actions::{Quit, dev, git_panel, project_panel};
 

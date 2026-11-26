@@ -8,7 +8,7 @@ use gpui::{
 };
 use http_client::{HttpClient, HttpClientWithUrl};
 use paths::remote_servers_dir;
-use release_channel::{AppCommitSha, ReleaseChannel};
+use paths::release_channel::{AppCommitSha, ReleaseChannel};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use settings::{RegisterSetting, Settings, SettingsStore};
@@ -274,7 +274,7 @@ pub fn init(client: Arc<Client>, cx: &mut App) {
     })
     .detach();
 
-    let version = release_channel::AppVersion::global(cx);
+    let version = paths::release_channel::AppVersion::global(cx);
     let auto_updater = cx.new(|cx| {
         let updater = AutoUpdater::new(version, client, cx);
 
@@ -1349,7 +1349,7 @@ pub async fn finalize_auto_update_on_quit() {
 #[cfg(test)]
 mod tests {
     use client::Client;
-    use clock::FakeSystemClock;
+    use text::clock::FakeSystemClock;
     use futures::channel::oneshot;
     use gpui::TestAppContext;
     use http_client::{FakeHttpClient, Response};
@@ -1365,7 +1365,7 @@ mod tests {
 
     #[ctor::ctor(unsafe)]
     fn init_logger() {
-        zlog::init_test();
+        collections::zlog::init_test();
     }
 
     use super::*;
@@ -1391,7 +1391,7 @@ mod tests {
     #[gpui::test]
     async fn test_auto_update_downloads(cx: &mut TestAppContext) {
         cx.background_executor.allow_parking();
-        zlog::init_test();
+        collections::zlog::init_test();
         let release_available = Arc::new(AtomicBool::new(false));
 
         let (dmg_tx, dmg_rx) = oneshot::channel::<String>();
@@ -1400,7 +1400,7 @@ mod tests {
             settings::init(cx);
 
             let current_version = semver::Version::new(0, 100, 0);
-            release_channel::init_test(current_version, ReleaseChannel::Stable, cx);
+            paths::release_channel::init_test(current_version, ReleaseChannel::Stable, cx);
 
             let clock = Arc::new(FakeSystemClock::new());
             let release_available = Arc::clone(&release_available);

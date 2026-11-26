@@ -14,7 +14,7 @@ use gpui::{
     img, prelude::*, px, rgb, size,
 };
 #[cfg(not(target_family = "wasm"))]
-use reqwest_client::ReqwestClient;
+use http_client::reqwest_client::ReqwestClient;
 
 struct Assets {
     base: PathBuf,
@@ -154,7 +154,7 @@ actions!(image, [Quit]);
 fn run_example() {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
 
-    let app = gpui_platform::application();
+    let app = crate::gpui_platform::application();
     #[cfg(not(target_family = "wasm"))]
     let http_client =
         ReqwestClient::user_agent("gpui example").expect("failed to create HTTP client");
@@ -215,6 +215,6 @@ fn main() {
 #[cfg(target_family = "wasm")]
 #[wasm_bindgen::prelude::wasm_bindgen(start)]
 pub fn start() {
-    gpui_platform::web_init();
+    crate::gpui_platform::web_init();
     run_example();
 }

@@ -27,7 +27,7 @@
 
 use std::sync::atomic::{self, AtomicBool};
 
-use fuzzy_nucleo::{StringMatch, StringMatchCandidate};
+use fuzzy::fuzzy_nucleo::{StringMatch, StringMatchCandidate};
 use gpui::BackgroundExecutor;
 
 use super::RemoteEntry;
@@ -201,15 +201,15 @@ fn build_server_result(
     }
 }
 
-fn match_options() -> fuzzy_nucleo::StringMatchOptions<'static> {
-    fuzzy_nucleo::StringMatchOptions {
-        length_penalty: fuzzy_nucleo::LengthPenalty::Off,
+fn match_options() -> fuzzy::fuzzy_nucleo::StringMatchOptions<'static> {
+    fuzzy::fuzzy_nucleo::StringMatchOptions {
+        length_penalty: fuzzy::fuzzy_nucleo::LengthPenalty::Off,
         ..Default::default()
     }
 }
 
 pub(super) fn run_sync(data: &FilterData, query: &str) -> Vec<FilteredServer> {
-    let matches = fuzzy_nucleo::match_strings(&data.candidates, query, match_options());
+    let matches = fuzzy::fuzzy_nucleo::match_strings(&data.candidates, query, match_options());
     let mut results = build_filter_results(matches, data);
     results.sort_by(|a, b| b.score.total_cmp(&a.score));
     results
@@ -221,10 +221,10 @@ pub(super) async fn run_async(
     cancel: &AtomicBool,
     executor: BackgroundExecutor,
 ) -> Option<Vec<FilteredServer>> {
-    let matches = fuzzy_nucleo::match_strings_async(
+    let matches = fuzzy::fuzzy_nucleo::match_strings_async(
         &data.candidates,
         query,
-        fuzzy_nucleo::StringMatchOptions {
+        fuzzy::fuzzy_nucleo::StringMatchOptions {
             cancel_flag: Some(cancel),
             ..match_options()
         },

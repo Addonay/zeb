@@ -20,7 +20,7 @@ pub use picker::remote_connection::{RemoteConnectionModal, connect, connect_with
 pub use remote_connections::{navigate_to_positions, open_remote_project};
 
 use disconnected_overlay::DisconnectedOverlay;
-use fuzzy_nucleo::{
+use fuzzy::fuzzy_nucleo::{
     MaxResults, StringMatch, StringMatchCandidate, StringMatchOptions, match_strings,
 };
 use gpui::{

@@ -13,7 +13,7 @@ use futures::{
     stream::BoxStream,
 };
 use parking_lot::{Mutex, RwLock};
-use proto::{ErrorCode, ErrorCodeExt, ErrorExt, RpcError};
+use crate::proto::{ErrorCode, ErrorCodeExt, ErrorExt, RpcError};
 use serde::{Serialize, ser::SerializeStruct};
 use std::{
     fmt, future,
@@ -74,7 +74,7 @@ pub struct ConnectionState {
             Option<
                 HashMap<
                     u32,
-                    oneshot::Sender<(proto::Envelope, std::time::Instant, oneshot::Sender<()>)>,
+                    oneshot::Sender<(crate::proto::Envelope, std::time::Instant, oneshot::Sender<()>)>,
                 >,
             >,
         >,
@@ -83,7 +83,7 @@ pub struct ConnectionState {
     stream_response_channels: Arc<
         Mutex<
             Option<
-                HashMap<u32, mpsc::UnboundedSender<(Result<proto::Envelope>, oneshot::Sender<()>)>>,
+                HashMap<u32, mpsc::UnboundedSender<(Result<crate::proto::Envelope>, oneshot::Sender<()>)>>,
             >,
         >,
     >,
@@ -151,7 +151,7 @@ impl Peer {
         let handle_io = async move {
             tracing::trace!(%connection_id, "handle io future: start");
 
-            let _end_connection = gpui_util::defer(|| {
+            let _end_connection = collections::gpui_util::defer(|| {
                 response_channels.lock().take();
                 if let Some(channels) = stream_response_channels.lock().take() {
                     for channel in channels.values() {
@@ -339,9 +339,9 @@ impl Peer {
     pub fn request_dynamic(
         &self,
         receiver_id: ConnectionId,
-        mut envelope: proto::Envelope,
+        mut envelope: crate::proto::Envelope,
         type_name: &'static str,
-    ) -> impl Future<Output = Result<(proto::Envelope, Instant)>> + use<> {
+    ) -> impl Future<Output = Result<(crate::proto::Envelope, Instant)>> + use<> {
         let (tx, rx) = oneshot::channel();
         let send = self.connection_state(receiver_id).and_then(|connection| {
             envelope.id = connection.next_message_id.fetch_add(1, SeqCst);
@@ -363,7 +363,7 @@ impl Peer {
         async move {
             send?; // wait for reception
             let (response, received_at, _barrier) = rx.await.context("connection was closed")?;
-            if let Some(proto::envelope::Payload::Error(error)) = &response.payload {
+            if let Some(crate::proto::envelope::Payload::Error(error)) = &response.payload {
                 return Err(RpcError::from_proto(error, type_name));
             }
             Ok((response, received_at))
@@ -392,9 +392,9 @@ impl Peer {
     pub fn request_stream_dynamic(
         &self,
         receiver_id: ConnectionId,
-        mut envelope: proto::Envelope,
+        mut envelope: crate::proto::Envelope,
         request_type: &'static str,
-    ) -> impl Future<Output = Result<BoxStream<'static, Result<proto::Envelope>>>> + use<> {
+    ) -> impl Future<Output = Result<BoxStream<'static, Result<crate::proto::Envelope>>>> + use<> {
         let (tx, rx) = mpsc::unbounded();
         let send = self.connection_state(receiver_id).and_then(|connection| {
             let message_id = connection.next_message_id.fetch_add(1, SeqCst);
@@ -420,7 +420,7 @@ impl Peer {
         async move {
             let (message_id, stream_response_channels) = send?;
             let stream_response_channels = Arc::downgrade(&stream_response_channels);
-            let cleanup_stream_response_channel = gpui_util::defer({
+            let cleanup_stream_response_channel = collections::gpui_util::defer({
                 let stream_response_channels = stream_response_channels.clone();
                 move || {
                     if let Some(channels) = stream_response_channels.upgrade()
@@ -437,7 +437,7 @@ impl Peer {
                     let stream_response_channels = stream_response_channels.clone();
                     future::ready(match response {
                         Ok(response) => {
-                            if let Some(proto::envelope::Payload::Error(error)) = &response.payload
+                            if let Some(crate::proto::envelope::Payload::Error(error)) = &response.payload
                             {
                                 // Remove the transmitting end of the response channel to end the stream.
                                 if let Some(channels) = stream_response_channels.upgrade()
@@ -446,7 +446,7 @@ impl Peer {
                                     channels.remove(&message_id);
                                 }
                                 Some(Err(RpcError::from_proto(error, request_type)))
-                            } else if let Some(proto::envelope::Payload::EndStream(_)) =
+                            } else if let Some(crate::proto::envelope::Payload::EndStream(_)) =
                                 &response.payload
                             {
                                 // Remove the transmitting end of the response channel to end the stream.
@@ -478,7 +478,7 @@ impl Peer {
         Ok(())
     }
 
-    pub fn send_dynamic(&self, receiver_id: ConnectionId, message: proto::Envelope) -> Result<()> {
+    pub fn send_dynamic(&self, receiver_id: ConnectionId, message: crate::proto::Envelope) -> Result<()> {
         let connection = self.connection_state(receiver_id)?;
         connection
             .outgoing_tx
@@ -531,7 +531,7 @@ impl Peer {
             .next_message_id
             .fetch_add(1, atomic::Ordering::SeqCst);
 
-        let message = proto::EndStream {};
+        let message = crate::proto::EndStream {};
 
         connection
             .outgoing_tx
@@ -546,7 +546,7 @@ impl Peer {
     pub fn respond_with_error<T: RequestMessage>(
         &self,
         receipt: Receipt<T>,
-        response: proto::Error,
+        response: crate::proto::Error,
     ) -> Result<()> {
         let connection = self.connection_state(receipt.sender_id.into())?;
         let message_id = connection
@@ -590,7 +590,7 @@ impl Peer {
         &self,
         connection_id: ConnectionId,
         connection_state: ConnectionState,
-        incoming_rx: mpsc::Receiver<(proto::Envelope, Instant)>,
+        incoming_rx: mpsc::Receiver<(crate::proto::Envelope, Instant)>,
     ) -> BoxStream<'static, Box<dyn AnyTypedEnvelope>> {
         let response_channels = connection_state.response_channels.clone();
         let stream_response_channels = connection_state.stream_response_channels.clone();
@@ -604,7 +604,7 @@ impl Peer {
             async move {
                 let message_id = incoming.id;
                 tracing::trace!(?incoming, "incoming message future: start");
-                let _end = gpui_util::defer(move || {
+                let _end = collections::gpui_util::defer(move || {
                     tracing::trace!(%connection_id, message_id, "incoming message future: end");
                 });
 
@@ -619,8 +619,8 @@ impl Peer {
                         response_channels.lock().as_mut()?.remove(&responding_to);
                     let terminal_stream_response = matches!(
                         &incoming.payload,
-                        Some(proto::envelope::Payload::Error(_))
-                            | Some(proto::envelope::Payload::EndStream(_))
+                        Some(crate::proto::envelope::Payload::Error(_))
+                            | Some(crate::proto::envelope::Payload::EndStream(_))
                     );
                     let stream_response_channel = if terminal_stream_response {
                         stream_response_channels
@@ -680,7 +680,7 @@ impl Peer {
                             let _ = requester_resumed.1.await;
                         }
                     } else {
-                        let message_type = proto::build_typed_envelope(
+                        let message_type = crate::proto::build_typed_envelope(
                             connection_id.into(),
                             received_at,
                             incoming,
@@ -698,7 +698,7 @@ impl Peer {
                     None
                 } else {
                     tracing::trace!(%connection_id, message_id, "incoming message: received");
-                    proto::build_typed_envelope(connection_id.into(), received_at, incoming)
+                    crate::proto::build_typed_envelope(connection_id.into(), received_at, incoming)
                         .or_else(|| {
                             tracing::error!(
                                 %connection_id,
@@ -747,7 +747,7 @@ mod tests {
     use gpui::TestAppContext;
 
     fn init_logger() {
-        zlog::init_test();
+        collections::zlog::init_test();
     }
 
     #[gpui::test(iterations = 50)]
@@ -794,34 +794,34 @@ mod tests {
 
         assert_eq!(
             client1
-                .request(client1_conn_id, proto::Ping {},)
+                .request(client1_conn_id, crate::proto::Ping {},)
                 .await
                 .unwrap(),
-            proto::Ack {}
+            crate::proto::Ack {}
         );
 
         assert_eq!(
             client2
-                .request(client2_conn_id, proto::Ping {},)
+                .request(client2_conn_id, crate::proto::Ping {},)
                 .await
                 .unwrap(),
-            proto::Ack {}
+            crate::proto::Ack {}
         );
 
         assert_eq!(
             client1
-                .request(client1_conn_id, proto::Test { id: 1 },)
+                .request(client1_conn_id, crate::proto::Test { id: 1 },)
                 .await
                 .unwrap(),
-            proto::Test { id: 1 }
+            crate::proto::Test { id: 1 }
         );
 
         assert_eq!(
             client2
-                .request(client2_conn_id, proto::Test { id: 2 })
+                .request(client2_conn_id, crate::proto::Test { id: 2 })
                 .await
                 .unwrap(),
-            proto::Test { id: 2 }
+            crate::proto::Test { id: 2 }
         );
 
         client1.disconnect(client1_conn_id);
@@ -833,10 +833,10 @@ mod tests {
         ) -> Result<()> {
             while let Some(envelope) = messages.next().await {
                 let envelope = envelope.into_any();
-                if let Some(envelope) = envelope.downcast_ref::<TypedEnvelope<proto::Ping>>() {
+                if let Some(envelope) = envelope.downcast_ref::<TypedEnvelope<crate::proto::Ping>>() {
                     let receipt = envelope.receipt();
-                    peer.respond(receipt, proto::Ack {})?
-                } else if let Some(envelope) = envelope.downcast_ref::<TypedEnvelope<proto::Test>>()
+                    peer.respond(receipt, crate::proto::Ack {})?
+                } else if let Some(envelope) = envelope.downcast_ref::<TypedEnvelope<crate::proto::Test>>()
                 {
                     peer.respond(envelope.receipt(), envelope.payload)?
                 } else {
@@ -871,7 +871,7 @@ mod tests {
                 let request = future
                     .unwrap()
                     .into_any()
-                    .downcast::<TypedEnvelope<proto::Ping>>()
+                    .downcast::<TypedEnvelope<crate::proto::Ping>>()
                     .unwrap();
 
                 server
@@ -890,7 +890,7 @@ mod tests {
                             .to_proto(),
                     )
                     .unwrap();
-                server.respond(request.receipt(), proto::Ack {}).unwrap();
+                server.respond(request.receipt(), crate::proto::Ack {}).unwrap();
 
                 // Prevent the connection from being dropped
                 server_incoming.next().await;
@@ -899,7 +899,7 @@ mod tests {
 
         let events = Arc::new(Mutex::new(Vec::new()));
 
-        let response = client.request(client_to_server_conn_id, proto::Ping {});
+        let response = client.request(client_to_server_conn_id, crate::proto::Ping {});
         let response_task = executor.spawn({
             let events = events.clone();
             async move {
@@ -917,7 +917,7 @@ mod tests {
                         .await
                         .unwrap()
                         .into_any()
-                        .downcast::<TypedEnvelope<proto::Error>>()
+                        .downcast::<TypedEnvelope<crate::proto::Error>>()
                         .unwrap();
                     events.lock().push(incoming1.payload.message);
                     let incoming2 = client_incoming
@@ -925,7 +925,7 @@ mod tests {
                         .await
                         .unwrap()
                         .into_any()
-                        .downcast::<TypedEnvelope<proto::Error>>()
+                        .downcast::<TypedEnvelope<crate::proto::Error>>()
                         .unwrap();
                     events.lock().push(incoming2.payload.message);
 
@@ -969,14 +969,14 @@ mod tests {
                     .await
                     .unwrap()
                     .into_any()
-                    .downcast::<TypedEnvelope<proto::Ping>>()
+                    .downcast::<TypedEnvelope<crate::proto::Ping>>()
                     .unwrap();
                 let request2 = server_incoming
                     .next()
                     .await
                     .unwrap()
                     .into_any()
-                    .downcast::<TypedEnvelope<proto::Ping>>()
+                    .downcast::<TypedEnvelope<crate::proto::Ping>>()
                     .unwrap();
 
                 server
@@ -995,8 +995,8 @@ mod tests {
                             .to_proto(),
                     )
                     .unwrap();
-                server.respond(request1.receipt(), proto::Ack {}).unwrap();
-                server.respond(request2.receipt(), proto::Ack {}).unwrap();
+                server.respond(request1.receipt(), crate::proto::Ack {}).unwrap();
+                server.respond(request2.receipt(), crate::proto::Ack {}).unwrap();
 
                 // Prevent the connection from being dropped
                 server_incoming.next().await;
@@ -1005,9 +1005,9 @@ mod tests {
 
         let events = Arc::new(Mutex::new(Vec::new()));
 
-        let request1 = client.request(client_to_server_conn_id, proto::Ping {});
+        let request1 = client.request(client_to_server_conn_id, crate::proto::Ping {});
         let request1_task = executor.spawn(request1);
-        let request2 = client.request(client_to_server_conn_id, proto::Ping {});
+        let request2 = client.request(client_to_server_conn_id, crate::proto::Ping {});
         let request2_task = executor.spawn({
             let events = events.clone();
             async move {
@@ -1025,7 +1025,7 @@ mod tests {
                         .await
                         .unwrap()
                         .into_any()
-                        .downcast::<TypedEnvelope<proto::Error>>()
+                        .downcast::<TypedEnvelope<crate::proto::Error>>()
                         .unwrap();
                     events.lock().push(incoming1.payload.message);
                     let incoming2 = client_incoming
@@ -1033,7 +1033,7 @@ mod tests {
                         .await
                         .unwrap()
                         .into_any()
-                        .downcast::<TypedEnvelope<proto::Error>>()
+                        .downcast::<TypedEnvelope<crate::proto::Error>>()
                         .unwrap();
                     events.lock().push(incoming2.payload.message);
 
@@ -1088,12 +1088,12 @@ mod tests {
                         .await
                         .unwrap()
                         .into_any()
-                        .downcast::<TypedEnvelope<proto::Test>>()
+                        .downcast::<TypedEnvelope<crate::proto::Test>>()
                         .unwrap();
                     let receipt = request.receipt();
-                    server.respond(receipt, proto::Test { id: 1 }).unwrap();
-                    server.respond(receipt, proto::Test { id: 2 }).unwrap();
-                    server.respond(receipt, proto::Test { id: 3 }).unwrap();
+                    server.respond(receipt, crate::proto::Test { id: 1 }).unwrap();
+                    server.respond(receipt, crate::proto::Test { id: 2 }).unwrap();
+                    server.respond(receipt, crate::proto::Test { id: 3 }).unwrap();
                     server.end_stream(receipt).unwrap();
 
                     // Prevent the connection from being dropped.
@@ -1103,7 +1103,7 @@ mod tests {
             .detach();
 
         let mut stream = client
-            .request_stream(client_to_server_conn_id, proto::Test { id: 0 })
+            .request_stream(client_to_server_conn_id, crate::proto::Test { id: 0 })
             .await
             .unwrap();
 
@@ -1115,9 +1115,9 @@ mod tests {
         assert_eq!(
             received,
             vec![
-                proto::Test { id: 1 },
-                proto::Test { id: 2 },
-                proto::Test { id: 3 },
+                crate::proto::Test { id: 1 },
+                crate::proto::Test { id: 2 },
+                crate::proto::Test { id: 3 },
             ]
         );
         assert_eq!(
@@ -1141,7 +1141,7 @@ mod tests {
         drop(io_task);
 
         let result = client
-            .request_stream(client_to_server_conn_id, proto::Test { id: 0 })
+            .request_stream(client_to_server_conn_id, crate::proto::Test { id: 0 })
             .await;
 
         assert!(
@@ -1185,10 +1185,10 @@ mod tests {
                         .await
                         .unwrap()
                         .into_any()
-                        .downcast::<TypedEnvelope<proto::Test>>()
+                        .downcast::<TypedEnvelope<crate::proto::Test>>()
                         .unwrap();
                     let receipt = request.receipt();
-                    server.respond(receipt, proto::Test { id: 1 }).unwrap();
+                    server.respond(receipt, crate::proto::Test { id: 1 }).unwrap();
                     // Send an Error without a trailing EndStream. The Error alone
                     // should be treated as a terminal stream response.
                     server
@@ -1205,11 +1205,11 @@ mod tests {
             .detach();
 
         let mut stream = client
-            .request_stream(client_to_server_conn_id, proto::Test { id: 0 })
+            .request_stream(client_to_server_conn_id, crate::proto::Test { id: 0 })
             .await
             .unwrap();
 
-        assert_eq!(stream.next().await.unwrap().unwrap(), proto::Test { id: 1 });
+        assert_eq!(stream.next().await.unwrap().unwrap(), crate::proto::Test { id: 1 });
 
         let error = stream.next().await.unwrap().unwrap_err();
         assert!(
@@ -1255,10 +1255,10 @@ mod tests {
                     .await
                     .unwrap()
                     .into_any()
-                    .downcast::<TypedEnvelope<proto::Test>>()
+                    .downcast::<TypedEnvelope<crate::proto::Test>>()
                     .unwrap();
                 let receipt = request.receipt();
-                server.respond(receipt, proto::Test { id: 1 }).unwrap();
+                server.respond(receipt, crate::proto::Test { id: 1 }).unwrap();
 
                 // Wait until the consumer has dropped the stream.
                 drop_signal_rx.await.ok();
@@ -1268,7 +1268,7 @@ mod tests {
                 // up its bookkeeping. Crucially, we do NOT send EndStream here
                 // because that would clean up via the terminal-response path and
                 // mask the bug.
-                server.respond(receipt, proto::Test { id: 2 }).unwrap();
+                server.respond(receipt, crate::proto::Test { id: 2 }).unwrap();
 
                 // A Ping/Ack round-trip after the response acts as a sync
                 // barrier: because messages over the in-memory connection are
@@ -1279,9 +1279,9 @@ mod tests {
                     .await
                     .unwrap()
                     .into_any()
-                    .downcast::<TypedEnvelope<proto::Ping>>()
+                    .downcast::<TypedEnvelope<crate::proto::Ping>>()
                     .unwrap();
-                server.respond(ping.receipt(), proto::Ack {}).unwrap();
+                server.respond(ping.receipt(), crate::proto::Ack {}).unwrap();
 
                 // Prevent the connection from being dropped.
                 server_incoming.next().await;
@@ -1289,11 +1289,11 @@ mod tests {
         });
 
         let mut stream = client
-            .request_stream(client_to_server_conn_id, proto::Test { id: 0 })
+            .request_stream(client_to_server_conn_id, crate::proto::Test { id: 0 })
             .await
             .unwrap();
 
-        assert_eq!(stream.next().await.unwrap().unwrap(), proto::Test { id: 1 });
+        assert_eq!(stream.next().await.unwrap().unwrap(), crate::proto::Test { id: 1 });
 
         // The stream is mid-flight, so the channel should be tracked.
         assert_eq!(
@@ -1307,7 +1307,7 @@ mod tests {
         // Synchronization barrier: once this Ack arrives, the read loop has
         // already processed the orphaned stream response that came before it.
         client
-            .request(client_to_server_conn_id, proto::Ping {})
+            .request(client_to_server_conn_id, crate::proto::Ping {})
             .await
             .unwrap();
 
@@ -1371,7 +1371,7 @@ mod tests {
             .spawn(async move { incoming.next().await })
             .detach();
 
-        let response = executor.spawn(client.request(connection_id, proto::Ping {}));
+        let response = executor.spawn(client.request(connection_id, crate::proto::Ping {}));
         let _request = server_conn.rx.next().await.unwrap().unwrap();
 
         drop(server_conn);

@@ -6,7 +6,7 @@ use gpui::{
     Window, WindowBounds, WindowOptions, actions, px, size,
 };
 use language::{LineEnding, language_settings::SoftWrap};
-use release_channel::AppVersion;
+use paths::release_channel::AppVersion;
 use serde::Serialize;
 use std::{
     collections::{HashSet, VecDeque},
@@ -860,7 +860,7 @@ mod tests {
 
     #[gpui::test]
     async fn saves_json_handles_cancellation_and_reports_errors(cx: &mut gpui::TestAppContext) {
-        cx.update(|cx| release_channel::init("1.2.3+dev.test".parse().unwrap(), cx));
+        cx.update(|cx| paths::release_channel::init("1.2.3+dev.test".parse().unwrap(), cx));
         let app_state = cx.update(AppState::test);
         let fs = app_state.fs.clone();
         let root = std::path::Path::new(util::path!("/exports"));

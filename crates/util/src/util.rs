@@ -1,3 +1,8 @@
+pub mod askpass;
+pub mod env_var;
+pub mod net;
+pub mod path;
+pub mod zed_env_vars;
 #[cfg(test)]
 extern crate self as util;
 
@@ -42,9 +47,9 @@ use std::{
 };
 use unicase::UniCase;
 
-pub use gpui_util::*;
-pub use path::PathExt;
-pub use path::rel_path;
+pub use collections::gpui_util::*;
+pub use crate::path::PathExt;
+pub use crate::path::rel_path;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use util_macros::{line_endings, path, uri};

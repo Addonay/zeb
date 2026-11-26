@@ -21,8 +21,8 @@ use std::sync::{
 };
 use std::time::Duration;
 
-use gpui_util::ResultExt;
-use scheduler::Instant;
+use collections::gpui_util::ResultExt;
+use crate::scheduler::Instant;
 
 use super::{ActionTiming, FrameTiming, PresentTiming, TaskTiming, ViewTiming};
 use crate::{App, WindowId, WindowVisibility};
@@ -1514,7 +1514,7 @@ impl IntervalSealer {
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
-    use scheduler::SpawnTime;
+    use crate::scheduler::SpawnTime;
 
     use super::*;
     use crate::{WindowId, profiler::YieldTime};

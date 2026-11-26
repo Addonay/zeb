@@ -14,7 +14,7 @@ use crate::{
     worktree_store::{DeltaClone, WorktreeStore, WorktreeStoreEvent},
 };
 use anyhow::{Context as _, Result, anyhow, bail};
-use askpass::{AskPassDelegate, EncryptedPassword, IKnowWhatIAmDoingAndIHaveReadTheDocs};
+use util::askpass::{AskPassDelegate, EncryptedPassword, IKnowWhatIAmDoingAndIHaveReadTheDocs};
 use async_lock::Semaphore;
 use buffer_diff::{
     BufferDiff, DiffHunk, DiffHunkSecondaryStatus, DiffOperations, PendingHunk, PendingSense,
@@ -22,7 +22,7 @@ use buffer_diff::{
 use client::ProjectId;
 use collections::HashMap;
 pub use conflict_set::{ConflictRegion, ConflictSet, ConflictSetSnapshot, ConflictSetUpdate};
-use file_content::{decode_text, encode_text};
+use text::file_content::{decode_text, encode_text};
 use fs::{Fs, RemoveOptions};
 use futures::{
     FutureExt, SinkExt, Stream, StreamExt,
@@ -87,7 +87,7 @@ use std::{
     },
     time::{Duration, Instant, SystemTime},
 };
-use sum_tree::{Edit, SumTree, TreeMap};
+use collections::sum_tree::{Edit, SumTree, TreeMap};
 use task::Shell;
 use text::{Bias, BufferId, OffsetRangeExt, Rope, ToOffset};
 use util::{
@@ -207,7 +207,7 @@ struct BufferGitState {
 
 fn pending_hunks(
     hunks: &[DiffHunk],
-    version: &clock::Global,
+    version: &text::clock::Global,
     sense: PendingSense,
 ) -> Vec<PendingHunk> {
     hunks
@@ -726,10 +726,10 @@ impl TryFrom<proto::StatusEntry> for StatusEntry {
     }
 }
 
-impl sum_tree::Item for StatusEntry {
+impl collections::sum_tree::Item for StatusEntry {
     type Summary = PathSummary<GitSummary>;
 
-    fn summary(&self, _: <Self::Summary as sum_tree::Summary>::Context<'_>) -> Self::Summary {
+    fn summary(&self, _: <Self::Summary as collections::sum_tree::Summary>::Context<'_>) -> Self::Summary {
         PathSummary {
             max_path: self.repo_path.as_ref().clone(),
             item_summary: self.status.summary(),
@@ -737,7 +737,7 @@ impl sum_tree::Item for StatusEntry {
     }
 }
 
-impl sum_tree::KeyedItem for StatusEntry {
+impl collections::sum_tree::KeyedItem for StatusEntry {
     type Key = PathKey;
 
     fn key(&self) -> Self::Key {
@@ -1976,7 +1976,7 @@ impl GitStore {
         }
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn open_uncommitted_diff(
         &mut self,
         buffer: Entity<Buffer>,
@@ -2034,7 +2034,7 @@ impl GitStore {
         cx.background_spawn(async move { task.await.map_err(|e| anyhow!("{e}")) })
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     async fn open_diff_internal(
         this: WeakEntity<Self>,
         kind: DiffKind,
@@ -2315,7 +2315,7 @@ impl GitStore {
     pub fn blame_buffer(
         &self,
         buffer: &Entity<Buffer>,
-        version: Option<clock::Global>,
+        version: Option<text::clock::Global>,
         cx: &mut Context<Self>,
     ) -> Task<Result<Option<Blame>>> {
         let buffer = buffer.read(cx);
@@ -5454,7 +5454,7 @@ impl BufferGitState {
         buffer
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn buffer_language_changed(&mut self, buffer: Entity<Buffer>, cx: &mut Context<Self>) {
         self.language = buffer.read(cx).language().cloned();
         self.language_changed = true;
@@ -5728,7 +5728,7 @@ impl BufferGitState {
         self.recalculate_diffs(buffer, cx)
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn recalculate_diffs(&mut self, buffer: text::BufferSnapshot, cx: &mut Context<Self>) {
         *self.recalculating_tx.borrow_mut() = true;
 
@@ -10274,7 +10274,7 @@ impl Repository {
             .removed_statuses
             .into_iter()
             .filter_map(|path| {
-                Some(sum_tree::Edit::Remove(PathKey(
+                Some(collections::sum_tree::Edit::Remove(PathKey(
                     RelPath::from_unix_str(&path).log_err()?.into(),
                 )))
             })
@@ -10283,7 +10283,7 @@ impl Repository {
                     .updated_statuses
                     .into_iter()
                     .filter_map(|updated_status| {
-                        Some(sum_tree::Edit::Insert(updated_status.try_into().log_err()?))
+                        Some(collections::sum_tree::Edit::Insert(updated_status.try_into().log_err()?))
                     }),
             )
             .collect::<Vec<_>>();
@@ -10811,7 +10811,7 @@ impl Repository {
                         if let Some(op) = ops.op_by_id_mut(id) {
                             op.job_status = job_status;
                         }
-                        edits.push(sum_tree::Edit::Insert(ops));
+                        edits.push(collections::sum_tree::Edit::Insert(ops));
                     }
                 }
                 this.pending_ops.edit(edits, ());
@@ -10840,7 +10840,7 @@ impl Repository {
                 git_status,
                 job_status: pending_op::JobStatus::Running,
             });
-            edits.push(sum_tree::Edit::Insert(ops));
+            edits.push(collections::sum_tree::Edit::Insert(ops));
             ids.push((id, path));
         }
         self.pending_ops.edit(edits, ());

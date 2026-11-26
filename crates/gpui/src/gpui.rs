@@ -2,6 +2,20 @@
 #![warn(missing_docs)]
 #![allow(clippy::type_complexity)] // Not useful, GPUI makes heavy use of callbacks
 
+#[allow(missing_docs)]
+pub mod gpui_linux;
+#[allow(missing_docs)]
+pub mod gpui_platform;
+#[allow(missing_docs)]
+pub mod gpui_shared_string;
+#[allow(missing_docs)]
+pub mod gpui_tokio;
+#[allow(missing_docs)]
+pub mod gpui_wgpu;
+#[allow(missing_docs)]
+pub mod refineable;
+#[allow(missing_docs)]
+pub mod scheduler;
 pub extern crate accesskit;
 pub extern crate http_client;
 #[cfg(any(test, feature = "test-support"))]
@@ -128,8 +142,8 @@ pub use global::*;
 pub use gpui_macros::{
     AppContext, IntoElement, Render, VisualContext, bench, property_test, register_action, test,
 };
-pub use gpui_shared_string::*;
-pub use gpui_util::arc_cow::ArcCow;
+pub use crate::gpui_shared_string::*;
+pub use collections::gpui_util::arc_cow::ArcCow;
 pub use input::*;
 pub use inspector::*;
 pub use interactive::*;
@@ -138,7 +152,7 @@ pub use path_builder::*;
 pub(crate) use path_winding::*;
 pub use platform::*;
 pub use profiler::*;
-pub use refineable::*;
+pub use crate::refineable::*;
 pub use scene::*;
 pub use shared_uri::*;
 pub use spring::*;

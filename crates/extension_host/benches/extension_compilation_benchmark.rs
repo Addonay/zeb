@@ -12,14 +12,14 @@ use gpui::{TestAppContext, TestDispatcher};
 use http_client::{FakeHttpClient, Response};
 use node_runtime::NodeRuntime;
 
-use reqwest_client::ReqwestClient;
+use http_client::reqwest_client::ReqwestClient;
 use serde_json::json;
 use settings::SettingsStore;
 use util::test::TempTree;
 
 fn extension_benchmarks(c: &mut Criterion) {
     let cx = init();
-    cx.update(gpui_tokio::init);
+    cx.update(gpui::gpui_tokio::init);
 
     let mut group = c.benchmark_group("load");
 
@@ -54,7 +54,7 @@ fn init() -> TestAppContext {
     cx.update(|cx| {
         let store = SettingsStore::test(cx);
         cx.set_global(store);
-        release_channel::init(semver::Version::new(0, 0, 0), cx);
+        paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
     });
 
     cx

@@ -79,7 +79,7 @@ impl Default for Locator {
     }
 }
 
-impl sum_tree::Item for Locator {
+impl collections::sum_tree::Item for Locator {
     type Summary = Locator;
 
     fn summary(&self, _cx: ()) -> Self::Summary {
@@ -87,7 +87,7 @@ impl sum_tree::Item for Locator {
     }
 }
 
-impl sum_tree::KeyedItem for Locator {
+impl collections::sum_tree::KeyedItem for Locator {
     type Key = Locator;
 
     fn key(&self) -> Self::Key {
@@ -95,7 +95,7 @@ impl sum_tree::KeyedItem for Locator {
     }
 }
 
-impl sum_tree::ContextLessSummary for Locator {
+impl collections::sum_tree::ContextLessSummary for Locator {
     fn zero() -> Self {
         Default::default()
     }

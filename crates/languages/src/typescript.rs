@@ -914,7 +914,7 @@ mod tests {
 
     use gpui::{AppContext as _, BackgroundExecutor, Hsla, TestAppContext};
     use project::FakeFs;
-    use rope::Rope;
+    use text::rope::Rope;
     use serde_json::json;
     use task::TaskTemplates;
     use theme::SyntaxTheme;

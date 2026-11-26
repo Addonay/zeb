@@ -14,7 +14,7 @@ use buffer_diff::{
     BufferDiff, BufferDiffEvent, BufferDiffSnapshot, DiffChanged, DiffHunkSecondaryStatus,
     DiffHunkStatus, DiffHunkStatusKind,
 };
-use clock::ReplicaId;
+use text::clock::ReplicaId;
 use collections::{BTreeMap, Bound, HashMap, HashSet, IndexSet};
 use futures_lite::future::yield_now;
 use gpui::{App, Context, Entity, EventEmitter};
@@ -32,7 +32,7 @@ use language::{
 #[cfg(any(test, feature = "test-support"))]
 use gpui::AppContext as _;
 
-use rope::DimensionPair;
+use text::rope::DimensionPair;
 use settings::Settings;
 use smallvec::SmallVec;
 use std::{
@@ -51,14 +51,14 @@ use std::{
     sync::{Arc, OnceLock},
     time::Duration,
 };
-use sum_tree::{Bias, Cursor, Dimension, Dimensions, SumTree, TreeMap};
+use collections::sum_tree::{Bias, Cursor, Dimension, Dimensions, SumTree, TreeMap};
 use text::{
     BufferId, Edit, LineIndent, TextSummary,
     subscription::{Subscription, Topic},
 };
 use theme::SyntaxTheme;
 use unicode_segmentation::UnicodeSegmentation;
-use ztracing::instrument;
+use collections::ztracing::instrument;
 
 pub use self::path_key::PathKey;
 
@@ -308,19 +308,19 @@ impl TextDimension for BufferOffset {
     fn from_text_summary(summary: &TextSummary) -> Self {
         BufferOffset(usize::from_text_summary(summary))
     }
-    fn from_chunk(chunk: rope::ChunkSlice) -> Self {
+    fn from_chunk(chunk: text::rope::ChunkSlice) -> Self {
         BufferOffset(usize::from_chunk(chunk))
     }
     fn add_assign(&mut self, other: &Self) {
         TextDimension::add_assign(&mut self.0, &other.0);
     }
 }
-impl<'a> sum_tree::Dimension<'a, rope::ChunkSummary> for BufferOffset {
+impl<'a> collections::sum_tree::Dimension<'a, text::rope::ChunkSummary> for BufferOffset {
     fn zero(cx: ()) -> Self {
-        BufferOffset(<usize as sum_tree::Dimension<'a, rope::ChunkSummary>>::zero(cx))
+        BufferOffset(<usize as collections::sum_tree::Dimension<'a, text::rope::ChunkSummary>>::zero(cx))
     }
 
-    fn add_summary(&mut self, summary: &'a rope::ChunkSummary, cx: ()) {
+    fn add_summary(&mut self, summary: &'a text::rope::ChunkSummary, cx: ()) {
         usize::add_summary(&mut self.0, summary, cx);
     }
 }
@@ -545,7 +545,7 @@ struct DiffStateSummary {
     removed_rows: u32,
 }
 
-impl sum_tree::ContextLessSummary for DiffStateSummary {
+impl collections::sum_tree::ContextLessSummary for DiffStateSummary {
     fn zero() -> Self {
         Self::default()
     }
@@ -557,7 +557,7 @@ impl sum_tree::ContextLessSummary for DiffStateSummary {
     }
 }
 
-impl sum_tree::Item for DiffStateSnapshot {
+impl collections::sum_tree::Item for DiffStateSnapshot {
     type Summary = DiffStateSummary;
 
     fn summary(&self, _cx: ()) -> DiffStateSummary {
@@ -570,7 +570,7 @@ impl sum_tree::Item for DiffStateSnapshot {
     }
 }
 
-impl sum_tree::KeyedItem for DiffStateSnapshot {
+impl collections::sum_tree::KeyedItem for DiffStateSnapshot {
     type Key = Option<BufferId>;
 
     fn key(&self) -> Option<BufferId> {
@@ -1176,7 +1176,7 @@ pub struct MultiBufferChunks<'a> {
 
 pub struct ReversedMultiBufferChunks<'a> {
     cursor: MultiBufferCursor<'a, MultiBufferOffset, BufferOffset>,
-    current_chunks: Option<rope::Chunks<'a>>,
+    current_chunks: Option<text::rope::Chunks<'a>>,
     start: MultiBufferOffset,
     offset: MultiBufferOffset,
 }
@@ -1202,7 +1202,7 @@ struct DiffTransforms<MBD> {
 }
 
 impl<'a, MBD: MultiBufferDimension> Dimension<'a, DiffTransformSummary> for DiffTransforms<MBD> {
-    fn zero(cx: <DiffTransformSummary as sum_tree::Summary>::Context<'_>) -> Self {
+    fn zero(cx: <DiffTransformSummary as collections::sum_tree::Summary>::Context<'_>) -> Self {
         Self {
             output_dimension: OutputDimension::zero(cx),
             excerpt_dimension: <ExcerptDimension<MBD> as Dimension<'a, DiffTransformSummary>>::zero(
@@ -1214,7 +1214,7 @@ impl<'a, MBD: MultiBufferDimension> Dimension<'a, DiffTransformSummary> for Diff
     fn add_summary(
         &mut self,
         summary: &'a DiffTransformSummary,
-        cx: <DiffTransformSummary as sum_tree::Summary>::Context<'_>,
+        cx: <DiffTransformSummary as collections::sum_tree::Summary>::Context<'_>,
     ) {
         self.output_dimension.add_summary(summary, cx);
         self.excerpt_dimension.add_summary(summary, cx);
@@ -1401,7 +1401,7 @@ impl MultiBuffer {
     }
 
     /// Returns an up-to-date snapshot of the MultiBuffer.
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn snapshot(&self, cx: &App) -> MultiBufferSnapshot {
         self.sync(cx);
         self.snapshot.borrow().clone()
@@ -2547,7 +2547,7 @@ impl MultiBuffer {
         });
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn sync(&self, cx: &App) {
         let changed_buffer_ids = mem::take(&mut *self.changed_buffers.borrow_mut());
         if changed_buffer_ids.is_empty() {
@@ -2629,7 +2629,7 @@ impl MultiBuffer {
                     if diffs_to_add.capacity() == 0 {
                         diffs_to_add.reserve(changed_buffer_ids.len());
                     }
-                    diffs_to_add.push(sum_tree::Edit::Insert(diff.snapshot(*id, cx)));
+                    diffs_to_add.push(collections::sum_tree::Edit::Insert(diff.snapshot(*id, cx)));
                 }
             }
             buffer_diff.edit(diffs_to_add, ());
@@ -5874,7 +5874,7 @@ impl MultiBufferSnapshot {
     /// excerpt
     ///
     /// Can optionally pass a range_filter to filter the ranges of brackets to consider
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn innermost_enclosing_bracket_ranges<T: ToOffset>(
         &self,
         range: Range<T>,
@@ -7596,7 +7596,7 @@ impl PartialEq for Excerpt {
     }
 }
 
-impl sum_tree::Item for Excerpt {
+impl collections::sum_tree::Item for Excerpt {
     type Summary = ExcerptSummary;
 
     fn summary(&self, _cx: ()) -> Self::Summary {
@@ -7626,10 +7626,10 @@ impl DiffTransform {
     }
 }
 
-impl sum_tree::Item for DiffTransform {
+impl collections::sum_tree::Item for DiffTransform {
     type Summary = DiffTransformSummary;
 
-    fn summary(&self, _: <Self::Summary as sum_tree::Summary>::Context<'_>) -> Self::Summary {
+    fn summary(&self, _: <Self::Summary as collections::sum_tree::Summary>::Context<'_>) -> Self::Summary {
         match self {
             DiffTransform::BufferContent { summary, .. } => DiffTransformSummary {
                 input: *summary,
@@ -7649,7 +7649,7 @@ impl DiffTransformSummary {
     }
 }
 
-impl sum_tree::ContextLessSummary for DiffTransformSummary {
+impl collections::sum_tree::ContextLessSummary for DiffTransformSummary {
     fn zero() -> Self {
         DiffTransformSummary {
             input: MBTextSummary::default(),
@@ -7663,35 +7663,35 @@ impl sum_tree::ContextLessSummary for DiffTransformSummary {
     }
 }
 
-impl sum_tree::Dimension<'_, ExcerptSummary> for PathKey {
-    fn zero(_: <ExcerptSummary as sum_tree::Summary>::Context<'_>) -> Self {
+impl collections::sum_tree::Dimension<'_, ExcerptSummary> for PathKey {
+    fn zero(_: <ExcerptSummary as collections::sum_tree::Summary>::Context<'_>) -> Self {
         PathKey::min()
     }
 
     fn add_summary(
         &mut self,
         summary: &'_ ExcerptSummary,
-        _cx: <ExcerptSummary as sum_tree::Summary>::Context<'_>,
+        _cx: <ExcerptSummary as collections::sum_tree::Summary>::Context<'_>,
     ) {
         *self = summary.path_key.clone();
     }
 }
 
-impl sum_tree::Dimension<'_, ExcerptSummary> for MultiBufferOffset {
-    fn zero(_: <ExcerptSummary as sum_tree::Summary>::Context<'_>) -> Self {
+impl collections::sum_tree::Dimension<'_, ExcerptSummary> for MultiBufferOffset {
+    fn zero(_: <ExcerptSummary as collections::sum_tree::Summary>::Context<'_>) -> Self {
         MultiBufferOffset::ZERO
     }
 
     fn add_summary(
         &mut self,
         summary: &'_ ExcerptSummary,
-        _cx: <ExcerptSummary as sum_tree::Summary>::Context<'_>,
+        _cx: <ExcerptSummary as collections::sum_tree::Summary>::Context<'_>,
     ) {
         *self += summary.text.len
     }
 }
 
-impl sum_tree::ContextLessSummary for ExcerptSummary {
+impl collections::sum_tree::ContextLessSummary for ExcerptSummary {
     fn zero() -> Self {
         Self::min()
     }
@@ -7713,11 +7713,11 @@ impl sum_tree::ContextLessSummary for ExcerptSummary {
     }
 }
 
-impl sum_tree::SeekTarget<'_, ExcerptSummary, ExcerptSummary> for AnchorSeekTarget<'_> {
+impl collections::sum_tree::SeekTarget<'_, ExcerptSummary, ExcerptSummary> for AnchorSeekTarget<'_> {
     fn cmp(
         &self,
         cursor_location: &ExcerptSummary,
-        _cx: <ExcerptSummary as sum_tree::Summary>::Context<'_>,
+        _cx: <ExcerptSummary as collections::sum_tree::Summary>::Context<'_>,
     ) -> cmp::Ordering {
         match self {
             AnchorSeekTarget::Missing {
@@ -7751,7 +7751,7 @@ impl sum_tree::SeekTarget<'_, ExcerptSummary, ExcerptSummary> for AnchorSeekTarg
     }
 }
 
-impl sum_tree::ContextLessSummary for PathKey {
+impl collections::sum_tree::ContextLessSummary for PathKey {
     fn zero() -> Self {
         PathKey::min()
     }
@@ -7768,17 +7768,17 @@ impl sum_tree::ContextLessSummary for PathKey {
     }
 }
 
-impl sum_tree::SeekTarget<'_, ExcerptSummary, ExcerptSummary> for PathKey {
+impl collections::sum_tree::SeekTarget<'_, ExcerptSummary, ExcerptSummary> for PathKey {
     fn cmp(
         &self,
         cursor_location: &ExcerptSummary,
-        _cx: <ExcerptSummary as sum_tree::Summary>::Context<'_>,
+        _cx: <ExcerptSummary as collections::sum_tree::Summary>::Context<'_>,
     ) -> cmp::Ordering {
         Ord::cmp(self, &cursor_location.path_key)
     }
 }
 
-impl<'a, MBD> sum_tree::Dimension<'a, ExcerptSummary> for ExcerptDimension<MBD>
+impl<'a, MBD> collections::sum_tree::Dimension<'a, ExcerptSummary> for ExcerptDimension<MBD>
 where
     MBD: MultiBufferDimension + Default,
 {
@@ -7907,7 +7907,7 @@ where
     }
 }
 
-impl<'a> sum_tree::Dimension<'a, DiffTransformSummary> for MultiBufferOffset {
+impl<'a> collections::sum_tree::Dimension<'a, DiffTransformSummary> for MultiBufferOffset {
     fn zero(_: ()) -> Self {
         MultiBufferOffset::ZERO
     }
@@ -7917,7 +7917,7 @@ impl<'a> sum_tree::Dimension<'a, DiffTransformSummary> for MultiBufferOffset {
     }
 }
 
-impl<MBD> sum_tree::SeekTarget<'_, DiffTransformSummary, DiffTransformSummary>
+impl<MBD> collections::sum_tree::SeekTarget<'_, DiffTransformSummary, DiffTransformSummary>
     for ExcerptDimension<MBD>
 where
     MBD: MultiBufferDimension + Ord,
@@ -7927,7 +7927,7 @@ where
     }
 }
 
-impl<'a, MBD> sum_tree::SeekTarget<'a, DiffTransformSummary, DiffTransforms<MBD>>
+impl<'a, MBD> collections::sum_tree::SeekTarget<'a, DiffTransformSummary, DiffTransforms<MBD>>
     for ExcerptDimension<MBD>
 where
     MBD: MultiBufferDimension + Ord,
@@ -7937,7 +7937,7 @@ where
     }
 }
 
-impl<'a, MBD: MultiBufferDimension> sum_tree::Dimension<'a, DiffTransformSummary>
+impl<'a, MBD: MultiBufferDimension> collections::sum_tree::Dimension<'a, DiffTransformSummary>
     for ExcerptDimension<MBD>
 {
     fn zero(_: ()) -> Self {
@@ -7949,7 +7949,7 @@ impl<'a, MBD: MultiBufferDimension> sum_tree::Dimension<'a, DiffTransformSummary
     }
 }
 
-impl<'a, MBD> sum_tree::SeekTarget<'a, DiffTransformSummary, DiffTransforms<MBD>>
+impl<'a, MBD> collections::sum_tree::SeekTarget<'a, DiffTransformSummary, DiffTransforms<MBD>>
     for OutputDimension<MBD>
 where
     MBD: MultiBufferDimension + Ord,
@@ -7959,7 +7959,7 @@ where
     }
 }
 
-impl<'a, MBD: MultiBufferDimension> sum_tree::Dimension<'a, DiffTransformSummary>
+impl<'a, MBD: MultiBufferDimension> collections::sum_tree::Dimension<'a, DiffTransformSummary>
     for OutputDimension<MBD>
 {
     fn zero(_: ()) -> Self {
@@ -8150,7 +8150,7 @@ impl<'a> MultiBufferChunks<'a> {
         }
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn next_excerpt_chunk(&mut self) -> Option<Chunk<'a>> {
         loop {
             if self.excerpt_offset_range.is_empty() {
@@ -8199,7 +8199,7 @@ impl<'a> Iterator for ReversedMultiBufferChunks<'a> {
 impl<'a> Iterator for MultiBufferChunks<'a> {
     type Item = Chunk<'a>;
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn next(&mut self) -> Option<Chunk<'a>> {
         if self.range.start >= self.range.end {
             return None;

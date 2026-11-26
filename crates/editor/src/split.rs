@@ -18,7 +18,7 @@ use multi_buffer::{
     MultiBufferPoint, MultiBufferSnapshot, PathKey,
 };
 use project::Project;
-use rope::Point;
+use text::rope::Point;
 use settings::{DiffViewStyle, SeedQuerySetting, Settings, SettingsStore, update_settings_file};
 use text::{Bias, BufferId, OffsetRangeExt as _, Patch, ToPoint as _};
 
@@ -2721,7 +2721,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_expand_excerpt_with_hunk_before_excerpt_start(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
 
         let (editor, cx) = init_test(cx, SoftWrap::None, DiffViewStyle::Split).await;
 
@@ -2774,7 +2774,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_basic_alignment(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -2903,7 +2903,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_deleting_unmodified_lines(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -3061,7 +3061,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_deleting_added_line(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -3180,7 +3180,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_inserting_consecutive_blank_line(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -3309,7 +3309,7 @@ mod tests {
     #[gpui::test]
     async fn test_reverting_deletion_hunk(cx: &mut gpui::TestAppContext) {
         use git::Restore;
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -3434,7 +3434,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_deleting_added_lines(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -3547,7 +3547,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_soft_wrap_at_end_of_excerpt(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -3615,7 +3615,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_soft_wrap_before_modification_hunk(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -3677,7 +3677,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_soft_wrap_before_deletion_hunk(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -3746,7 +3746,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_soft_wrap_spacer_after_editing_second_line(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -3858,7 +3858,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_no_base_text(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -3962,7 +3962,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_deleting_char_in_added_line(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -4044,7 +4044,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_soft_wrap_spacer_before_added_line(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -4123,7 +4123,7 @@ mod tests {
     #[gpui::test]
     #[ignore]
     async fn test_joining_added_line_with_unmodified_line(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -4245,7 +4245,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_added_file_at_end(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -4321,7 +4321,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_adding_line_to_addition_hunk(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -4417,7 +4417,7 @@ mod tests {
     async fn test_scrolling(cx: &mut gpui::TestAppContext) {
         use crate::test::editor_content_with_blocks_and_size;
         use gpui::size;
-        use rope::Point;
+        use text::rope::Point;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::None, DiffViewStyle::Split).await;
 
@@ -4500,7 +4500,7 @@ mod tests {
     #[gpui::test]
     async fn test_rhs_editor_outlives_released_split(cx: &mut gpui::TestAppContext) {
         use multi_buffer::ToPoint as _;
-        use rope::Point;
+        use text::rope::Point;
 
         let (editor, cx) = init_test(cx, SoftWrap::None, DiffViewStyle::Split).await;
 
@@ -4565,7 +4565,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_edit_line_before_soft_wrapped_line_preceding_hunk(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;
@@ -4695,7 +4695,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_custom_block_sync_between_split_views(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::None, DiffViewStyle::Split).await;
@@ -4842,7 +4842,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_custom_block_deletion_and_resplit_sync(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::None, DiffViewStyle::Split).await;
@@ -5064,7 +5064,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_custom_block_sync_with_unsplit_start(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::None, DiffViewStyle::Split).await;
@@ -5389,7 +5389,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_buffer_folding_sync(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::None, DiffViewStyle::Unified).await;
@@ -5564,7 +5564,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_custom_block_in_middle_of_added_hunk(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::None, DiffViewStyle::Split).await;
@@ -5725,7 +5725,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_custom_block_below_in_middle_of_added_hunk(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::None, DiffViewStyle::Split).await;
@@ -5886,7 +5886,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_custom_block_resize_syncs_balancing_block(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::None, DiffViewStyle::Split).await;
@@ -6012,7 +6012,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_edit_spanning_excerpt_boundaries_then_resplit(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::None, DiffViewStyle::Split).await;
@@ -6075,7 +6075,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_range_folds_removed_on_split(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::None, DiffViewStyle::Unified).await;
@@ -6164,7 +6164,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_multiline_inlays_create_spacers(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::None, DiffViewStyle::Split).await;
@@ -6252,7 +6252,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_split_after_removing_folded_buffer(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::None, DiffViewStyle::Unified).await;
@@ -6355,7 +6355,7 @@ mod tests {
     #[gpui::test]
     async fn test_two_path_keys_for_one_buffer(cx: &mut gpui::TestAppContext) {
         use multi_buffer::PathKey;
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::None, DiffViewStyle::Split).await;
@@ -6408,7 +6408,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_spacer_blocks_revert_after_temporary_edit(cx: &mut gpui::TestAppContext) {
-        use rope::Point;
+        use text::rope::Point;
         use unindent::Unindent as _;
 
         let (editor, mut cx) = init_test(cx, SoftWrap::EditorWidth, DiffViewStyle::Split).await;

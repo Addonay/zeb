@@ -809,7 +809,7 @@ mod tests {
                 });
             });
             cx.set_global(db::AppDatabase::test_new());
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
             extension::init(cx);
             extension_host::init(
                 Arc::new(ExtensionHostProxy::new()),

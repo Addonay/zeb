@@ -7,7 +7,7 @@ use gpui::{
     App, Context, Font, FontFallbacks, FontStyle, FontWeight, Global, Pixels, SharedString,
     Subscription, Window, px,
 };
-use refineable::Refineable;
+use gpui::refineable::Refineable;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 pub use settings::{FontFamilyName, IconThemeName, ThemeAppearanceMode, ThemeName};

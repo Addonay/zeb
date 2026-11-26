@@ -12,18 +12,18 @@ workspace = true
 name = "zed-extension"
 path = "src/main.rs"
 
+
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
 env_logger.workspace = true
 extension.workspace = true
-futures.workspace = true
 fs.workspace = true
-gpui_platform.workspace = true
+futures.workspace = true
+gpui.workspace = true
 http_client.workspace = true
 language.workspace = true
 log.workspace = true
-reqwest_client.workspace = true
 serde_json.workspace = true
 serde_json_lenient.workspace = true
 settings_content.workspace = true

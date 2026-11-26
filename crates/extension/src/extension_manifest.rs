@@ -11,7 +11,7 @@ use fs::Fs;
 use futures::StreamExt as _;
 use language::{LanguageConfig, LanguageName};
 use lsp::LanguageServerName;
-use path::PathExt as _;
+use util::path::PathExt as _;
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use util::paths::PathStyle;

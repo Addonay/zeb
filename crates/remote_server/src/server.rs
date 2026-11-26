@@ -18,15 +18,15 @@ use futures::{
 };
 use git::GitHostingProviderRegistry;
 use gpui::{App, AppContext as _, Context, Entity, UpdateGlobal as _};
-use gpui_tokio::Tokio;
+use gpui::gpui_tokio::Tokio;
 use http_client::{Url, read_proxy_from_env};
 use language::LanguageRegistry;
-use net::async_net::{UnixListener, UnixStream};
+use util::net::async_net::{UnixListener, UnixStream};
 use node_runtime::{NodeBinaryOptions, NodeRuntime};
 use paths::logs_dir;
 use project::{project_settings::ProjectSettings, trusted_worktrees};
-use proto::CrashReport;
-use release_channel::{AppCommitSha, AppVersion, RELEASE_CHANNEL, ReleaseChannel};
+use rpc::proto::CrashReport;
+use paths::release_channel::{AppCommitSha, AppVersion, RELEASE_CHANNEL, ReleaseChannel};
 #[cfg(unix)]
 use remote::command::RemoteCommand;
 use remote::{
@@ -35,7 +35,7 @@ use remote::{
     protocol::{read_message, write_message},
     proxy::ProxyLaunchError,
 };
-use reqwest_client::ReqwestClient;
+use http_client::reqwest_client::ReqwestClient;
 use rpc::proto::{self, Envelope, REMOTE_SERVER_PROJECT_ID};
 use rpc::{AnyProtoClient, TypedEnvelope};
 use settings::{Settings, SettingsStore, watch_config_file};
@@ -92,7 +92,7 @@ pub enum Commands {
 
 pub fn run(command: Commands) -> anyhow::Result<()> {
     use anyhow::Context;
-    use release_channel::{RELEASE_CHANNEL, ReleaseChannel};
+    use paths::release_channel::{RELEASE_CHANNEL, ReleaseChannel};
 
     match command {
         Commands::Run {
@@ -413,7 +413,7 @@ fn init_logging_server(log_file_path: &Path) -> Result<Receiver<Vec<u8>>> {
 fn handle_crash_files_requests(project: &Entity<HeadlessProject>, client: &AnyProtoClient) {
     client.add_request_handler(
         project.downgrade(),
-        |_, _: TypedEnvelope<proto::GetCrashFiles>, _cx| async move {
+        |_, _: TypedEnvelope<rpc::proto::GetCrashFiles>, _cx| async move {
             let mut legacy_panics = Vec::new();
             let mut crashes = Vec::new();
             let mut children = smol::fs::read_dir(paths::logs_dir()).await?;
@@ -458,7 +458,7 @@ fn handle_crash_files_requests(project: &Entity<HeadlessProject>, client: &AnyPr
                 }
             }
 
-            anyhow::Ok(proto::GetCrashFilesResponse { crashes })
+            anyhow::Ok(rpc::proto::GetCrashFilesResponse { crashes })
         },
     );
 }
@@ -644,7 +644,7 @@ pub fn execute_run(
     init_paths()?;
 
     let startup_time = Instant::now();
-    let app = gpui_platform::headless();
+    let app = gpui::gpui_platform::headless();
     let pid = std::process::id();
     let log_rx = init_logging_server(&log_file)?;
     log::info!(
@@ -692,8 +692,8 @@ pub fn execute_run(
             option_env!("ZED_BUILD_ID"),
             app_commit_sha,
         );
-        release_channel::init(app_version, cx);
-        gpui_tokio::init(cx);
+        paths::release_channel::init(app_version, cx);
+        gpui::gpui_tokio::init(cx);
 
         HeadlessProject::init(cx);
 
@@ -1224,7 +1224,7 @@ fn initialize_settings(
     session: AnyProtoClient,
     fs: Arc<dyn Fs>,
     cx: &mut App,
-) -> watch::Receiver<Option<NodeBinaryOptions>> {
+) -> fs::watch::Receiver<Option<NodeBinaryOptions>> {
     let (user_settings_file_rx, watcher_task) =
         watch_config_file(cx.background_executor(), fs, paths::settings_file().clone());
 
@@ -1234,7 +1234,7 @@ fn initialize_settings(
                 log::info!("Server settings failed to change: {}", e);
 
                 session
-                    .send(proto::Toast {
+                    .send(rpc::proto::Toast {
                         project_id: REMOTE_SERVER_PROJECT_ID,
                         notification_id: "server-settings-failed".to_string(),
                         message: format!(
@@ -1246,7 +1246,7 @@ fn initialize_settings(
                     .log_err();
             } else {
                 session
-                    .send(proto::HideToast {
+                    .send(rpc::proto::HideToast {
                         project_id: REMOTE_SERVER_PROJECT_ID,
                         notification_id: "server-settings-failed".to_string(),
                     })
@@ -1255,7 +1255,7 @@ fn initialize_settings(
         }
     });
 
-    let (mut tx, rx) = watch::channel(None);
+    let (mut tx, rx) = fs::watch::channel(None);
     let mut node_settings = None;
     cx.observe_global::<SettingsStore>(move |cx| {
         let new_node_settings = &ProjectSettings::get_global(cx).node;
@@ -1338,7 +1338,7 @@ fn read_proxy_settings(cx: &mut Context<HeadlessProject>) -> Option<Url> {
 
 fn cleanup_old_binaries() -> Result<()> {
     let server_dir = paths::remote_server_dir_relative();
-    let release_channel = release_channel::RELEASE_CHANNEL.dev_name();
+    let release_channel = paths::release_channel::RELEASE_CHANNEL.dev_name();
     let prefix = format!("zed-remote-server-{}-", release_channel);
 
     for entry in std::fs::read_dir(server_dir.as_std_path())? {
@@ -1398,7 +1398,7 @@ mod tests {
     mod unix {
         use super::*;
         use gpui::TestAppContext;
-        use proto::EnvelopedMessage as _;
+        use rpc::proto::EnvelopedMessage as _;
 
         // Windows did not reproduce socket backpressure.
         #[gpui::test]
@@ -1417,9 +1417,9 @@ mod tests {
 
             let handler = cx.new(|_| ());
             let server = cx.update(|cx| start_server(listeners, log_rx, cx, false));
-            server.add_request_handler::<proto::Ping, _, _, _>(
+            server.add_request_handler::<rpc::proto::Ping, _, _, _>(
                 handler.downgrade(),
-                |_, _, _| async { Ok(proto::Ack {}) },
+                |_, _, _| async { Ok(rpc::proto::Ack {}) },
             );
 
             select! {
@@ -1443,7 +1443,7 @@ mod tests {
                     write_message(
                         &mut stdin,
                         &mut buffer,
-                        proto::Ping {}.into_envelope(1, None, None),
+                        rpc::proto::Ping {}.into_envelope(1, None, None),
                     ).await.expect("send ping");
 
                     loop {
@@ -1452,7 +1452,7 @@ mod tests {
                             .expect("read server message");
 
                         if response.responding_to == Some(1) {
-                            assert!(matches!(response.payload, Some(proto::envelope::Payload::Ack(_))));
+                            assert!(matches!(response.payload, Some(rpc::proto::envelope::Payload::Ack(_))));
                             break;
                         }
                     }
@@ -1480,11 +1480,11 @@ mod tests {
             let (ping_tx, mut ping_rx) = mpsc::unbounded();
             let handler = cx.new(|_| ());
             let server = cx.update(|cx| start_server(listeners, log_rx, cx, false));
-            server.add_request_handler::<proto::Ping, _, _, _>(
+            server.add_request_handler::<rpc::proto::Ping, _, _, _>(
                 handler.downgrade(),
                 move |_, _, _| {
                     ping_tx.unbounded_send(()).expect("report handled ping");
-                    async { Ok(proto::Ack {}) }
+                    async { Ok(rpc::proto::Ack {}) }
                 },
             );
 
@@ -1501,8 +1501,8 @@ mod tests {
                         .await
                         .expect("read server startup message");
 
-                    server.send(proto::CreateBufferForPeer {
-                        variant: Some(proto::create_buffer_for_peer::Variant::State(proto::BufferState {
+                    server.send(rpc::proto::CreateBufferForPeer {
+                        variant: Some(rpc::proto::create_buffer_for_peer::Variant::State(rpc::proto::BufferState {
                             base_text: "x".repeat(16 * 1024 * 1024),
                             ..Default::default()
                         })),
@@ -1514,7 +1514,7 @@ mod tests {
                     write_message(
                         &mut stdin,
                         &mut buffer,
-                        proto::Ping {}.into_envelope(1, None, None),
+                        rpc::proto::Ping {}.into_envelope(1, None, None),
                     ).await.expect("send ping");
 
                     ping_rx.next().await.expect("ping handled without draining stdout");

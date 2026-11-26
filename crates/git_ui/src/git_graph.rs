@@ -1421,7 +1421,7 @@ impl RefMenuEntry {
                     .icon_color(Color::Muted)
                     .icon_position(IconPosition::End)
                     .handler(|_window, cx| {
-                        cx.open_url(&release_channel::docs_url(
+                        cx.open_url(&paths::release_channel::docs_url(
                             CUSTOM_GIT_COMMANDS_DOCS_SLUG,
                             cx,
                         ));

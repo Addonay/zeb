@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use fuzzy_nucleo::{
+use fuzzy::fuzzy_nucleo::{
     MaxResults, StringMatch, StringMatchCandidate, StringMatchOptions, match_strings,
 };
 use gpui::{

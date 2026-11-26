@@ -1,5 +1,5 @@
 use super::{network::Network, *};
-use clock::ReplicaId;
+use crate::clock::ReplicaId;
 use rand::prelude::*;
 use std::{
     cmp::Ordering,
@@ -11,7 +11,7 @@ use std::{
 #[cfg(test)]
 #[ctor::ctor(unsafe)]
 fn init_logger() {
-    zlog::init_test();
+    collections::zlog::init_test();
 }
 
 #[test]
@@ -887,7 +887,7 @@ fn test_edit_partially_intersecting_a_deleted_fragment() {
     // FullOffset range only partially overlaps it. This state arises in
     // production when concurrent edits cause different fragment splits on
     // different replicas.
-    let synthetic_timestamp = clock::Lamport {
+    let synthetic_timestamp = crate::clock::Lamport {
         replica_id: ReplicaId::new(2),
         value: 10,
     };

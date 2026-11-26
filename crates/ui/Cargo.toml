@@ -12,8 +12,16 @@ workspace = true
 name = "ui"
 path = "src/ui.rs"
 
+[package.metadata.cargo-shear]
+ignored = ["log"]
+
+
+[features]
+default = []
+
 [dependencies]
 chrono.workspace = true
+collections.workspace = true
 component.workspace = true
 documented.workspace = true
 gpui.workspace = true
@@ -29,15 +37,8 @@ strum.workspace = true
 theme.workspace = true
 ui_macros.workspace = true
 web-time.workspace = true
-gpui_util.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
 settings = { workspace = true, features = ["test-support"] }
 theme_settings.workspace = true
-
-[package.metadata.cargo-shear]
-ignored = ["log"]
-
-[features]
-default = []

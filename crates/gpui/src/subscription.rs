@@ -1,5 +1,5 @@
 use collections::BTreeMap;
-use gpui_util::post_inc;
+use collections::gpui_util::post_inc;
 use std::{
     cell::{Cell, RefCell},
     fmt::Debug,

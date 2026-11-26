@@ -2,7 +2,7 @@ use picker::auto_update::{AutoUpdater, release_notes_url};
 use editor::{Editor, MultiBuffer};
 use gpui::{App, DismissEvent, Entity, SharedString, TaskExt, Window, actions, prelude::*};
 use project_panel::markdown_preview::markdown_preview_view::{MarkdownPreviewMode, MarkdownPreviewView};
-use release_channel::{AppVersion, ReleaseChannel};
+use paths::release_channel::{AppVersion, ReleaseChannel};
 use serde::Deserialize;
 use smol::io::AsyncReadExt;
 use util::{ResultExt as _, maybe};

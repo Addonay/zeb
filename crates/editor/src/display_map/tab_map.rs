@@ -6,13 +6,13 @@ use super::{
 use language::{LanguageAwareStyling, Point};
 use multi_buffer::MultiBufferSnapshot;
 use std::{cmp, num::NonZeroU32, ops::Range};
-use sum_tree::Bias;
+use collections::sum_tree::Bias;
 
 const MAX_EXPANSION_COLUMN: u32 = 256;
 const MAX_ROW_SCAN_CHUNKS: usize = 8;
 
 // Handles a tab width <= 128
-const SPACES: &[u8; rope::Chunk::MASK_BITS] = &[b' '; _];
+const SPACES: &[u8; text::rope::Chunk::MASK_BITS] = &[b' '; _];
 const MAX_TABS: NonZeroU32 = NonZeroU32::new(SPACES.len() as u32).unwrap();
 
 /// Keeps track of hard tabs in a text buffer.
@@ -21,7 +21,7 @@ const MAX_TABS: NonZeroU32 = NonZeroU32::new(SPACES.len() as u32).unwrap();
 pub struct TabMap(TabSnapshot);
 
 impl TabMap {
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn new(fold_snapshot: FoldSnapshot, tab_size: NonZeroU32) -> (Self, TabSnapshot) {
         let snapshot = TabSnapshot {
             fold_snapshot,
@@ -38,7 +38,7 @@ impl TabMap {
         self.0.clone()
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn sync(
         &mut self,
         fold_snapshot: FoldSnapshot,
@@ -230,7 +230,7 @@ impl TabSnapshot {
         &self.fold_snapshot.inlay_snapshot.buffer
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn line_len(&self, row: u32) -> u32 {
         let max_point = self.max_point();
         if row < max_point.row() {
@@ -242,12 +242,12 @@ impl TabSnapshot {
         }
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn text_summary(&self) -> TextSummary {
         self.text_summary_for_range(TabPoint::zero()..self.max_point())
     }
 
-    #[ztracing::instrument(skip_all, fields(rows))]
+    #[collections::ztracing::instrument(skip_all, fields(rows))]
     pub fn text_summary_for_range(&self, range: Range<TabPoint>) -> TextSummary {
         let input_start = self.tab_point_to_fold_point(range.start, Bias::Left).0;
         let input_end = self.tab_point_to_fold_point(range.end, Bias::Right).0;
@@ -297,7 +297,7 @@ impl TabSnapshot {
         }
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub(crate) fn chunks<'a>(
         &'a self,
         range: Range<TabPoint>,
@@ -341,13 +341,13 @@ impl TabSnapshot {
         }
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn rows(&self, row: u32) -> fold_map::FoldRows<'_> {
         self.fold_snapshot.row_infos(row)
     }
 
     #[cfg(test)]
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn text(&self) -> String {
         self.chunks(
             TabPoint::zero()..self.max_point(),
@@ -361,12 +361,12 @@ impl TabSnapshot {
         .collect()
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn max_point(&self) -> TabPoint {
         self.fold_point_to_tab_point(self.fold_snapshot.max_point())
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn clip_point(&self, point: TabPoint, bias: Bias) -> TabPoint {
         self.fold_point_to_tab_point(
             self.fold_snapshot
@@ -374,7 +374,7 @@ impl TabSnapshot {
         )
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn fold_point_to_tab_point(&self, input: FoldPoint) -> TabPoint {
         let chunks = self.fold_snapshot.chunks_at(FoldPoint::new(input.row(), 0));
         let mut tab_cursor = TabStopCursor::new(chunks);
@@ -382,7 +382,7 @@ impl TabSnapshot {
         TabPoint::new(input.row(), expanded)
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn tab_point_cursor(&self) -> TabPointCursor<'_> {
         TabPointCursor {
             snapshot: self,
@@ -395,7 +395,7 @@ impl TabSnapshot {
         }
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn tab_point_to_fold_point(&self, output: TabPoint, bias: Bias) -> (FoldPoint, u32, u32) {
         let chunks = self
             .fold_snapshot
@@ -413,14 +413,14 @@ impl TabSnapshot {
         )
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn point_to_tab_point(&self, point: Point, bias: Bias) -> TabPoint {
         let inlay_point = self.fold_snapshot.inlay_snapshot.to_inlay_point(point);
         let fold_point = self.fold_snapshot.to_fold_point(inlay_point, bias);
         self.fold_point_to_tab_point(fold_point)
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn tab_point_to_point(&self, point: TabPoint, bias: Bias) -> Point {
         let fold_point = self.tab_point_to_fold_point(point, bias).0;
         let inlay_point = fold_point.to_inlay_point(&self.fold_snapshot);
@@ -432,7 +432,7 @@ impl TabSnapshot {
     /// Expands the tabs between the cursor's position and `column`. `tab_count`
     /// and `expanded_tab_len` carry the tabs already passed on this row, so the
     /// same cursor can be advanced to a later column of the row.
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn expand_tabs(
         &self,
         cursor: &mut TabStopCursor<'_>,
@@ -471,7 +471,7 @@ impl TabSnapshot {
         expanded_bytes + column.saturating_sub(collapsed_bytes)
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn collapse_tabs<'a>(
         &self,
         mut cursor: TabStopCursor<'a>,
@@ -548,7 +548,7 @@ impl TabPointCursor<'_> {
         self.needs_seek = true;
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn map(&mut self, point: FoldPoint) -> TabPoint {
         let snapshot = self.snapshot;
         let row = point.row();
@@ -633,7 +633,7 @@ pub struct TextSummary {
 }
 
 impl<'a> From<&'a str> for TextSummary {
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn from(text: &'a str) -> Self {
         let sum = text::TextSummary::from(text);
 
@@ -648,7 +648,7 @@ impl<'a> From<&'a str> for TextSummary {
 }
 
 impl<'a> std::ops::AddAssign<&'a Self> for TextSummary {
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn add_assign(&mut self, other: &'a Self) {
         let joined_chars = self.last_line_chars + other.first_line_chars;
         if joined_chars > self.longest_row_chars {
@@ -690,7 +690,7 @@ pub struct TabChunks<'a> {
 }
 
 impl TabChunks<'_> {
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub(crate) fn seek(&mut self, range: Range<TabPoint>) {
         let (input_start, expanded_char_column, to_next_stop) = self
             .snapshot
@@ -726,7 +726,7 @@ impl TabChunks<'_> {
 impl<'a> Iterator for TabChunks<'a> {
     type Item = Chunk<'a>;
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn next(&mut self) -> Option<Self::Item> {
         while self.chunk.text.is_empty() {
             let chunk = self.fold_chunks.next()?;
@@ -970,7 +970,7 @@ impl<'a> TabStopCursor<'a> {
     }
 
     /// distance: length to move forward while searching for the next tab stop
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn seek_forward(&mut self, distance: u32) -> Option<TabStop> {
         if distance == 0 {
             return None;

@@ -6276,7 +6276,7 @@ async fn test_collapsed_plain_anchor_resolves_past_deleted_hunk_rows(cx: &mut Te
 
 #[ctor::ctor(unsafe)]
 fn init_logger() {
-    zlog::init_test();
+    collections::zlog::init_test();
 }
 
 /// A naive implementation of a multi-buffer that does not maintain

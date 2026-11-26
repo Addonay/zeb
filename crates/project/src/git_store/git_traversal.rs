@@ -1,7 +1,7 @@
 use collections::HashMap;
 use git::{repository::RepoPath, status::GitSummary};
 use std::{collections::BTreeMap, ops::Deref, path::Path};
-use sum_tree::Cursor;
+use collections::sum_tree::Cursor;
 use text::Bias;
 use util::rel_path::RelPath;
 use worktree::{Entry, PathProgress, PathTarget, Traversal};

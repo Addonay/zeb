@@ -4,7 +4,7 @@ pub mod test;
 pub mod user;
 
 use anyhow::{Context as _, Result, anyhow};
-use clock::SystemClock;
+use text::clock::SystemClock;
 use credentials_provider::CredentialsProvider;
 use futures::{
     FutureExt, Stream, StreamExt, TryFutureExt as _, future::BoxFuture, stream::BoxStream,
@@ -532,7 +532,7 @@ impl Client {
     }
 
     pub fn production(cx: &mut App) -> Arc<Self> {
-        let clock = Arc::new(clock::RealSystemClock);
+        let clock = Arc::new(text::clock::RealSystemClock);
         let http = Arc::new(HttpClientWithUrl::new_url(
             cx.http_client(),
             &ClientSettings::get_global(cx).server_url,
@@ -1293,7 +1293,7 @@ mod tests {
     use super::*;
     use crate::test::FakeServer;
 
-    use clock::FakeSystemClock;
+    use text::clock::FakeSystemClock;
     use gpui::{AppContext as _, BackgroundExecutor, TestAppContext};
     use http_client::FakeHttpClient;
     use parking_lot::Mutex;

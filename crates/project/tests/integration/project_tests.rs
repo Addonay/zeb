@@ -89,7 +89,7 @@ use std::{
     fs::OpenOptions,
     sync::mpsc::{self, RecvTimeoutError},
 };
-use sum_tree::SumTree;
+use collections::sum_tree::SumTree;
 use task::{ResolvedTask, ShellKind, TaskContext};
 use text::{Anchor, PointUtf16, ReplicaId, ToOffset, Unclipped};
 use unindent::Unindent as _;
@@ -21962,12 +21962,12 @@ async fn diagnostics_pull_project(
 }
 
 pub fn init_test(cx: &mut gpui::TestAppContext) {
-    zlog::init_test();
+    collections::zlog::init_test();
 
     cx.update(|cx| {
         let settings_store = SettingsStore::test(cx);
         cx.set_global(settings_store);
-        release_channel::init(semver::Version::new(0, 0, 0), cx);
+        paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
     });
 }
 

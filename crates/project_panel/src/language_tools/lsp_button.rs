@@ -14,7 +14,7 @@ use editor::{Editor, EditorEvent};
 use gpui::{Action as _, Anchor, App, Entity, Subscription, Task, TaskExt, WeakEntity, actions};
 use language::{BinaryStatus, BufferId, ServerHealth};
 use lsp::{LanguageServerId, LanguageServerName, LanguageServerSelector};
-use path::PathStyle;
+use util::path::PathStyle;
 use project::{
     LspStore, LspStoreEvent, Worktree, lsp_store::log_store::GlobalLogStore,
     project_settings::ProjectSettings, trusted_worktrees::TrustedWorktrees,
@@ -967,25 +967,25 @@ impl LspButton {
             LspStoreEvent::LanguageServerUpdate {
                 language_server_id,
                 name,
-                message: proto::update_language_server::Variant::StatusUpdate(status_update),
+                message: rpc::proto::update_language_server::Variant::StatusUpdate(status_update),
             } => match &status_update.status {
-                Some(proto::status_update::Status::Binary(binary_status)) => {
+                Some(rpc::proto::status_update::Status::Binary(binary_status)) => {
                     let Some(name) = name.as_ref() else {
                         return;
                     };
                     if let Some(binary_status) =
-                        proto::ServerBinaryStatus::try_from(*binary_status).ok()
+                        rpc::proto::ServerBinaryStatus::try_from(*binary_status).ok()
                     {
                         let binary_status = match binary_status {
-                            proto::ServerBinaryStatus::None => BinaryStatus::None,
-                            proto::ServerBinaryStatus::CheckingForUpdate => {
+                            rpc::proto::ServerBinaryStatus::None => BinaryStatus::None,
+                            rpc::proto::ServerBinaryStatus::CheckingForUpdate => {
                                 BinaryStatus::CheckingForUpdate
                             }
-                            proto::ServerBinaryStatus::Downloading => BinaryStatus::Downloading,
-                            proto::ServerBinaryStatus::Starting => BinaryStatus::Starting,
-                            proto::ServerBinaryStatus::Stopping => BinaryStatus::Stopping,
-                            proto::ServerBinaryStatus::Stopped => BinaryStatus::Stopped,
-                            proto::ServerBinaryStatus::Failed => {
+                            rpc::proto::ServerBinaryStatus::Downloading => BinaryStatus::Downloading,
+                            rpc::proto::ServerBinaryStatus::Starting => BinaryStatus::Starting,
+                            rpc::proto::ServerBinaryStatus::Stopping => BinaryStatus::Stopping,
+                            rpc::proto::ServerBinaryStatus::Stopped => BinaryStatus::Stopped,
+                            rpc::proto::ServerBinaryStatus::Failed => {
                                 let Some(error) = status_update.message.clone() else {
                                     return;
                                 };
@@ -1002,12 +1002,12 @@ impl LspButton {
                         updated = true;
                     };
                 }
-                Some(proto::status_update::Status::Health(health_status)) => {
-                    if let Some(health) = proto::ServerHealth::try_from(*health_status).ok() {
+                Some(rpc::proto::status_update::Status::Health(health_status)) => {
+                    if let Some(health) = rpc::proto::ServerHealth::try_from(*health_status).ok() {
                         let health = match health {
-                            proto::ServerHealth::Ok => ServerHealth::Ok,
-                            proto::ServerHealth::Warning => ServerHealth::Warning,
-                            proto::ServerHealth::Error => ServerHealth::Error,
+                            rpc::proto::ServerHealth::Ok => ServerHealth::Ok,
+                            rpc::proto::ServerHealth::Warning => ServerHealth::Warning,
+                            rpc::proto::ServerHealth::Error => ServerHealth::Error,
                         };
                         self.server_state.update(cx, |state, _| {
                             state.language_servers.update_server_health(
@@ -1025,7 +1025,7 @@ impl LspButton {
             LspStoreEvent::LanguageServerUpdate {
                 language_server_id,
                 name,
-                message: proto::update_language_server::Variant::RegisteredForBuffer(update),
+                message: rpc::proto::update_language_server::Variant::RegisteredForBuffer(update),
                 ..
             } => {
                 self.server_state.update(cx, |state, cx| {

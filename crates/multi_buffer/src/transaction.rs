@@ -5,7 +5,7 @@ use std::{
     ops::Range,
     time::{Duration, Instant},
 };
-use sum_tree::Bias;
+use collections::sum_tree::Bias;
 use text::BufferId;
 
 use crate::{Anchor, BufferState, MultiBufferOffset};
@@ -24,7 +24,7 @@ pub(super) struct History {
 impl Default for History {
     fn default() -> Self {
         History {
-            next_transaction_id: clock::Lamport::MIN,
+            next_transaction_id: text::clock::Lamport::MIN,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             transaction_depth: 0,

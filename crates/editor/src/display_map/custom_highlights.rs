@@ -26,7 +26,7 @@ struct HighlightEndpoint {
 }
 
 impl<'a> CustomHighlightsChunks<'a> {
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn new(
         range: Range<MultiBufferOffset>,
         language_aware: LanguageAwareStyling,
@@ -54,7 +54,7 @@ impl<'a> CustomHighlightsChunks<'a> {
         }
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn seek(&mut self, new_range: Range<MultiBufferOffset>) {
         create_highlight_endpoints(
             &new_range,
@@ -203,7 +203,7 @@ fn create_highlight_endpoints(
 impl<'a> Iterator for CustomHighlightsChunks<'a> {
     type Item = Chunk<'a>;
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn next(&mut self) -> Option<Self::Item> {
         let mut next_highlight_endpoint = MultiBufferOffset(usize::MAX);
         while let Some(endpoint) = self.highlight_endpoints.last().copied() {
@@ -309,7 +309,7 @@ mod tests {
         let buffer_snapshot = buffer.read(cx).snapshot(cx);
 
         // Create random highlights
-        let mut highlights = sum_tree::TreeMap::default();
+        let mut highlights = collections::sum_tree::TreeMap::default();
         let highlight_count = rng.random_range(1..10);
 
         for _i in 0..highlight_count {

@@ -23,7 +23,7 @@ use util::test::{generate_marked_text, marked_text_offsets, marked_text_ranges};
 #[cfg(test)]
 #[ctor::ctor(unsafe)]
 fn init_logger() {
-    zlog::init_test();
+    collections::zlog::init_test();
 }
 
 pub fn test_font() -> Font {

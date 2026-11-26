@@ -1,5 +1,5 @@
 use editor::Editor;
-use fuzzy_nucleo::StringMatchCandidate;
+use fuzzy::fuzzy_nucleo::StringMatchCandidate;
 
 use collections::{HashMap, HashSet};
 use git::repository::{Branch, delete_branch_flag};
@@ -1488,11 +1488,11 @@ impl PickerDelegate for BranchListDelegate {
                     .enumerate()
                     .map(|(ix, branch)| StringMatchCandidate::new(ix, branch.name()))
                     .collect::<Vec<StringMatchCandidate>>();
-                let mut matches: Vec<Entry> = fuzzy_nucleo::match_strings_async(
+                let mut matches: Vec<Entry> = fuzzy::fuzzy_nucleo::match_strings_async(
                     &candidates,
                     &query,
-                    fuzzy_nucleo::StringMatchOptions {
-                        max_results: fuzzy_nucleo::MaxResults::limit::<10_000>(),
+                    fuzzy::fuzzy_nucleo::StringMatchOptions {
+                        max_results: fuzzy::fuzzy_nucleo::MaxResults::limit::<10_000>(),
                         ..Default::default()
                     },
                     cx.background_executor().clone(),

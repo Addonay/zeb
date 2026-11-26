@@ -59,10 +59,10 @@ indoc.workspace = true
 language = { workspace = true, features = ["test-support"] }
 lsp = { workspace = true, features = ["test-support"] }
 parking_lot.workspace = true
+paths.workspace = true
 picker = { workspace = true, features = ["test-support"] }
 project = { workspace = true, features = ["test-support"] }
 project_panel.workspace = true
-release_channel.workspace = true
 semver.workspace = true
 settings.workspace = true
 util = { workspace = true, features = ["test-support"] }

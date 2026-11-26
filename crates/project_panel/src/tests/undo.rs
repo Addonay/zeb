@@ -642,7 +642,7 @@ async fn undo_redo_unavailable_for_read_only_collab_guest(cx: &mut gpui::TestApp
     cx.panel.update(&mut cx.cx, |panel, cx| {
         panel.project.update(cx, |project, cx| {
             project.mark_as_collab_for_testing();
-            project.set_role(proto::ChannelRole::Guest, cx);
+            project.set_role(rpc::proto::ChannelRole::Guest, cx);
         });
 
         assert!(panel.project.read(cx).is_read_only(cx));

@@ -8,7 +8,7 @@ use futures::{
 };
 use gpui::{AnyEntity, AnyWeakEntity, AsyncApp, BackgroundExecutor, Entity, FutureExt as _};
 use parking_lot::Mutex;
-use proto::{
+use crate::proto::{
     AnyTypedEnvelope, EntityMessage, Envelope, EnvelopedMessage, LspRequestId, LspRequestMessage,
     RequestMessage, TypedEnvelope, error::ErrorExt as _,
 };
@@ -30,7 +30,7 @@ type RequestIds = Arc<
             LspRequestId,
             oneshot::Sender<
                 Result<
-                    Option<TypedEnvelope<Vec<proto::ProtoLspResponse<Box<dyn AnyTypedEnvelope>>>>>,
+                    Option<TypedEnvelope<Vec<crate::proto::ProtoLspResponse<Box<dyn AnyTypedEnvelope>>>>>,
                 >,
             >,
         >,
@@ -273,7 +273,7 @@ impl AnyProtoClient {
         executor: BackgroundExecutor,
         request: T,
     ) -> impl Future<
-        Output = Result<Option<TypedEnvelope<Vec<proto::ProtoLspResponse<T::Response>>>>>,
+        Output = Result<Option<TypedEnvelope<Vec<crate::proto::ProtoLspResponse<T::Response>>>>>,
     > + use<T>
     where
         T: LspRequestMessage,
@@ -288,7 +288,7 @@ impl AnyProtoClient {
             self.0.request_ids.lock().insert(new_id, tx);
         }
 
-        let query = proto::LspQuery {
+        let query = crate::proto::LspQuery {
             project_id,
             server_id,
             lsp_request_id: new_id.0,
@@ -339,17 +339,17 @@ impl AnyProtoClient {
     pub fn send_lsp_response<T: LspRequestMessage>(
         &self,
         project_id: u64,
-        peer_id: proto::PeerId,
+        peer_id: crate::proto::PeerId,
         lsp_request_id: LspRequestId,
         server_responses: HashMap<u64, T::Response>,
     ) -> Result<()> {
-        self.send(proto::LspQueryResponse {
+        self.send(crate::proto::LspQueryResponse {
             project_id,
             peer_id: Some(peer_id),
             lsp_request_id: lsp_request_id.0,
             responses: server_responses
                 .into_iter()
-                .map(|(server_id, response)| proto::LspResponse {
+                .map(|(server_id, response)| crate::proto::LspResponse {
                     server_id,
                     response: Some(T::response_to_proto_query(response)),
                 })
@@ -357,12 +357,12 @@ impl AnyProtoClient {
         })
     }
 
-    pub fn handle_lsp_response(&self, mut envelope: TypedEnvelope<proto::LspQueryResponse>) {
+    pub fn handle_lsp_response(&self, mut envelope: TypedEnvelope<crate::proto::LspQueryResponse>) {
         let request_id = LspRequestId(envelope.payload.lsp_request_id);
         let mut response_senders = self.0.request_ids.lock();
         if let Some(tx) = response_senders.remove(&request_id) {
             let responses = std::mem::take(&mut envelope.payload.responses);
-            tx.send(Ok(Some(proto::TypedEnvelope {
+            tx.send(Ok(Some(crate::proto::TypedEnvelope {
                 sender_id: envelope.sender_id,
                 original_sender_id: envelope.original_sender_id,
                 message_id: envelope.message_id,
@@ -370,7 +370,7 @@ impl AnyProtoClient {
                 payload: responses
                     .into_iter()
                     .filter_map(|response| {
-                        use proto::lsp_response::Response;
+                        use crate::proto::lsp_response::Response;
 
                         let server_id = response.server_id;
                         let response = match response.response? {
@@ -438,7 +438,7 @@ impl AnyProtoClient {
                                 to_any_envelope(&envelope, response)
                             }
                         };
-                        Some(proto::ProtoLspResponse {
+                        Some(crate::proto::ProtoLspResponse {
                             server_id,
                             response,
                         })
@@ -579,7 +579,7 @@ impl AnyProtoClient {
                                         }
                                     }
                                 }
-                                client.send_response(request_id, proto::EndStream {})?;
+                                client.send_response(request_id, crate::proto::EndStream {})?;
                                 Ok(())
                             }
                             Err(error) => {
@@ -650,10 +650,10 @@ impl AnyProtoClient {
 }
 
 fn to_any_envelope<T: EnvelopedMessage>(
-    envelope: &TypedEnvelope<proto::LspQueryResponse>,
+    envelope: &TypedEnvelope<crate::proto::LspQueryResponse>,
     response: T,
 ) -> Box<dyn AnyTypedEnvelope> {
-    Box::new(proto::TypedEnvelope {
+    Box::new(crate::proto::TypedEnvelope {
         sender_id: envelope.sender_id,
         original_sender_id: envelope.original_sender_id,
         message_id: envelope.message_id,
@@ -680,15 +680,15 @@ impl NoopProtoClient {
 impl ProtoClient for NoopProtoClient {
     fn request(
         &self,
-        _: proto::Envelope,
+        _: crate::proto::Envelope,
         _: &'static str,
-    ) -> futures::future::BoxFuture<'static, Result<proto::Envelope>> {
+    ) -> futures::future::BoxFuture<'static, Result<crate::proto::Envelope>> {
         unimplemented!()
     }
-    fn send(&self, _: proto::Envelope, _: &'static str) -> Result<()> {
+    fn send(&self, _: crate::proto::Envelope, _: &'static str) -> Result<()> {
         Ok(())
     }
-    fn send_response(&self, _: proto::Envelope, _: &'static str) -> Result<()> {
+    fn send_response(&self, _: crate::proto::Envelope, _: &'static str) -> Result<()> {
         Ok(())
     }
     fn message_handler_set(&self) -> &parking_lot::Mutex<ProtoMessageHandlerSet> {

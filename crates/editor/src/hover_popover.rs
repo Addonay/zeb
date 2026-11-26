@@ -1742,7 +1742,7 @@ mod tests {
             _invalidate: InvalidationStrategy,
             _buffer: Entity<Buffer>,
             _ranges: Vec<Range<text::Anchor>>,
-            _known_chunks: Option<(clock::Global, HashSet<Range<BufferRow>>)>,
+            _known_chunks: Option<(text::clock::Global, HashSet<Range<BufferRow>>)>,
             _cx: &mut App,
         ) -> Option<HashMap<Range<BufferRow>, Task<anyhow::Result<CacheInlayHints>>>> {
             None

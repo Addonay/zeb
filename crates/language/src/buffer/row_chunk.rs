@@ -52,7 +52,7 @@ impl RowChunks {
         }
     }
 
-    pub fn version(&self) -> &clock::Global {
+    pub fn version(&self) -> &text::clock::Global {
         self.buffer_snapshot.version()
     }
 

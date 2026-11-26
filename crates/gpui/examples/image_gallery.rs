@@ -10,7 +10,7 @@ use gpui::{
     prelude::*, px, rgb, size,
 };
 #[cfg(not(target_family = "wasm"))]
-use reqwest_client::ReqwestClient;
+use http_client::reqwest_client::ReqwestClient;
 use std::{collections::HashMap, sync::Arc};
 
 const IMAGES_IN_GALLERY: usize = 30;
@@ -238,9 +238,9 @@ actions!(image, [Quit]);
 
 fn run_example() {
     #[cfg(not(target_family = "wasm"))]
-    let app = gpui_platform::application();
+    let app = crate::gpui_platform::application();
     #[cfg(target_family = "wasm")]
-    let app = gpui_platform::single_threaded_web();
+    let app = crate::gpui_platform::single_threaded_web();
     #[cfg(not(target_family = "wasm"))]
     let http_client =
         ReqwestClient::user_agent("gpui example").expect("failed to create HTTP client");
@@ -295,6 +295,6 @@ fn main() {
 #[cfg(target_family = "wasm")]
 #[wasm_bindgen::prelude::wasm_bindgen(start)]
 pub fn start() {
-    gpui_platform::web_init();
+    crate::gpui_platform::web_init();
     run_example();
 }

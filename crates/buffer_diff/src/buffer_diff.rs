@@ -4,14 +4,14 @@ use language::{
     Capability, DiffOptions, Language, LanguageName, LanguageRegistry,
     language_settings::LanguageSettings, word_diff_ranges,
 };
-use rope::Rope;
+use text::rope::Rope;
 use std::{
     cmp::Ordering,
     iter,
     ops::{Range, RangeInclusive},
     sync::Arc,
 };
-use sum_tree::SumTree;
+use collections::sum_tree::SumTree;
 use text::{
     Anchor, Bias, BufferId, Edit, OffsetRangeExt, Patch, Point, ToOffset as _, ToPoint as _,
 };
@@ -182,7 +182,7 @@ struct InternalDiffHunk {
 pub struct PendingHunk {
     buffer_range: Range<Anchor>,
     diff_base_byte_range: Range<usize>,
-    buffer_version: clock::Global,
+    buffer_version: text::clock::Global,
     sense: PendingSense,
 }
 
@@ -190,7 +190,7 @@ impl PendingHunk {
     pub fn new(
         buffer_range: Range<Anchor>,
         diff_base_byte_range: Range<usize>,
-        buffer_version: clock::Global,
+        buffer_version: text::clock::Global,
         sense: PendingSense,
     ) -> Self {
         Self {
@@ -220,7 +220,7 @@ pub struct DiffHunkSummary {
     removed_rows: u32,
 }
 
-impl sum_tree::Item for InternalDiffHunk {
+impl collections::sum_tree::Item for InternalDiffHunk {
     type Summary = DiffHunkSummary;
 
     fn summary(&self, buffer: &text::BufferSnapshot) -> Self::Summary {
@@ -239,7 +239,7 @@ impl sum_tree::Item for InternalDiffHunk {
     }
 }
 
-impl sum_tree::Item for PendingHunk {
+impl collections::sum_tree::Item for PendingHunk {
     type Summary = DiffHunkSummary;
 
     fn summary(&self, _cx: &text::BufferSnapshot) -> Self::Summary {
@@ -252,7 +252,7 @@ impl sum_tree::Item for PendingHunk {
     }
 }
 
-impl sum_tree::Summary for DiffHunkSummary {
+impl collections::sum_tree::Summary for DiffHunkSummary {
     type Context<'a> = &'a text::BufferSnapshot;
 
     fn zero(buffer: &text::BufferSnapshot) -> Self {
@@ -285,7 +285,7 @@ impl sum_tree::Summary for DiffHunkSummary {
     }
 }
 
-impl sum_tree::SeekTarget<'_, DiffHunkSummary, DiffHunkSummary> for Anchor {
+impl collections::sum_tree::SeekTarget<'_, DiffHunkSummary, DiffHunkSummary> for Anchor {
     fn cmp(&self, cursor_location: &DiffHunkSummary, buffer: &text::BufferSnapshot) -> Ordering {
         if self
             .cmp(&cursor_location.buffer_range.start, buffer)
@@ -300,7 +300,7 @@ impl sum_tree::SeekTarget<'_, DiffHunkSummary, DiffHunkSummary> for Anchor {
     }
 }
 
-impl sum_tree::SeekTarget<'_, DiffHunkSummary, DiffHunkSummary> for usize {
+impl collections::sum_tree::SeekTarget<'_, DiffHunkSummary, DiffHunkSummary> for usize {
     fn cmp(&self, cursor_location: &DiffHunkSummary, _cx: &text::BufferSnapshot) -> Ordering {
         if *self < cursor_location.diff_base_byte_range.start {
             Ordering::Less
@@ -352,7 +352,7 @@ impl BufferDiffSnapshot {
         self.secondary_diff.as_deref()
     }
 
-    pub fn buffer_version(&self) -> &clock::Global {
+    pub fn buffer_version(&self) -> &text::clock::Global {
         self.buffer_snapshot.version()
     }
 
@@ -360,7 +360,7 @@ impl BufferDiffSnapshot {
         &self.buffer_snapshot
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     pub fn hunks_intersecting_range<'a>(
         &'a self,
         range: Range<Anchor>,
@@ -528,7 +528,7 @@ impl BufferDiffSnapshot {
     fn hunk_before_base_text_offset<'a>(
         &self,
         target: usize,
-        cursor: &mut sum_tree::Cursor<'a, '_, InternalDiffHunk, DiffHunkSummary>,
+        cursor: &mut collections::sum_tree::Cursor<'a, '_, InternalDiffHunk, DiffHunkSummary>,
     ) -> Option<&'a InternalDiffHunk> {
         cursor.seek_forward(&target, Bias::Left);
         if cursor
@@ -545,7 +545,7 @@ impl BufferDiffSnapshot {
     fn hunk_before_buffer_anchor<'a>(
         &self,
         target: Anchor,
-        cursor: &mut sum_tree::Cursor<'a, '_, InternalDiffHunk, DiffHunkSummary>,
+        cursor: &mut collections::sum_tree::Cursor<'a, '_, InternalDiffHunk, DiffHunkSummary>,
         buffer: &text::BufferSnapshot,
     ) -> Option<&'a InternalDiffHunk> {
         cursor.seek_forward(&target, Bias::Left);
@@ -2467,7 +2467,7 @@ mod tests {
 
     #[ctor::ctor(unsafe)]
     fn init_logger() {
-        zlog::init_test();
+        collections::zlog::init_test();
     }
 
     #[gpui::test]

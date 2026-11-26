@@ -7,7 +7,7 @@ use crate::{
 use crate::{Empty, Window};
 use anyhow::Result;
 use collections::FxHashSet;
-use refineable::Refineable;
+use crate::refineable::Refineable;
 use std::mem;
 use std::{
     any::{TypeId, type_name},

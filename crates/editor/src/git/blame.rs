@@ -22,7 +22,7 @@ use project::{
 };
 use smallvec::SmallVec;
 use std::{sync::Arc, time::Duration};
-use sum_tree::SumTree;
+use collections::sum_tree::SumTree;
 use text::BufferId;
 use workspace::Workspace;
 
@@ -37,7 +37,7 @@ pub struct GitBlameEntrySummary {
     rows: u32,
 }
 
-impl sum_tree::Item for GitBlameEntry {
+impl collections::sum_tree::Item for GitBlameEntry {
     type Summary = GitBlameEntrySummary;
 
     fn summary(&self, _cx: ()) -> Self::Summary {
@@ -45,7 +45,7 @@ impl sum_tree::Item for GitBlameEntry {
     }
 }
 
-impl sum_tree::ContextLessSummary for GitBlameEntrySummary {
+impl collections::sum_tree::ContextLessSummary for GitBlameEntrySummary {
     fn zero() -> Self {
         Default::default()
     }
@@ -55,7 +55,7 @@ impl sum_tree::ContextLessSummary for GitBlameEntrySummary {
     }
 }
 
-impl<'a> sum_tree::Dimension<'a, GitBlameEntrySummary> for u32 {
+impl<'a> collections::sum_tree::Dimension<'a, GitBlameEntrySummary> for u32 {
     fn zero(_cx: ()) -> Self {
         Default::default()
     }
@@ -612,7 +612,7 @@ impl GitBlame {
         }
     }
 
-    #[ztracing::instrument(skip_all)]
+    #[collections::ztracing::instrument(skip_all)]
     fn generate(&mut self, cx: &mut Context<Self>) {
         if self.is_static() {
             return;
@@ -638,7 +638,7 @@ impl GitBlame {
             let mut all_errors = Vec::new();
 
             for buffers in buffers_to_blame.chunks(4) {
-                let span = ztracing::debug_span!("for each chunk of buffers");
+                let span = collections::ztracing::debug_span!("for each chunk of buffers");
                 let _enter = span.enter();
                 let blame = cx.update(|cx| {
                     buffers

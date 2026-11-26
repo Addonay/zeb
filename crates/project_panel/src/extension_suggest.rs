@@ -3,7 +3,7 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
-use path::rel_path::RelPath;
+use util::path::rel_path::RelPath;
 
 const SUGGESTIONS_BY_EXTENSION_ID: &[(&str, &[&str])] = &[
     ("asciidoc", &["adoc", "asciidoc"]),
@@ -323,7 +323,7 @@ pub fn additional_suggestion_for_language(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use path::rel_path::rel_path;
+    use util::path::rel_path::rel_path;
 
     #[test]
     pub fn test_suggested_extension() {

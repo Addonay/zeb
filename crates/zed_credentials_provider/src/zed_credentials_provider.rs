@@ -8,7 +8,7 @@ use anyhow::Result;
 use credentials_provider::CredentialsProvider;
 use futures::FutureExt as _;
 use gpui::{App, AsyncApp, Global};
-use release_channel::ReleaseChannel;
+use paths::release_channel::ReleaseChannel;
 
 /// An environment variable whose presence indicates that the system keychain
 /// should be used in development.

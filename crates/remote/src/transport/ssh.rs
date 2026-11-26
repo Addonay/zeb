@@ -15,7 +15,7 @@ use futures::{
 use gpui::{App, AppContext as _, AsyncApp, Task};
 use parking_lot::Mutex;
 use paths::remote_server_dir_relative;
-use release_channel::{AppVersion, ReleaseChannel};
+use paths::release_channel::{AppVersion, ReleaseChannel};
 use rpc::proto::Envelope;
 use semver::Version;
 pub use settings_content::SshPortForwardOption;
@@ -178,7 +178,7 @@ struct SshSocket {
     /// Extra environment variables needed for the ssh process
     envs: HashMap<String, String>,
     #[cfg(windows)]
-    _proxy: askpass::PasswordProxy,
+    _proxy: util::askpass::PasswordProxy,
 }
 
 struct RemoteEnvironment {
@@ -807,7 +807,7 @@ impl SshRemoteConnection {
         delegate: Arc<dyn RemoteClientDelegate>,
         cx: &mut AsyncApp,
     ) -> Result<Self> {
-        use askpass::AskPassResult;
+        use util::askpass::AskPassResult;
 
         let temp_dir = tempfile::Builder::new()
             .prefix("zed-ssh-session")
@@ -825,7 +825,7 @@ impl SshRemoteConnection {
             let socket = SshSocket::new(connection_options, reused_path).await?;
             (socket, None)
         } else {
-            let askpass_delegate = askpass::AskPassDelegate::new_with_cancellation(cx, {
+            let askpass_delegate = util::askpass::AskPassDelegate::new_with_cancellation(cx, {
                 let delegate = delegate.clone();
                 move |prompt, tx, cancellation, cx| {
                     delegate.ask_password(prompt, tx, cancellation, cx)
@@ -833,7 +833,7 @@ impl SshRemoteConnection {
             });
 
             let mut askpass =
-                askpass::AskPassSession::new(cx.background_executor().clone(), askpass_delegate)
+                util::askpass::AskPassSession::new(cx.background_executor().clone(), askpass_delegate)
                     .await?;
 
             delegate.set_status(Some("Connecting"), cx);
@@ -889,7 +889,7 @@ impl SshRemoteConnection {
 
         #[cfg(windows)]
         let (socket, master_process_option) = {
-            let askpass_delegate = askpass::AskPassDelegate::new_with_cancellation(cx, {
+            let askpass_delegate = util::askpass::AskPassDelegate::new_with_cancellation(cx, {
                 let delegate = delegate.clone();
                 move |prompt, tx, cancellation, cx| {
                     delegate.ask_password(prompt, tx, cancellation, cx)
@@ -897,7 +897,7 @@ impl SshRemoteConnection {
             });
 
             let mut askpass =
-                askpass::AskPassSession::new(cx.background_executor().clone(), askpass_delegate)
+                util::askpass::AskPassSession::new(cx.background_executor().clone(), askpass_delegate)
                     .await?;
 
             delegate.set_status(Some("Connecting"), cx);
@@ -946,7 +946,7 @@ impl SshRemoteConnection {
                 connection_options,
                 askpass
                     .get_password()
-                    .or_else(|| askpass::EncryptedPassword::try_from("").ok())
+                    .or_else(|| util::askpass::EncryptedPassword::try_from("").ok())
                     .context("Failed to fetch askpass password")?,
                 cx.background_executor().clone(),
             )
@@ -1504,14 +1504,14 @@ impl SshSocket {
     #[cfg(windows)]
     async fn new(
         options: SshConnectionOptions,
-        password: askpass::EncryptedPassword,
+        password: util::askpass::EncryptedPassword,
         executor: gpui::BackgroundExecutor,
     ) -> Result<Self> {
         let mut envs = HashMap::default();
         let get_password =
             move |_| Task::ready(std::ops::ControlFlow::Continue(Ok(password.clone())));
 
-        let _proxy = askpass::PasswordProxy::new(Box::new(get_password), executor).await?;
+        let _proxy = util::askpass::PasswordProxy::new(Box::new(get_password), executor).await?;
         envs.insert("SSH_ASKPASS_REQUIRE".into(), "force".into());
         envs.insert(
             "SSH_ASKPASS".into(),

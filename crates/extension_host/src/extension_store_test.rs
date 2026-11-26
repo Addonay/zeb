@@ -35,9 +35,9 @@ use lsp::LanguageServerName;
 use node_runtime::NodeRuntime;
 use parking_lot::Mutex;
 use project::{DEFAULT_COMPLETION_CONTEXT, Project};
-use release_channel::AppVersion;
+use paths::release_channel::AppVersion;
 use remote::{ConnectionState, RemoteClient, RemoteClientEvent, RemoteConnectionOptions};
-use reqwest_client::ReqwestClient;
+use http_client::reqwest_client::ReqwestClient;
 use serde_json::json;
 use settings::SettingsStore;
 use std::{
@@ -56,7 +56,7 @@ use util::{rel_path::rel_path_buf, test::TempTree};
 #[cfg(test)]
 #[ctor::ctor(unsafe)]
 fn init_logger() {
-    zlog::init_test();
+    collections::zlog::init_test();
 }
 
 #[gpui::test]
@@ -1285,10 +1285,10 @@ fn init_test(cx: &mut TestAppContext) {
     cx.update(|cx| {
         let store = SettingsStore::test(cx);
         cx.set_global(store);
-        release_channel::init(semver::Version::new(0, 0, 0), cx);
+        paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         extension::init(cx);
         theme_settings::init(theme::LoadThemes::JustBase, cx);
-        gpui_tokio::init(cx);
+        gpui::gpui_tokio::init(cx);
     });
 }
 

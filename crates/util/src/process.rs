@@ -240,7 +240,7 @@ mod windows_tests {
 
     #[test]
     fn test_unmanaged_child_reports_unavailable_job_activity() {
-        let mut command = gpui_util::new_std_command("ping.exe");
+        let mut command = collections::gpui_util::new_std_command("ping.exe");
         command.args(["-n", "60", "127.0.0.1"]);
         let process = smol::process::Command::from(command)
             .stdin(Stdio::null())
@@ -271,7 +271,7 @@ mod windows_tests {
     fn test_job_tracks_grandchild_after_direct_child_exits() {
         let temp_dir = tempfile::tempdir().unwrap();
         let pid_file = temp_dir.path().join("grandchild_pid");
-        let mut command = gpui_util::new_std_command("powershell.exe");
+        let mut command = collections::gpui_util::new_std_command("powershell.exe");
         command.args(["-NoProfile", "-Command"]).arg(format!(
             "$p = Start-Process -FilePath ping.exe -ArgumentList @('-n','60','127.0.0.1') -PassThru -WindowStyle Hidden; \
              Set-Content -LiteralPath '{}' -Value $p.Id",

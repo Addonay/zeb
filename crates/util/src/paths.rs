@@ -14,10 +14,10 @@ use std::{
     sync::LazyLock,
 };
 
-use path::rel_path::RelPath;
-use path::rel_path::RelPathBuf;
+use crate::path::rel_path::RelPath;
+use crate::path::rel_path::RelPathBuf;
 
-pub use path::PathStyle;
+pub use crate::path::PathStyle;
 
 /// Returns the path to the user's home directory.
 ///
@@ -59,7 +59,7 @@ pub trait PathExt {
     where
         Self: From<&'a Path>,
     {
-        path::try_from_bytes::<Self>(bytes)
+        crate::path::try_from_bytes::<Self>(bytes)
     }
 
     /// Converts a local path to one that can be used inside of WSL.

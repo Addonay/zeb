@@ -26,7 +26,7 @@ use language::LanguageName;
 use lsp::LanguageServerName;
 use moka::sync::Cache;
 use node_runtime::NodeRuntime;
-use release_channel::ReleaseChannel;
+use paths::release_channel::ReleaseChannel;
 use semver::Version;
 use settings::Settings;
 use std::{
@@ -64,7 +64,7 @@ pub struct WasmExtension {
     pub manifest: Arc<ExtensionManifest>,
     pub work_dir: Arc<Path>,
     pub zed_api_version: Version,
-    _task: Arc<Task<Result<(), gpui_tokio::JoinError>>>,
+    _task: Arc<Task<Result<(), gpui::gpui_tokio::JoinError>>>,
 }
 
 impl Drop for WasmExtension {
@@ -721,11 +721,11 @@ impl WasmHost {
             // Run wasi-dependent operations on tokio.
             // wasmtime_wasi internally uses tokio for I/O operations.
             let (extension_task, manifest, work_dir, tx, zed_api_version) =
-                gpui_tokio::Tokio::spawn(cx, load_extension(zed_api_version, component)).await??;
+                gpui::gpui_tokio::Tokio::spawn(cx, load_extension(zed_api_version, component)).await??;
 
             // Run the extension message loop on tokio since extension
             // calls may invoke wasi functions that require a tokio runtime.
-            let task = Arc::new(gpui_tokio::Tokio::spawn(cx, extension_task));
+            let task = Arc::new(gpui::gpui_tokio::Tokio::spawn(cx, extension_task));
 
             Ok(WasmExtension {
                 manifest,
@@ -1046,9 +1046,9 @@ mod tests {
         cx.update(|cx| {
             let store = SettingsStore::test(cx);
             cx.set_global(store);
-            release_channel::init(semver::Version::new(0, 0, 0), cx);
+            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
             extension::init(cx);
-            gpui_tokio::init(cx);
+            gpui::gpui_tokio::init(cx);
         });
     }
 

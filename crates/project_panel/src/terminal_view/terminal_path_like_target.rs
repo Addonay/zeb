@@ -334,7 +334,7 @@ mod tests {
             None
         };
         ($cwd:literal) => {
-            Some($crate::terminal_view::terminal_view::PathBuf::from(path!($cwd)))
+            Some($crate::terminal_view::PathBuf::from(path!($cwd)))
         };
     }
 

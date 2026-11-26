@@ -4,7 +4,7 @@ use crate::{
 };
 use anyhow::{Context as _, Result};
 use collections::HashMap;
-use gpui_shared_string::SharedString;
+use gpui::gpui_shared_string::SharedString;
 use parking_lot::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use tree_sitter::Query;
@@ -782,7 +782,7 @@ impl Grammar {
             let value = overrides.get(name).cloned().unwrap_or_default();
             for server_name in &value.opt_into_language_servers {
                 if !scope_opt_in_language_servers.contains(server_name) {
-                    gpui_util::debug_panic!(
+                    collections::gpui_util::debug_panic!(
                         "Server {server_name:?} has been opted-in by scope {name:?} but has not been marked as an opt-in server"
                     );
                 }

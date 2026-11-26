@@ -12,8 +12,15 @@ workspace = true
 path = "src/fuzzy.rs"
 doctest = false
 
+
 [dependencies]
+collections.workspace = true
 gpui.workspace = true
-gpui_util.workspace = true
-path.workspace = true
 log.workspace = true
+nucleo.workspace = true
+parking_lot = { workspace = true, features = ["arc_lock", "send_guard"] }
+util.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+gpui = { workspace = true, features = ["test-support"] }

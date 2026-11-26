@@ -1470,7 +1470,7 @@ async fn test_windows_style_abs_path_trust_from_unix_client(cx: &mut TestAppCont
         let worktree = cx.update(|cx| {
             Worktree::remote(
                 1,
-                clock::ReplicaId::new(1),
+                text::clock::ReplicaId::new(1),
                 metadata,
                 client.clone(),
                 PathStyle::Windows,
