@@ -2,7 +2,6 @@ use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use collections::HashMap;
-use feature_flags::{DiffReviewFeatureFlag, FeatureFlagAppExt as _};
 use gpui::{
     AnyElement, App, AvailableSpace, ClickEvent, Context, DispatchPhase, Element, MouseButton,
     MouseClickEvent, MouseDownEvent, MouseMoveEvent, MousePressureEvent, MouseUpEvent,
@@ -112,8 +111,7 @@ impl EditorElement {
         }
 
         // Handle diff review indicator when gutter is hovered in diff mode
-        let show_diff_review =
-            editor.show_diff_review_button() && cx.has_flag::<DiffReviewFeatureFlag>();
+        let show_diff_review = editor.show_diff_review_button();
 
         let diff_review_indicator = if gutter_hovered && show_diff_review {
             let is_visible = editor

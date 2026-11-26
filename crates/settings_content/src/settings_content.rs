@@ -310,9 +310,6 @@ pub struct SettingsContent {
     /// Default: 5
     pub modeline_lines: Option<usize>,
 
-    /// Local overrides for feature flags, keyed by flag name.
-    pub feature_flags: Option<FeatureFlagsMap>,
-
     /// Settings for developer-oriented instrumentation tools (profilers,
     /// tracers, etc.) that can be toggled at runtime.
     pub instrumentation: Option<InstrumentationSettingsContent>,
@@ -341,42 +338,6 @@ pub struct PerformanceProfilerSettingsContent {
     pub enabled: Option<bool>,
 }
 
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize, MergeFrom)]
-#[serde(transparent)]
-pub struct FeatureFlagsMap(pub HashMap<String, String>);
-
-// A manual `JsonSchema` impl keeps this type's schema registered under a
-// unique name. The derived impl on a `#[serde(transparent)]` newtype around
-// `HashMap<String, String>` would inline to the map's own schema name (`Map_of_string`),
-// which is shared with every other `HashMap<String, String>` setting field in
-// `SettingsContent`. A named placeholder lets `json_schema_store` find and
-// replace just this field's schema at runtime without clobbering the others.
-impl JsonSchema for FeatureFlagsMap {
-    fn schema_name() -> std::borrow::Cow<'static, str> {
-        "FeatureFlagsMap".into()
-    }
-
-    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        schemars::json_schema!({
-            "type": "object",
-            "additionalProperties": { "type": "string" }
-        })
-    }
-}
-
-impl std::ops::Deref for FeatureFlagsMap {
-    type Target = HashMap<String, String>;
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl std::ops::DerefMut for FeatureFlagsMap {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
-    }
-}
-
 impl SettingsContent {
     pub fn languages_mut(&mut self) -> &mut HashMap<String, LanguageSettingsContent> {
         &mut self.project.all_languages.languages.0
@@ -392,7 +353,7 @@ fallible_options::flattened_deserialize!(SettingsContent {
         global_lsp_settings, image_viewer, markdown_preview, repl, helix_mode, hide_mouse,
         journal, log, line_indicator_format, outline_panel, project_panel,
         node, proxy, reduce_motion, server_url, credentials_url, session, terminal,
-        title_bar, vim_mode, which_key, vim, modeline_lines, feature_flags,
+        title_bar, vim_mode, which_key, vim, modeline_lines,
         instrumentation,
     },
     defaults: {},

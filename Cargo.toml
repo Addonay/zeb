@@ -17,8 +17,6 @@ members = [
     "crates/extension_api",
     "crates/extension_cli",
     "crates/extension_host",
-    "crates/feature_flags",
-    "crates/feature_flags_macros",
     "crates/file_content",
     "crates/file_icons",
     "crates/fs",
@@ -143,8 +141,6 @@ editor = { path = "crates/editor" }
 env_var = { path = "crates/env_var" }
 extension = { path = "crates/extension" }
 extension_host = { path = "crates/extension_host" }
-feature_flags = { path = "crates/feature_flags" }
-feature_flags_macros = { path = "crates/feature_flags_macros" }
 file_content = { path = "crates/file_content" }
 file_icons = { path = "crates/file_icons" }
 fs = { path = "crates/fs" }
@@ -540,7 +536,6 @@ debug = "full"
 # proc-macros start
 gpui_macros = { opt-level = 3 }
 derive_refineable = { opt-level = 3 }
-feature_flags_macros = { opt-level = 3 }
 settings_macros = { opt-level = 3 }
 sqlez_macros = { opt-level = 3, codegen-units = 1 }
 ui_macros = { opt-level = 3 }
@@ -561,7 +556,6 @@ serde_json = { opt-level = 3 }
 # Build single-source-file crates with cg=1 as it helps make `cargo build` of a whole workspace a bit faster
 assets = { codegen-units = 1 }
 collections = { codegen-units = 1 }
-feature_flags = { codegen-units = 1 }
 file_content = { codegen-units = 1 }
 file_icons = { codegen-units = 1 }
 json_schema_store = { codegen-units = 1 }

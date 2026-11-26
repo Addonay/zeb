@@ -97,7 +97,6 @@ use {
     anyhow::{Context as _, Result},
     assets::Assets,
     editor::display_map::DisplayRow,
-    feature_flags::FeatureFlagAppExt as _,
     git_ui::project_diff::ProjectDiff,
     gpui::{
         App, AppContext as _, Bounds, Entity, KeyBinding, Modifiers, VisualTestAppContext,
@@ -1226,12 +1225,6 @@ import { AiPaneTabContext } from 'context';
         cx.run_until_parked();
     }
 
-    // Test 1: Diff view with feature flag enabled
-    // Enable the feature flag
-    cx.update(|cx| {
-        cx.update_flags(true, vec!["diff-review".to_string()]);
-    });
-
     let workspace_window: WindowHandle<Workspace> = cx
         .update(|cx| {
             cx.open_window(
@@ -1280,12 +1273,6 @@ import { AiPaneTabContext } from 'context';
         update_baseline,
     )?;
 
-    // Test 2: Diff view with feature flag disabled
-    // Disable the feature flag
-    cx.update(|cx| {
-        cx.update_flags(false, vec![]);
-    });
-
     // Refresh window
     cx.update_window(workspace_window.into(), |_, window, _cx| {
         window.refresh();
@@ -1303,12 +1290,6 @@ import { AiPaneTabContext } from 'context';
         cx,
         update_baseline,
     )?;
-
-    // Test 3: Regular editor with flag enabled (should NOT show button)
-    // Re-enable the feature flag
-    cx.update(|cx| {
-        cx.update_flags(true, vec!["diff-review".to_string()]);
-    });
 
     // Create a new window with just a regular editor
     let regular_window: WindowHandle<Workspace> = cx

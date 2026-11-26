@@ -542,7 +542,6 @@ fn main() {
         #[cfg(target_os = "macos")]
         zed::move_to_applications::init(cx);
         project::Project::init(&client, cx);
-        feature_flags::FeatureFlagStore::init(cx);
 
         let _system_id = cx.foreground_executor().block_on(system_id).ok();
         let _installation_id = cx.foreground_executor().block_on(installation_id).ok();
