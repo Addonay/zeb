@@ -1,0 +1,20 @@
+[build]
+target-dir = "target/nightly-cranelift-mold"
+
+[unstable]
+codegen-backend = true
+
+[profile.dev]
+codegen-backend = "cranelift"
+
+# `zmij` (used by `serde_json` for float formatting) calls `_mm_mulhi_epu16`
+# (`llvm.x86.sse2.pmulhu.w`), which Cranelift panics on at runtime.
+[profile.dev.package.zmij]
+codegen-backend = "llvm"
+
+[profile.dev.package.serde_json]
+codegen-backend = "llvm"
+
+[target.x86_64-unknown-linux-gnu]
+linker = "clang"
+rustflags = ["-C", "linker-features=-lld", "-C", "link-arg=-fuse-ld=/usr/bin/mold"]
