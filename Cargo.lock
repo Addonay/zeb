@@ -4872,6 +4872,7 @@ dependencies = [
  "settings",
  "smol",
  "tempfile",
+ "text",
  "theme",
  "ui",
  "util",

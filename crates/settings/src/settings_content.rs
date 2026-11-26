@@ -1249,6 +1249,11 @@ pub struct NotebookSettingsContent {
     ///
     /// Default: false
     pub show_line_numbers: Option<bool>,
+    /// Whether to wrap long lines in notebook Markdown cells.
+    /// When false, Markdown cells scroll horizontally instead.
+    ///
+    /// Default: true
+    pub wrap_markdown: Option<bool>,
 }
 
 /// The settings for the image viewer.

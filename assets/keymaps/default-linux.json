@@ -817,6 +817,16 @@
     },
   },
   {
+    "context": "NotebookView > Editor && !menu",
+    "bindings": {
+      "shift-enter": "notebook::RunAndAdvance",
+      "ctrl-enter": "notebook::Run",
+      "alt-enter": "notebook::RunCellAndInsertBelow",
+      "ctrl-shift-enter": "notebook::RunAll",
+      "escape": "notebook::EnterCommandMode",
+    },
+  },
+  {
     "context": "GitPanel",
     "bindings": {
       "ctrl-g ctrl-g": "git::Fetch",

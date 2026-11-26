@@ -2435,6 +2435,8 @@
     "max_width": null,
     // Show line numbers inside code cells.
     "show_line_numbers": false,
+    // Wrap long lines in Markdown cells (false scrolls horizontally).
+    "wrap_markdown": true,
   },
   // REPL settings.
   "repl": {
