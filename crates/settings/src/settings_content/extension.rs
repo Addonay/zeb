@@ -3,7 +3,7 @@ use std::sync::Arc;
 use collections::HashMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use settings_macros::{MergeFrom, with_fallible_options};
+use zed_macros::{MergeFrom, with_fallible_options};
 use util::serde::default_true;
 
 #[with_fallible_options]

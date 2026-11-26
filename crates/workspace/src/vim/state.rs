@@ -9,7 +9,7 @@ use collections::HashMap;
 use crate::picker::command_palette_hooks::{CommandPaletteFilter, GlobalCommandPaletteInterceptor};
 use db::{
     sqlez::{domain::Domain, thread_safe_connection::ThreadSafeConnection},
-    sqlez_macros::sql,
+    zed_macros::sql,
 };
 use crate::editor::display_map::{is_invisible, replacement};
 use crate::editor::{Anchor, ClipboardSelection, Editor, MultiBuffer, ToPoint as EditorToPoint};

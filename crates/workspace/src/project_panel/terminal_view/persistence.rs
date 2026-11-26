@@ -12,7 +12,7 @@ use util::ResultExt as _;
 use db::{
     query,
     sqlez::{domain::Domain, statement::Statement, thread_safe_connection::ThreadSafeConnection},
-    sqlez_macros::sql,
+    zed_macros::sql,
 };
 use crate::{
     ItemHandle, ItemId, Member, Pane, PaneAxis, PaneGroup, SerializableItem as _, SplitDirection,

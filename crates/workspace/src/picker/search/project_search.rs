@@ -3567,7 +3567,7 @@ pub mod tests {
         SplicingVec, ThemeColorsContent, ThemeStyleContent,
     };
     use util::{path, paths::PathStyle, rel_path::rel_path};
-    use util_macros::perf;
+    use zed_macros::perf;
     use crate::{DeploySearch, MultiWorkspace, SaveIntent};
 
     #[test]

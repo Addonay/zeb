@@ -1,7 +1,7 @@
 use gpui::WindowButtonLayout;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
-use settings_macros::{MergeFrom, with_fallible_options};
+use zed_macros::{MergeFrom, with_fallible_options};
 
 /// The layout of window control buttons as represented by user settings.
 ///

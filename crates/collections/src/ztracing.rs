@@ -6,7 +6,7 @@ pub use tracing::{
 };
 
 #[cfg(not(any(ztracing, all(target_family = "wasm", feature = "web"))))]
-pub use ztracing_macro::instrument;
+pub use zed_macros::instrument;
 
 #[cfg(all(ztracing, not(target_family = "wasm")))]
 const MAX_CALLSTACK_DEPTH: u16 = 16;

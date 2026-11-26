@@ -138,7 +138,7 @@ default = ["font-kit", "wayland", "x11"]
 test-support = ["collections/test-support", "http_client/test-support", "wayland", "x11", "proptest", "dep:futures-concurrency", "dep:postage"]
 bench-support = []
 bench = ["bench-support"]
-inspector = ["gpui_macros/inspector"]
+inspector = ["zed_macros/inspector"]
 leak-detection = []
 font-kit = ["dep:font-kit"]
 wayland = ["ashpd/wayland", "calloop-wayland-source", "wayland-backend", "wayland-client", "wayland-cursor", "wayland-protocols", "wayland-protocols-plasma", "wayland-protocols-wlr", "filedescriptor", "xkbcommon/wayland", "open", "uuid/v5"]
@@ -161,13 +161,12 @@ chrono = { workspace = true, default-features = true, features = ["now"] }
 collections.workspace = true
 cosmic-text = "0.19.0"
 derive_more = { workspace = true, features = ["add", "add_assign", "mul", "mul_assign", "not"] }
-derive_refineable.workspace = true
+zed_macros.workspace = true
 etagere.workspace = true
 flume.workspace = true
 font-kit = { workspace = true, optional = true }
 futures.workspace = true
 futures-concurrency = { workspace = true, optional = true }
-gpui_macros.workspace = true
 hdrhistogram = { workspace = true, optional = true }
 heapless.workspace = true
 http_client.workspace = true
@@ -223,7 +222,7 @@ lyon_extra = "1.1.0"
 naga = { git = "https://github.com/gfx-rs/wgpu", rev = "cddb2f5d80dc0009b2ef6767635140cacf90a007", features = ["wgsl-in"] }
 postage = { workspace = true, features = ["blocking"] }
 rand = { workspace = true, default-features = true }
-util_macros.workspace = true
+zed_macros.workspace = true
 web-time.workspace = true
 
 [target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]

@@ -9,7 +9,7 @@ use gpui::Rgba;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use crate::settings_json::parse_json_with_comments;
-use settings_macros::{MergeFrom, with_fallible_options};
+use zed_macros::{MergeFrom, with_fallible_options};
 use util::serde::default_true;
 
 use crate::settings_content::{

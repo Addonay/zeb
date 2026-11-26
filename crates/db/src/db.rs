@@ -10,14 +10,14 @@ use gpui::{App, AppContext, Global};
 pub use indoc::indoc;
 pub use inventory;
 pub use paths::database_dir;
-pub use sqlez_macros;
+pub use zed_macros;
 pub use uuid;
 
 pub use paths::release_channel::RELEASE_CHANNEL;
 use paths::release_channel::ReleaseChannel;
 use crate::sqlez::domain::Migrator;
 use crate::sqlez::thread_safe_connection::ThreadSafeConnection;
-use sqlez_macros::sql;
+use zed_macros::sql;
 use std::fs::create_dir_all;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -297,7 +297,7 @@ mod tests {
     use std::thread;
 
     use crate::sqlez::domain::Domain;
-    use sqlez_macros::sql;
+    use zed_macros::sql;
 
     use crate::open_db;
 

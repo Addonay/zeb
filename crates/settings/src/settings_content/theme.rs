@@ -2,7 +2,7 @@ use collections::{HashMap, IndexMap};
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
-use settings_macros::{MergeFrom, with_fallible_options};
+use zed_macros::{MergeFrom, with_fallible_options};
 use std::{borrow::Cow, fmt::Display, ops::Deref, sync::Arc};
 
 use crate::settings_content::serialize_f32_with_two_decimal_places;

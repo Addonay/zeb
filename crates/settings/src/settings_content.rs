@@ -32,7 +32,7 @@ pub use workspace::*;
 use collections::{HashMap, IndexMap, IndexSet};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use settings_macros::{MergeFrom, with_fallible_options};
+use zed_macros::{MergeFrom, with_fallible_options};
 
 /// A non-negative size in pixels.
 ///

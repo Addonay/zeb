@@ -150,7 +150,7 @@ ui.workspace = true
 unicode-width.workspace = true
 unindent.workspace = true
 util = { workspace = true, features = ["test-support"] }
-util_macros.workspace = true
+zed_macros.workspace = true
 
 [target.'cfg(not(any(target_os = "macos", target_os = "windows")))'.dependencies]
 sys-locale.workspace = true

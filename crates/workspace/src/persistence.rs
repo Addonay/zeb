@@ -17,7 +17,7 @@ use db::{
     kvp::KeyValueStore,
     query,
     sqlez::{connection::Connection, domain::Domain},
-    sqlez_macros::sql,
+    zed_macros::sql,
 };
 use gpui::{Axis, Bounds, Task, WindowBounds, WindowId, point, size};
 use project::{

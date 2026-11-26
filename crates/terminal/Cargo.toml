@@ -47,4 +47,4 @@ vte.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
 rand.workspace = true
 settings = { workspace = true, features = ["test-support"] }
-util_macros.workspace = true
+zed_macros.workspace = true

@@ -10,28 +10,22 @@ members = [
     "crates/fuzzy",
     "crates/git",
     "crates/gpui",
-    "crates/gpui_macros",
+    "crates/zed_macros",
     "crates/http_client",
     "crates/icons",
     "crates/language",
     "crates/paths",
     "crates/project",
-    "crates/derive_refineable",
     "crates/remote_server",
     "crates/rpc",
     "crates/settings",
-    "crates/settings_macros",
-    "crates/sqlez_macros",
     "crates/terminal",
     "crates/text",
     "crates/theme",
     "crates/ui",
-    "crates/ui_macros",
     "crates/util",
-    "crates/util_macros",
     "crates/workspace",
     "crates/zed",
-    "crates/ztracing_macro",
 
     #
     # Extensions
@@ -61,12 +55,11 @@ edition = "2024"
 cli = { path = "crates/cli", default-features = false }
 collections = { path = "crates/collections", version = "0.1.0" }
 db = { path = "crates/db" }
-derive_refineable = { path = "crates/derive_refineable" }
+zed_macros = { path = "crates/zed_macros" }
 fs = { path = "crates/fs" }
 fuzzy = { path = "crates/fuzzy" }
 git = { path = "crates/git" }
 gpui = { path = "crates/gpui", default-features = false }
-gpui_macros = { path = "crates/gpui_macros" }
 http_client = { path = "crates/http_client" }
 icons = { path = "crates/icons" }
 language = { path = "crates/language" }
@@ -75,17 +68,12 @@ project = { path = "crates/project" }
 remote_server = { path = "crates/remote_server" }
 rpc = { path = "crates/rpc" }
 settings = { path = "crates/settings" }
-settings_macros = { path = "crates/settings_macros" }
-sqlez_macros = { path = "crates/sqlez_macros" }
 terminal = { path = "crates/terminal" }
 text = { path = "crates/text" }
 theme = { path = "crates/theme" }
 ui = { path = "crates/ui" }
-ui_macros = { path = "crates/ui_macros" }
 util = { path = "crates/util" }
-util_macros = { path = "crates/util_macros" }
 workspace = { path = "crates/workspace" }
-ztracing_macro = { path = "crates/ztracing_macro" }
 
 #
 # External crates
@@ -398,12 +386,7 @@ debug = "full"
 
 [profile.dev.package]
 # proc-macros start
-gpui_macros = { opt-level = 3 }
-derive_refineable = { opt-level = 3 }
-settings_macros = { opt-level = 3 }
-sqlez_macros = { opt-level = 3, codegen-units = 1 }
-ui_macros = { opt-level = 3 }
-util_macros = { opt-level = 3 }
+zed_macros = { opt-level = 3 }
 quote = { opt-level = 3 }
 syn = { opt-level = 3 }
 proc-macro2 = { opt-level = 3 }

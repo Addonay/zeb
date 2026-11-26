@@ -1605,7 +1605,7 @@ pub fn url_path_to_path(url_path: &str, path_style: PathStyle) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use util_macros::perf;
+    use zed_macros::perf;
 
     #[test]
     fn test_lenient_path_matcher() {

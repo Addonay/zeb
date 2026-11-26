@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use collections::{HashMap, HashSet};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use settings_macros::{MergeFrom, with_fallible_options};
+use zed_macros::{MergeFrom, with_fallible_options};
 
 use crate::settings_content::{FontFamilyName, FontFeaturesContent, FontSize, FontWeightContent};
 

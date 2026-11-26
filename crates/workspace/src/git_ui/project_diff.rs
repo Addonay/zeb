@@ -604,7 +604,7 @@ pub(crate) mod persistence {
     use anyhow::Context as _;
     use db::{
         sqlez::{domain::Domain, thread_safe_connection::ThreadSafeConnection},
-        sqlez_macros::sql,
+        zed_macros::sql,
     };
     use project::git_store::diff_buffer_list::DiffBase;
     use crate::{ItemId, WorkspaceDb, WorkspaceId};

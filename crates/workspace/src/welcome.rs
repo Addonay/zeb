@@ -545,7 +545,7 @@ mod persistence {
     use db::{
         query,
         sqlez::{domain::Domain, thread_safe_connection::ThreadSafeConnection},
-        sqlez_macros::sql,
+        zed_macros::sql,
     };
 
     pub struct WelcomePagesDb(ThreadSafeConnection);

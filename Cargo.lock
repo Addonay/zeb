@@ -1256,7 +1256,7 @@ dependencies = [
  "tracing-subscriber",
  "tracing-tracy",
  "tracy-client",
- "ztracing_macro",
+ "zed_macros",
 ]
 
 [[package]]
@@ -1820,12 +1820,12 @@ dependencies = [
  "parking_lot",
  "paths",
  "pollster 0.4.0",
- "sqlez_macros",
  "sqlformat",
  "tempfile",
  "thread_local",
  "util",
  "uuid",
+ "zed_macros",
 ]
 
 [[package]]
@@ -1873,15 +1873,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "rustc_version",
- "syn 2.0.117",
-]
-
-[[package]]
-name = "derive_refineable"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "quote",
  "syn 2.0.117",
 ]
 
@@ -3031,7 +3022,6 @@ dependencies = [
  "cosmic-text",
  "criterion",
  "derive_more",
- "derive_refineable",
  "dioxus-cli-config",
  "dioxus-devtools-types",
  "env_logger 0.11.8",
@@ -3040,7 +3030,6 @@ dependencies = [
  "flume",
  "futures 0.3.34",
  "futures-concurrency",
- "gpui_macros",
  "hdrhistogram",
  "heapless",
  "http_client",
@@ -3090,7 +3079,6 @@ dependencies = [
  "unicode-segmentation",
  "url",
  "usvg",
- "util_macros",
  "uuid",
  "waker-fn",
  "wayland-backend",
@@ -3105,17 +3093,7 @@ dependencies = [
  "xkbcommon",
  "zed-font-kit",
  "zed-xim",
-]
-
-[[package]]
-name = "gpui_macros"
-version = "0.1.0"
-dependencies = [
- "gpui",
- "heck 0.5.0",
- "proc-macro2",
- "quote",
- "syn 2.0.117",
+ "zed_macros",
 ]
 
 [[package]]
@@ -7623,7 +7601,6 @@ dependencies = [
  "serde_json",
  "serde_json_lenient",
  "serde_path_to_error",
- "settings_macros",
  "smallvec",
  "streaming-iterator",
  "strum",
@@ -7631,14 +7608,7 @@ dependencies = [
  "tree-sitter-json",
  "unindent",
  "util",
-]
-
-[[package]]
-name = "settings_macros"
-version = "0.1.0"
-dependencies = [
- "quote",
- "syn 2.0.117",
+ "zed_macros",
 ]
 
 [[package]]
@@ -7909,14 +7879,6 @@ checksum = "d91ed6c858b01f942cd56b37a94b3e0a1798290327d1236e4d9cf4eaca44d29d"
 dependencies = [
  "base64ct",
  "der",
-]
-
-[[package]]
-name = "sqlez_macros"
-version = "0.1.0"
-dependencies = [
- "sqlformat",
- "syn 2.0.117",
 ]
 
 [[package]]
@@ -8361,8 +8323,8 @@ dependencies = [
  "url",
  "urlencoding",
  "util",
- "util_macros",
  "vte",
+ "zed_macros",
 ]
 
 [[package]]
@@ -9164,7 +9126,6 @@ dependencies = [
  "collections",
  "documented",
  "gpui",
- "gpui_macros",
  "icons",
  "inventory",
  "itertools 0.14.0",
@@ -9176,18 +9137,9 @@ dependencies = [
  "smallvec",
  "strum",
  "theme",
- "ui_macros",
  "util",
  "web-time",
-]
-
-[[package]]
-name = "ui_macros"
-version = "0.1.0"
-dependencies = [
- "quote",
- "syn 2.0.117",
- "ui",
+ "zed_macros",
 ]
 
 [[package]]
@@ -9377,18 +9329,10 @@ dependencies = [
  "tempfile",
  "unicase",
  "url",
- "util_macros",
  "walkdir",
  "which",
+ "zed_macros",
  "zeroize",
-]
-
-[[package]]
-name = "util_macros"
-version = "0.1.0"
-dependencies = [
- "quote",
- "syn 2.0.117",
 ]
 
 [[package]]
@@ -11467,11 +11411,11 @@ dependencies = [
  "url",
  "urlencoding",
  "util",
- "util_macros",
  "uuid",
  "walkdir",
  "which",
  "yaml-rust2",
+ "zed_macros",
  "zeroize",
 ]
 
@@ -11900,6 +11844,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "zed_macros"
+version = "0.1.0"
+dependencies = [
+ "heck 0.5.0",
+ "proc-macro2",
+ "quote",
+ "sqlformat",
+ "syn 2.0.117",
+]
+
+[[package]]
 name = "zed_proto"
 version = "0.3.4"
 dependencies = [
@@ -12041,10 +11996,6 @@ dependencies = [
  "cc",
  "pkg-config",
 ]
-
-[[package]]
-name = "ztracing_macro"
-version = "0.1.0"
 
 [[package]]
 name = "zune-core"

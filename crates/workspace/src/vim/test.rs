@@ -40,7 +40,7 @@ use crate::vim::{
     state::Mode,
 };
 
-use util_macros::perf;
+use zed_macros::perf;
 
 #[perf]
 #[gpui::test]

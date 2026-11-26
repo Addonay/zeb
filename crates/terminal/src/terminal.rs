@@ -6256,7 +6256,7 @@ mod tests {
         use super::{super::*, init_terminal_test_with_window};
         use gpui::{ScrollDelta, ScrollEvent, TestAppContext, VisualContext, point};
         use util::default;
-        use util_macros::perf;
+        use zed_macros::perf;
 
         #[perf]
         #[gpui::test]

@@ -13,7 +13,7 @@ mod settings_file;
 mod settings_store;
 mod vscode_import;
 
-pub use settings_macros::RegisterSetting;
+pub use zed_macros::RegisterSetting;
 
 pub use crate::settings_content::{fallible_options, merge_from};
 

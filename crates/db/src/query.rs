@@ -4,7 +4,7 @@ macro_rules! query {
         $vis fn $id(&self) -> $crate::anyhow::Result<()> {
             use $crate::anyhow::Context;
 
-            let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+            let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
             self.exec(sql_stmt)?().context(::std::format!(
                 "Error in {}, exec failed to execute or parse for: {}",
@@ -18,7 +18,7 @@ macro_rules! query {
             use $crate::anyhow::Context;
 
             self.write(|connection| {
-                let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+                let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
                 connection.exec(sql_stmt)?().context(::std::format!(
                     "Error in {}, exec failed to execute or parse for: {}",
@@ -32,7 +32,7 @@ macro_rules! query {
         $vis fn $id(&self, $($arg: $arg_type),+) -> $crate::anyhow::Result<()> {
             use $crate::anyhow::Context;
 
-            let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+            let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
             self.exec_bound::<($($arg_type),+)>(sql_stmt)?(($($arg),+))
                 .context(::std::format!(
@@ -47,7 +47,7 @@ macro_rules! query {
             use $crate::anyhow::Context;
 
             self.write(move |connection| {
-                let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+                let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
                 connection.exec_bound::<$arg_type>(sql_stmt)?($arg)
                     .context(::std::format!(
@@ -63,7 +63,7 @@ macro_rules! query {
             use $crate::anyhow::Context;
 
             self.write(move |connection| {
-                let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+                let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
                 connection.exec_bound::<($($arg_type),+)>(sql_stmt)?(($($arg),+))
                     .context(::std::format!(
@@ -78,7 +78,7 @@ macro_rules! query {
         $vis fn $id(&self) -> $crate::anyhow::Result<Vec<$return_type>> {
             use $crate::anyhow::Context;
 
-            let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+            let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
             self.select::<$return_type>(sql_stmt)?()
                 .context(::std::format!(
@@ -93,7 +93,7 @@ macro_rules! query {
             use $crate::anyhow::Context;
 
             self.write(|connection| {
-                let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+                let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
                 connection.select::<$return_type>(sql_stmt)?()
                     .context(::std::format!(
@@ -108,7 +108,7 @@ macro_rules! query {
         $vis fn $id(&self, $($arg: $arg_type),+) -> $crate::anyhow::Result<Vec<$return_type>> {
             use $crate::anyhow::Context;
 
-            let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+            let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
             self.select_bound::<($($arg_type),+), $return_type>(sql_stmt)?(($($arg),+))
                 .context(::std::format!(
@@ -123,7 +123,7 @@ macro_rules! query {
             use $crate::anyhow::Context;
 
             self.write(|connection| {
-                let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+                let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
                 connection.select_bound::<($($arg_type),+), $return_type>(sql_stmt)?(($($arg),+))
                     .context(::std::format!(
@@ -138,7 +138,7 @@ macro_rules! query {
         $vis fn $id(&self) -> $crate::anyhow::Result<Option<$return_type>> {
             use $crate::anyhow::Context;
 
-            let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+            let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
             self.select_row::<$return_type>(sql_stmt)?()
                 .context(::std::format!(
@@ -153,7 +153,7 @@ macro_rules! query {
             use $crate::anyhow::Context;
 
             self.write(|connection| {
-                let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+                let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
                 connection.select_row::<$return_type>(sql_stmt)?()
                     .context(::std::format!(
@@ -168,7 +168,7 @@ macro_rules! query {
         $vis fn $id(&self, $arg: $arg_type) -> $crate::anyhow::Result<Option<$return_type>>  {
             use $crate::anyhow::Context;
 
-            let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+            let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
             self.select_row_bound::<$arg_type, $return_type>(sql_stmt)?($arg)
                 .context(::std::format!(
@@ -183,7 +183,7 @@ macro_rules! query {
         $vis fn $id(&self, $($arg: $arg_type),+) -> $crate::anyhow::Result<Option<$return_type>>  {
             use $crate::anyhow::Context;
 
-            let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+            let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
             self.select_row_bound::<($($arg_type),+), $return_type>(sql_stmt)?(($($arg),+))
                 .context(::std::format!(
@@ -200,7 +200,7 @@ macro_rules! query {
 
 
             self.write(move |connection| {
-                let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+                let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
                 connection.select_row_bound::<($($arg_type),+), $return_type>(sql_stmt)?(($($arg),+))
                     .context(::std::format!(
@@ -215,7 +215,7 @@ macro_rules! query {
         $vis fn $id(&self) ->  $crate::anyhow::Result<$return_type>  {
             use $crate::anyhow::Context;
 
-            let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+            let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
             self.select_row::<$return_type>(sql_stmt)?()
                 .context(::std::format!(
@@ -235,7 +235,7 @@ macro_rules! query {
             use $crate::anyhow::Context;
 
             self.write(|connection| {
-                let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+                let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
                 connection.select_row::<$return_type>(sql_stmt)?()
                     .context(::std::format!(
@@ -255,7 +255,7 @@ macro_rules! query {
         pub fn $id(&self, $arg: $arg_type) ->  $crate::anyhow::Result<$return_type>  {
             use $crate::anyhow::Context;
 
-            let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+            let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
             self.select_row_bound::<$arg_type, $return_type>(sql_stmt)?($arg)
                 .context(::std::format!(
@@ -274,7 +274,7 @@ macro_rules! query {
         $vis fn $id(&self, $($arg: $arg_type),+) ->  $crate::anyhow::Result<$return_type>  {
             use $crate::anyhow::Context;
 
-            let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+            let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
             self.select_row_bound::<($($arg_type),+), $return_type>(sql_stmt)?(($($arg),+))
                 .context(::std::format!(
@@ -295,7 +295,7 @@ macro_rules! query {
 
 
             self.write(|connection| {
-                let sql_stmt = $crate::sqlez_macros::sql!($($sql)+);
+                let sql_stmt = $crate::zed_macros::sql!($($sql)+);
 
                 connection.select_row_bound::<($($arg_type),+), $return_type>(sql_stmt)?(($($arg),+))
                     .context(::std::format!(

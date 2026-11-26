@@ -1928,7 +1928,7 @@ mod tests {
     use project::{FakeFs, Project};
     use settings::{SearchSettingsContent, SettingsStore};
     use unindent::Unindent as _;
-    use util_macros::perf;
+    use zed_macros::perf;
     #[cfg(target_os = "macos")]
     use crate::{AppState, Workspace};
     use crate::{

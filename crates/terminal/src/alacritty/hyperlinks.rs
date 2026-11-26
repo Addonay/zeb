@@ -1177,7 +1177,7 @@ mod tests {
             };
             use settings::{self, Settings, SettingsContent};
             use std::{cell::RefCell, rc::Rc};
-            use util_macros::perf;
+            use zed_macros::perf;
 
             fn build_test_term(
                 line: &str,

@@ -3,7 +3,7 @@ use std::{borrow::Cow, num::NonZeroU32};
 use collections::{HashMap, HashSet};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use settings_macros::{MergeFrom, with_fallible_options};
+use zed_macros::{MergeFrom, with_fallible_options};
 use std::sync::Arc;
 
 use crate::settings_content::{

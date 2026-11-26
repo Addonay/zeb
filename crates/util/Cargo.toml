@@ -18,7 +18,7 @@ doctest = true
 [features]
 default = ["serde"]
 serde = []
-test-support = ["rand", "util_macros"]
+test-support = ["rand", "zed_macros"]
 debug-embed = ["rust-embed/debug-embed"]
 
 [dependencies]
@@ -42,14 +42,14 @@ smol.workspace = true
 tempfile = { workspace = true, optional = true }
 unicase.workspace = true
 url.workspace = true
-util_macros = { workspace = true, optional = true }
+zed_macros = { workspace = true, optional = true }
 zeroize.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
 rand.workspace = true
 tempfile.workspace = true
-util_macros.workspace = true
+zed_macros.workspace = true
 
 [target.'cfg(any(unix, not(target_family = "wasm")))'.dependencies]
 log.workspace = true

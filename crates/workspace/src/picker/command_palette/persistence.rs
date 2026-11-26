@@ -5,7 +5,7 @@ use db::{
         bindable::Column, domain::Domain, statement::Statement,
         thread_safe_connection::ThreadSafeConnection,
     },
-    sqlez_macros::sql,
+    zed_macros::sql,
 };
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;

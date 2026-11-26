@@ -52,7 +52,7 @@ pub use crate::path::PathExt;
 pub use crate::path::rel_path;
 
 #[cfg(any(test, feature = "test-support"))]
-pub use util_macros::{line_endings, path, uri};
+pub use zed_macros::{line_endings, path, uri};
 
 #[cfg(not(target_family = "wasm"))]
 pub use self::shell::{

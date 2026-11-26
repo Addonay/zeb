@@ -3944,7 +3944,7 @@ impl SerializableItem for KeymapEditor {
 }
 
 mod persistence {
-    use db::{query, sqlez::domain::Domain, sqlez_macros::sql};
+    use db::{query, sqlez::domain::Domain, zed_macros::sql};
     use crate::WorkspaceDb;
 
     pub struct KeybindingEditorDb(db::sqlez::thread_safe_connection::ThreadSafeConnection);

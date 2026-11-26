@@ -19,7 +19,6 @@ use syn::{
 ///     field2: SomeOtherSettings,
 /// }
 /// ```
-#[proc_macro_derive(MergeFrom)]
 pub fn derive_merge_from(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
 
@@ -82,7 +81,6 @@ pub fn derive_merge_from(input: TokenStream) -> TokenStream {
 
 /// Registers the setting type with the SettingsStore. Note that you need to
 /// have `gpui` in your dependencies for this to work.
-#[proc_macro_derive(RegisterSetting)]
 pub fn derive_register_setting(input: TokenStream) -> TokenStream {
     let input = syn::parse_macro_input!(input as DeriveInput);
     let type_name = &input.ident;
@@ -106,7 +104,6 @@ pub fn derive_register_setting(input: TokenStream) -> TokenStream {
 
 // Adds serde attributes to each field with type Option<T>:
 // #serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "settings::deserialize_fallible")
-#[proc_macro_attribute]
 pub fn with_fallible_options(_args: TokenStream, input: TokenStream) -> TokenStream {
     fn apply_on_fields(fields: &mut Fields) {
         match fields {

@@ -166,7 +166,7 @@ fn recover_deserialization_error(recover: &mut dyn FnMut(&mut dyn FnMut(&dyn Dis
 #[cfg(test)]
 mod tests {
     use serde::Deserialize;
-    use settings_macros::with_fallible_options;
+    use zed_macros::with_fallible_options;
 
     use crate::settings_content::ParseStatus;
 

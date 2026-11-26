@@ -6,7 +6,7 @@ use db::{
         domain::Domain,
         statement::Statement,
     },
-    sqlez_macros::sql,
+    zed_macros::sql,
 };
 use fs::MTime;
 use itertools::Itertools as _;

@@ -112,7 +112,7 @@ pub mod _accessibility;
 #[cfg(doc)]
 pub mod _ownership_and_data_flow;
 
-/// Do not touch, here be dragons for use by gpui_macros and such.
+/// Do not touch, here be dragons for use by zed_macros and such.
 #[doc(hidden)]
 pub mod private {
     pub use anyhow;
@@ -139,7 +139,7 @@ pub use executor::*;
 pub use geometry::*;
 pub use gestures::*;
 pub use global::*;
-pub use gpui_macros::{
+pub use zed_macros::{
     AppContext, IntoElement, Render, VisualContext, bench, property_test, register_action, test,
 };
 pub use crate::gpui_shared_string::*;

@@ -5,7 +5,7 @@ use collections::HashMap;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use settings_macros::MergeFrom;
+use zed_macros::MergeFrom;
 
 /// The value of an entry in `command_aliases`, either a registered action name
 /// or an arbitrary string, for example, a vim command like `"w"` or `"wq"`.

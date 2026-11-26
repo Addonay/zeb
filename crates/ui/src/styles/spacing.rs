@@ -1,8 +1,8 @@
 use gpui::{App, Pixels, Rems, px, rems};
 use theme::UiDensity;
-use ui_macros::derive_dynamic_spacing;
+use zed_macros::derive_dynamic_spacing;
 
-// Derives [DynamicSpacing]. See [ui_macros::derive_dynamic_spacing].
+// Derives [DynamicSpacing]. See [zed_macros::derive_dynamic_spacing].
 //
 // There are 3 UI density settings: Compact, Default, and Comfortable.
 //

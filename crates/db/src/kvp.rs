@@ -1,6 +1,6 @@
 use anyhow::Context as _;
 use gpui::App;
-use sqlez_macros::sql;
+use zed_macros::sql;
 use util::ResultExt as _;
 
 use crate::{

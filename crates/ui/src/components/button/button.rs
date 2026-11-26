@@ -1,6 +1,6 @@
 use crate::component_prelude::*;
 use gpui::{AnyElement, AnyView, DefiniteLength};
-use ui_macros::RegisterComponent;
+use zed_macros::RegisterComponent;
 
 use crate::traits::animation_ext::CommonAnimationExt;
 use crate::{ButtonCommon, ButtonLike, ButtonSize, ButtonStyle, Icon, Label};

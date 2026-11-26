@@ -31,7 +31,7 @@ rayon.workspace = true
 rustc-hash.workspace = true
 tracing.workspace = true
 tracing-subscriber = { workspace = true, optional = true }
-ztracing_macro.workspace = true
+zed_macros.workspace = true
 
 [dev-dependencies]
 ctor.workspace = true
