@@ -68,7 +68,7 @@ impl RenderOnce for Navigable {
             .on_action({
                 let children = self.selectable_children.clone();
 
-                move |_: &menu::SelectNext, window, cx| {
+                move |_: &crate::menu::SelectNext, window, cx| {
                     let target = Self::find_focused(&children, window, cx)
                         .and_then(|index| {
                             index.checked_add(1).filter(|index| *index < children.len())
@@ -84,7 +84,7 @@ impl RenderOnce for Navigable {
             })
             .on_action({
                 let children = self.selectable_children;
-                move |_: &menu::SelectPrevious, window, cx| {
+                move |_: &crate::menu::SelectPrevious, window, cx| {
                     let target = Self::find_focused(&children, window, cx)
                         .and_then(|index| index.checked_sub(1))
                         .or(children.len().checked_sub(1));

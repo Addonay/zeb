@@ -13,10 +13,10 @@ path = "src/ui_macros.rs"
 proc-macro = true
 test = false
 
+
 [dependencies]
 quote.workspace = true
 syn = { workspace = true, features = ["derive", "parsing", "printing"] }
 
 [dev-dependencies]
-component.workspace = true
 ui.workspace = true

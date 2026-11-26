@@ -16,16 +16,16 @@ use language::{
     Buffer, ContextLocation, ContextProvider, File, Language, LanguageToolchainStore, Location,
     language_settings::LanguageSettings,
 };
-use lsp::{LanguageServerId, LanguageServerName};
+use language::lsp::{LanguageServerId, LanguageServerName};
 use paths::{debug_task_file_name, task_file_name};
 use settings::{InvalidSettingsError, parse_json_with_comments};
-use task::{
+use language::task::{
     DebugScenario, ResolvedTask, SharedTaskContext, TaskContext, TaskHook, TaskId, TaskTemplate,
     TaskTemplates, TaskVariables, VariableName,
 };
 use text::{BufferId, Point, ToPoint};
 use util::{NumericPrefixWithSuffix, ResultExt as _, post_inc, rel_path::RelPath};
-use worktree::WorktreeId;
+use crate::worktree::WorktreeId;
 
 use crate::{git_store::GitStore, task_store::TaskSettingsLocation, worktree_store::WorktreeStore};
 
@@ -349,8 +349,8 @@ impl Inventory {
     pub fn list_debug_scenarios(
         &self,
         task_contexts: &TaskContexts,
-        lsp_tasks: Vec<(TaskSourceKind, task::ResolvedTask)>,
-        current_resolved_tasks: Vec<(TaskSourceKind, task::ResolvedTask)>,
+        lsp_tasks: Vec<(TaskSourceKind, language::task::ResolvedTask)>,
+        current_resolved_tasks: Vec<(TaskSourceKind, language::task::ResolvedTask)>,
         add_current_language_tasks: bool,
         cx: &mut App,
     ) -> Task<(

@@ -9,7 +9,7 @@ use futures::{
 };
 use gpui::{AppContext as _, AsyncApp, Context, Entity, Task};
 use language::{Anchor, Buffer};
-use lsp::LanguageServerId;
+use language::lsp::LanguageServerId;
 use rpc::{TypedEnvelope, proto};
 use settings::Settings as _;
 use std::time::Duration;
@@ -454,7 +454,7 @@ impl LspStore {
             .spawn({
                 async move |lsp_store, cx| {
                     let response = server
-                        .request::<lsp::request::CodeLensResolve>(lens, request_timeout)
+                        .request::<language::lsp::request::CodeLensResolve>(lens, request_timeout)
                         .await
                         .into_response();
                     lsp_store

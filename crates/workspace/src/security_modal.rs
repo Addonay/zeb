@@ -16,14 +16,14 @@ use project::{
     trusted_worktrees::{PathTrust, TrustedWorktrees},
     worktree_store::WorktreeStore,
 };
-use remote::RemoteConnectionIdentity;
+use project::remote::RemoteConnectionIdentity;
 use smallvec::SmallVec;
 use theme::ActiveTheme;
 use ui::{
     AlertModal, Checkbox, FluentBuilder, KeyBinding, ListBulletItem, ToggleState, WithScrollbar,
     prelude::*,
 };
-use ui_input::InputField;
+use ui::ui_input::InputField;
 
 use util::{ResultExt, paths::PathStyle};
 
@@ -117,7 +117,7 @@ impl Render for SecurityModal {
             .width(rems(40.))
             .key_context("SecurityModal")
             .track_focus(&self.focus_handle(cx))
-            .on_action(cx.listener(|this, _: &menu::Confirm, _window, cx| {
+            .on_action(cx.listener(|this, _: &ui::menu::Confirm, _window, cx| {
                 this.trust_and_dismiss(cx);
             }))
             .on_action(cx.listener(|security_modal, _: &ToggleWorktreeSecurity, _window, cx| {
@@ -290,7 +290,7 @@ impl Render for SecurityModal {
                             .style(ButtonStyle::Filled)
                             .layer(ui::ElevationIndex::ModalSurface)
                             .key_binding(
-                                KeyBinding::for_action(&menu::Confirm, cx)
+                                KeyBinding::for_action(&ui::menu::Confirm, cx)
                                     .map(|kb| kb.size(rems_from_px(12_f32))),
                             )
                             .on_click(cx.listener(move |security_modal, _, _, cx| {
@@ -596,7 +596,7 @@ fn remote_host_label(remote_host: &RemoteConnectionIdentity<'_>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use remote::{RemoteConnectionOptions, SshConnectionOptions};
+    use project::remote::{RemoteConnectionOptions, SshConnectionOptions};
 
     #[test]
     fn accepts_ancestor_or_equal() {

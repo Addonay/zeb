@@ -7,7 +7,7 @@ use gpui::{
     actions,
 };
 use language::Buffer;
-use picker::{MatchLocation, Picker, PickerDelegate, PreviewUpdate};
+use workspace::picker::{MatchLocation, Picker, PickerDelegate, PreviewUpdate};
 use project::Project;
 use project::bookmark_store::{BookmarkStore, ProjectBookmark};
 use ui::{HighlightedLabel, ListItem, ListItemSpacing, prelude::*};
@@ -32,7 +32,7 @@ pub fn init(cx: &mut App) {
                 workspace.toggle_modal(window, cx, move |window, cx| {
                     let delegate =
                         ProjectBookmarksDelegate::new(workspace_handle, project.clone(), cx);
-                    let preview = picker::picker_preview::editor_preview(project, window, cx);
+                    let preview = workspace::picker::picker_preview::editor_preview(project, window, cx);
                     Picker::uniform_list_with_preview(delegate, preview, window, cx)
                         .reopenable(false, cx)
                 })
@@ -130,7 +130,7 @@ impl PickerDelegate for ProjectBookmarksDelegate {
         &mut self,
         match_index: usize,
         _window: &mut Window,
-        _cx: &mut Context<picker::Picker<Self>>,
+        _cx: &mut Context<workspace::picker::Picker<Self>>,
     ) {
         self.selected_match_index = match_index;
     }
@@ -143,7 +143,7 @@ impl PickerDelegate for ProjectBookmarksDelegate {
         &mut self,
         query: String,
         window: &mut Window,
-        cx: &mut Context<picker::Picker<Self>>,
+        cx: &mut Context<workspace::picker::Picker<Self>>,
     ) -> Task<()> {
         let bookmarks = self.bookmarks.clone();
 
@@ -211,7 +211,7 @@ impl PickerDelegate for ProjectBookmarksDelegate {
         &mut self,
         secondary: bool,
         window: &mut Window,
-        cx: &mut Context<picker::Picker<Self>>,
+        cx: &mut Context<workspace::picker::Picker<Self>>,
     ) {
         let Some(workspace) = self.workspace.upgrade() else {
             return;
@@ -221,7 +221,7 @@ impl PickerDelegate for ProjectBookmarksDelegate {
         };
 
         let editor = workspace.update(cx, |workspace, cx| {
-            workspace.open_project_item::<editor::Editor>(
+            workspace.open_project_item::<workspace::editor::Editor>(
                 None,
                 selected_bookmark.buffer.clone(),
                 true,
@@ -246,14 +246,14 @@ impl PickerDelegate for ProjectBookmarksDelegate {
         cx.emit(DismissEvent);
     }
 
-    fn dismissed(&mut self, _window: &mut Window, _cx: &mut Context<picker::Picker<Self>>) {}
+    fn dismissed(&mut self, _window: &mut Window, _cx: &mut Context<workspace::picker::Picker<Self>>) {}
 
     fn render_match(
         &self,
         match_index: usize,
         selected: bool,
         _window: &mut Window,
-        _cx: &mut Context<picker::Picker<Self>>,
+        _cx: &mut Context<workspace::picker::Picker<Self>>,
     ) -> Option<Self::ListItem> {
         let bookmark_match = self.matches.get(match_index)?;
         let (bookmark_label, full_path_label) = self.labels_for_match(bookmark_match);
@@ -304,9 +304,9 @@ impl PickerDelegate for ProjectBookmarksDelegate {
 mod tests {
     use super::*;
 
-    use editor::Editor;
+    use workspace::editor::Editor;
     use gpui::{Entity, TestAppContext, VisualTestContext};
-    use menu::{Confirm, SecondaryConfirm};
+    use ui::menu::{Confirm, SecondaryConfirm};
     use project::{ProjectPath, bookmark_store::SerializedBookmark};
     use serde_json::json;
     use std::path::PathBuf;
@@ -505,7 +505,7 @@ mod tests {
             display_paths(&picker, cx),
             HashSet::from([PathBuf::from("shared.txt")])
         );
-        cx.dispatch_action(menu::Cancel);
+        cx.dispatch_action(ui::menu::Cancel);
         cx.run_until_parked();
         drop(picker);
 
@@ -613,9 +613,9 @@ mod tests {
         collections::zlog::init_test();
         cx.update(|cx| {
             let state = AppState::test(cx);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
             super::init(cx);
-            editor::init(cx);
+            workspace::editor::init(cx);
             state
         })
     }

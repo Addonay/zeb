@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
 use gpui::{Hsla, Rgba};
-use lsp::{CompletionItem, Documentation};
+use language::lsp::{CompletionItem, Documentation};
 use regex::{Regex, RegexBuilder};
 
 const HEX: &str = r#"(#(?:[\da-fA-F]{3}){1,2})"#;

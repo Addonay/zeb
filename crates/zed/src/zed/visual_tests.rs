@@ -51,26 +51,26 @@ pub fn init_visual_test(cx: &mut VisualTestAppContext) -> Arc<AppState> {
         let app_state = AppState::test(cx);
 
         gpui::gpui_tokio::init(cx);
-        theme_settings::init(theme::LoadThemes::JustBase, cx);
+        theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         audio::init(cx);
         workspace::init(app_state.clone(), cx);
         paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
-        picker::command_palette::init(cx);
-        editor::init(cx);
-        project_panel::init(cx);
-        project_panel::outline_panel::init(cx);
-        project_panel::terminal_view::init(cx);
+        workspace::picker::command_palette::init(cx);
+        workspace::editor::init(cx);
+        workspace::project_panel::init(cx);
+        workspace::project_panel::outline_panel::init(cx);
+        workspace::project_panel::terminal_view::init(cx);
         crate::image_viewer::init(cx);
-        picker::search::init(cx);
+        workspace::picker::search::init(cx);
         crate::lsp_locations::init(cx);
         cx.set_global(workspace::PaneSearchBarCallbacks {
             setup_search_bar: |languages, toolbar, window, cx| {
-                let search_bar = cx.new(|cx| picker::search::BufferSearchBar::new(languages, window, cx));
+                let search_bar = cx.new(|cx| workspace::picker::search::BufferSearchBar::new(languages, window, cx));
                 toolbar.update(cx, |toolbar, cx| {
                     toolbar.add_item(search_bar, window, cx);
                 });
             },
-            wrap_div_with_search_actions: picker::search::buffer_search::register_pane_search_actions,
+            wrap_div_with_search_actions: workspace::picker::search::buffer_search::register_pane_search_actions,
         });
 
         app_state

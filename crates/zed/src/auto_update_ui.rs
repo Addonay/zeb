@@ -1,7 +1,7 @@
-use picker::auto_update::{AutoUpdater, release_notes_url};
-use editor::{Editor, MultiBuffer};
+use workspace::picker::auto_update::{AutoUpdater, release_notes_url};
+use workspace::editor::{Editor, MultiBuffer};
 use gpui::{App, DismissEvent, Entity, SharedString, TaskExt, Window, actions, prelude::*};
-use project_panel::markdown_preview::markdown_preview_view::{MarkdownPreviewMode, MarkdownPreviewView};
+use workspace::project_panel::markdown_preview::markdown_preview_view::{MarkdownPreviewMode, MarkdownPreviewView};
 use paths::release_channel::{AppVersion, ReleaseChannel};
 use serde::Deserialize;
 use smol::io::AsyncReadExt;
@@ -13,7 +13,7 @@ use workspace::{
     },
     workspace_error::{ErrorAction, ErrorSeverity, WorkspaceError},
 };
-use zed_actions::ShowUpdateNotification;
+use language::zed_actions::ShowUpdateNotification;
 
 actions!(
     auto_update,
@@ -96,7 +96,7 @@ fn view_release_notes_locally(
 
     let version = AppVersion::global(cx).to_string();
 
-    let client = client::Client::global(cx).http_client();
+    let client = project::client::Client::global(cx).http_client();
     let url = client.build_url(&format!(
         "/api/release_notes/v2/{}/{}",
         release_channel.dev_name(),

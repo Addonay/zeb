@@ -37,9 +37,9 @@ use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, HighlightStyle, SharedString, StyledText,
     Task, TextStyle,
 };
-use language_core::highlight_cache::{ChunkHighlightCache, ResolvedHighlights};
+use crate::language_core::highlight_cache::{ChunkHighlightCache, ResolvedHighlights};
 
-use lsp::LanguageServerId;
+use crate::lsp::LanguageServerId;
 use parking_lot::Mutex;
 use settings::{SettingsStore, WorktreeId};
 use smallvec::SmallVec;
@@ -77,7 +77,7 @@ use util::{RangeExt, debug_panic, maybe, paths::PathStyle, rel_path::RelPath};
 #[cfg(any(test, feature = "test-support"))]
 pub use {tree_sitter_python, tree_sitter_rust, tree_sitter_typescript};
 
-pub use lsp::DiagnosticSeverity;
+pub use crate::lsp::DiagnosticSeverity;
 
 /// Indicate whether a [`Buffer`] has permissions to edit.
 #[derive(PartialEq, Clone, Copy, Debug)]

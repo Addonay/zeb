@@ -62,26 +62,26 @@ async fn test_dynamic_semantic_tokens_registration(cx: &mut gpui::TestAppContext
     );
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "semantic-tokens".to_string(),
                     method: "textDocument/semanticTokens".to_string(),
                     register_options: serde_json::to_value(
-                        lsp::SemanticTokensRegistrationOptions {
+                        language::lsp::SemanticTokensRegistrationOptions {
                             text_document_registration_options:
-                                lsp::TextDocumentRegistrationOptions {
+                                language::lsp::TextDocumentRegistrationOptions {
                                     document_selector: None,
                                 },
-                            semantic_tokens_options: lsp::SemanticTokensOptions {
-                                legend: lsp::SemanticTokensLegend {
+                            semantic_tokens_options: language::lsp::SemanticTokensOptions {
+                                legend: language::lsp::SemanticTokensLegend {
                                     token_types: vec!["keyword".into(), "variable".into()],
                                     token_modifiers: vec![],
                                 },
-                                full: Some(lsp::SemanticTokensFullOptions::Bool(true)),
-                                ..lsp::SemanticTokensOptions::default()
+                                full: Some(language::lsp::SemanticTokensFullOptions::Bool(true)),
+                                ..language::lsp::SemanticTokensOptions::default()
                             },
-                            static_registration_options: lsp::StaticRegistrationOptions {
+                            static_registration_options: language::lsp::StaticRegistrationOptions {
                                 id: None,
                             },
                         },
@@ -102,8 +102,8 @@ async fn test_dynamic_semantic_tokens_registration(cx: &mut gpui::TestAppContext
     // normalize the registration options into plain options; either shape is fine
     // as long as the legend survives.
     let legend = match provider {
-        lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(options) => options.legend,
-        lsp::SemanticTokensServerCapabilities::SemanticTokensRegistrationOptions(options) => {
+        language::lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(options) => options.legend,
+        language::lsp::SemanticTokensServerCapabilities::SemanticTokensRegistrationOptions(options) => {
             options.semantic_tokens_options.legend
         }
     };
@@ -113,9 +113,9 @@ async fn test_dynamic_semantic_tokens_registration(cx: &mut gpui::TestAppContext
     );
 
     fake_server
-        .request::<lsp::request::UnregisterCapability>(
-            lsp::UnregistrationParams {
-                unregisterations: vec![lsp::Unregistration {
+        .request::<language::lsp::request::UnregisterCapability>(
+            language::lsp::UnregistrationParams {
+                unregisterations: vec![language::lsp::Unregistration {
                     id: "semantic-tokens".to_string(),
                     method: "textDocument/semanticTokens".to_string(),
                 }],
@@ -139,7 +139,7 @@ async fn test_local_semantic_tokens_request_uses_matching_dynamic_registration(
 ) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let method = "textDocument/semanticTokens";
 
@@ -150,41 +150,41 @@ async fn test_local_semantic_tokens_request_uses_matching_dynamic_registration(
         .await
         .unwrap();
 
-    let matching_options = lsp::SemanticTokensRegistrationOptions {
-        text_document_registration_options: lsp::TextDocumentRegistrationOptions {
-            document_selector: Some(vec![lsp::DocumentFilter {
+    let matching_options = language::lsp::SemanticTokensRegistrationOptions {
+        text_document_registration_options: language::lsp::TextDocumentRegistrationOptions {
+            document_selector: Some(vec![language::lsp::DocumentFilter {
                 language: Some("rust".to_string()),
                 scheme: Some("file".to_string()),
                 pattern: None,
             }]),
         },
-        semantic_tokens_options: lsp::SemanticTokensOptions {
-            legend: lsp::SemanticTokensLegend {
+        semantic_tokens_options: language::lsp::SemanticTokensOptions {
+            legend: language::lsp::SemanticTokensLegend {
                 token_types: vec!["keyword".into()],
                 token_modifiers: Vec::new(),
             },
-            full: Some(lsp::SemanticTokensFullOptions::Delta { delta: Some(true) }),
-            ..lsp::SemanticTokensOptions::default()
+            full: Some(language::lsp::SemanticTokensFullOptions::Delta { delta: Some(true) }),
+            ..language::lsp::SemanticTokensOptions::default()
         },
-        static_registration_options: lsp::StaticRegistrationOptions::default(),
+        static_registration_options: language::lsp::StaticRegistrationOptions::default(),
     };
-    let nonmatching_options = lsp::SemanticTokensRegistrationOptions {
-        text_document_registration_options: lsp::TextDocumentRegistrationOptions {
-            document_selector: Some(vec![lsp::DocumentFilter {
+    let nonmatching_options = language::lsp::SemanticTokensRegistrationOptions {
+        text_document_registration_options: language::lsp::TextDocumentRegistrationOptions {
+            document_selector: Some(vec![language::lsp::DocumentFilter {
                 language: Some("rust".to_string()),
                 scheme: Some("untitled".to_string()),
                 pattern: None,
             }]),
         },
-        semantic_tokens_options: lsp::SemanticTokensOptions {
-            legend: lsp::SemanticTokensLegend {
+        semantic_tokens_options: language::lsp::SemanticTokensOptions {
+            legend: language::lsp::SemanticTokensLegend {
                 token_types: vec!["comment".into()],
                 token_modifiers: Vec::new(),
             },
-            full: Some(lsp::SemanticTokensFullOptions::Bool(false)),
-            ..lsp::SemanticTokensOptions::default()
+            full: Some(language::lsp::SemanticTokensFullOptions::Bool(false)),
+            ..language::lsp::SemanticTokensOptions::default()
         },
-        static_registration_options: lsp::StaticRegistrationOptions::default(),
+        static_registration_options: language::lsp::StaticRegistrationOptions::default(),
     };
 
     register_capability(
@@ -207,29 +207,29 @@ async fn test_local_semantic_tokens_request_uses_matching_dynamic_registration(
         .semantic_tokens_provider
         .expect("expected the later registration to become the aggregate capability")
     {
-        lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(options) => options,
-        lsp::SemanticTokensServerCapabilities::SemanticTokensRegistrationOptions(options) => {
+        language::lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(options) => options,
+        language::lsp::SemanticTokensServerCapabilities::SemanticTokensRegistrationOptions(options) => {
             options.semantic_tokens_options
         }
     };
     assert_eq!(
         aggregate_options.full,
-        Some(lsp::SemanticTokensFullOptions::Bool(false)),
+        Some(language::lsp::SemanticTokensFullOptions::Bool(false)),
         "expected the nonmatching registration to make the aggregate capability reject full requests",
     );
 
     let semantic_token_request_count = Arc::new(atomic::AtomicUsize::new(0));
-    fake_server.set_request_handler::<lsp::request::SemanticTokensFullRequest, _, _>({
+    fake_server.set_request_handler::<language::lsp::request::SemanticTokensFullRequest, _, _>({
         let semantic_token_request_count = semantic_token_request_count.clone();
         move |params, _| {
             semantic_token_request_count.fetch_add(1, atomic::Ordering::SeqCst);
             assert_eq!(
                 params.text_document.uri,
-                lsp::Uri::from_file_path(path!("/the-root/a.rs")).unwrap()
+                language::lsp::Uri::from_file_path(path!("/the-root/a.rs")).unwrap()
             );
             async move {
-                Ok(Some(lsp::SemanticTokensResult::Tokens(
-                    lsp::SemanticTokens::default(),
+                Ok(Some(language::lsp::SemanticTokensResult::Tokens(
+                    language::lsp::SemanticTokens::default(),
                 )))
             }
         }
@@ -263,23 +263,23 @@ async fn test_local_semantic_tokens_request_uses_matching_dynamic_registration(
         "expected the stylizer to use the matching registration's legend instead of the aggregate one",
     );
 
-    let updated_matching_options = lsp::SemanticTokensRegistrationOptions {
-        text_document_registration_options: lsp::TextDocumentRegistrationOptions {
-            document_selector: Some(vec![lsp::DocumentFilter {
+    let updated_matching_options = language::lsp::SemanticTokensRegistrationOptions {
+        text_document_registration_options: language::lsp::TextDocumentRegistrationOptions {
+            document_selector: Some(vec![language::lsp::DocumentFilter {
                 language: Some("rust".to_string()),
                 scheme: Some("file".to_string()),
                 pattern: None,
             }]),
         },
-        semantic_tokens_options: lsp::SemanticTokensOptions {
-            legend: lsp::SemanticTokensLegend {
+        semantic_tokens_options: language::lsp::SemanticTokensOptions {
+            legend: language::lsp::SemanticTokensLegend {
                 token_types: vec!["function".into()],
                 token_modifiers: Vec::new(),
             },
-            full: Some(lsp::SemanticTokensFullOptions::Delta { delta: Some(true) }),
-            ..lsp::SemanticTokensOptions::default()
+            full: Some(language::lsp::SemanticTokensFullOptions::Delta { delta: Some(true) }),
+            ..language::lsp::SemanticTokensOptions::default()
         },
-        static_registration_options: lsp::StaticRegistrationOptions::default(),
+        static_registration_options: language::lsp::StaticRegistrationOptions::default(),
     };
     register_capability(
         &fake_server,
@@ -303,7 +303,7 @@ async fn test_semantic_tokens_refresh_when_duplicate_removal_changes_provider_or
 ) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let method = "textDocument/semanticTokens";
 
@@ -314,23 +314,23 @@ async fn test_semantic_tokens_refresh_when_duplicate_removal_changes_provider_or
         .await
         .unwrap();
     let registration_options = |scheme: &str, token_type: &str| {
-        serde_json::to_value(lsp::SemanticTokensRegistrationOptions {
-            text_document_registration_options: lsp::TextDocumentRegistrationOptions {
-                document_selector: Some(vec![lsp::DocumentFilter {
+        serde_json::to_value(language::lsp::SemanticTokensRegistrationOptions {
+            text_document_registration_options: language::lsp::TextDocumentRegistrationOptions {
+                document_selector: Some(vec![language::lsp::DocumentFilter {
                     language: Some("rust".to_string()),
                     scheme: Some(scheme.to_string()),
                     pattern: None,
                 }]),
             },
-            semantic_tokens_options: lsp::SemanticTokensOptions {
-                legend: lsp::SemanticTokensLegend {
+            semantic_tokens_options: language::lsp::SemanticTokensOptions {
+                legend: language::lsp::SemanticTokensLegend {
                     token_types: vec![token_type.to_owned().into()],
                     token_modifiers: Vec::new(),
                 },
-                full: Some(lsp::SemanticTokensFullOptions::Bool(true)),
-                ..lsp::SemanticTokensOptions::default()
+                full: Some(language::lsp::SemanticTokensFullOptions::Bool(true)),
+                ..language::lsp::SemanticTokensOptions::default()
             },
-            static_registration_options: lsp::StaticRegistrationOptions::default(),
+            static_registration_options: language::lsp::StaticRegistrationOptions::default(),
         })
         .ok()
     };
@@ -401,7 +401,7 @@ async fn test_semantic_tokens_refresh_when_duplicate_removal_changes_provider_or
 async fn test_completion_resolve_uses_matching_dynamic_registration(cx: &mut gpui::TestAppContext) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let method = "textDocument/completion";
     let (buffer, _lsp_handle) = project
         .update(cx, |project, cx| {
@@ -432,17 +432,17 @@ async fn test_completion_resolve_uses_matching_dynamic_registration(cx: &mut gpu
     .await;
     cx.executor().run_until_parked();
 
-    fake_server.set_request_handler::<lsp::request::Completion, _, _>(|_, _| async move {
-        Ok(Some(lsp::CompletionResponse::Array(vec![
-            lsp::CompletionItem {
+    fake_server.set_request_handler::<language::lsp::request::Completion, _, _>(|_, _| async move {
+        Ok(Some(language::lsp::CompletionResponse::Array(vec![
+            language::lsp::CompletionItem {
                 label: "completion".to_string(),
                 data: Some(json!({ "resolve": true })),
-                ..lsp::CompletionItem::default()
+                ..language::lsp::CompletionItem::default()
             },
         ])))
     });
     let resolve_requests = Arc::new(atomic::AtomicUsize::new(0));
-    fake_server.set_request_handler::<lsp::request::ResolveCompletionItem, _, _>({
+    fake_server.set_request_handler::<language::lsp::request::ResolveCompletionItem, _, _>({
         let resolve_requests = resolve_requests.clone();
         move |mut item, _| {
             resolve_requests.fetch_add(1, atomic::Ordering::SeqCst);
@@ -459,8 +459,8 @@ async fn test_completion_resolve_uses_matching_dynamic_registration(cx: &mut gpu
             lsp_store.completions(
                 &buffer,
                 buffer.read(cx).anchor_after(PointUtf16::new(0, 0)),
-                lsp::CompletionContext {
-                    trigger_kind: lsp::CompletionTriggerKind::INVOKED,
+                language::lsp::CompletionContext {
+                    trigger_kind: language::lsp::CompletionTriggerKind::INVOKED,
                     trigger_character: None,
                 },
                 cx,
@@ -493,7 +493,7 @@ async fn test_completion_resolve_uses_matching_dynamic_registration(cx: &mut gpu
 async fn test_code_lens_resolve_uses_matching_dynamic_registration(cx: &mut gpui::TestAppContext) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let method = "textDocument/codeLens";
     let (buffer, _lsp_handle) = project
         .update(cx, |project, cx| {
@@ -524,20 +524,20 @@ async fn test_code_lens_resolve_uses_matching_dynamic_registration(cx: &mut gpui
     .await;
     cx.executor().run_until_parked();
 
-    fake_server.set_request_handler::<lsp::request::CodeLensRequest, _, _>(|_, _| async move {
-        Ok(Some(vec![lsp::CodeLens {
-            range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 1)),
+    fake_server.set_request_handler::<language::lsp::request::CodeLensRequest, _, _>(|_, _| async move {
+        Ok(Some(vec![language::lsp::CodeLens {
+            range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 1)),
             command: None,
             data: Some(json!({ "resolve": true })),
         }]))
     });
     let resolve_requests = Arc::new(atomic::AtomicUsize::new(0));
-    fake_server.set_request_handler::<lsp::request::CodeLensResolve, _, _>({
+    fake_server.set_request_handler::<language::lsp::request::CodeLensResolve, _, _>({
         let resolve_requests = resolve_requests.clone();
         move |mut lens, _| {
             resolve_requests.fetch_add(1, atomic::Ordering::SeqCst);
             async move {
-                lens.command = Some(lsp::Command {
+                lens.command = Some(language::lsp::Command {
                     title: "resolved".to_string(),
                     command: "test.resolve".to_string(),
                     arguments: None,
@@ -576,7 +576,7 @@ async fn test_inlay_hint_resolve_state_uses_matching_dynamic_registration(
 ) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let method = "textDocument/inlayHint";
     let (buffer, _lsp_handle) = project
@@ -612,10 +612,10 @@ async fn test_inlay_hint_resolve_state_uses_matching_dynamic_registration(
     .await;
     cx.executor().run_until_parked();
 
-    fake_server.set_request_handler::<lsp::request::InlayHintRequest, _, _>(|_, _| async move {
-        Ok(Some(vec![lsp::InlayHint {
-            position: lsp::Position::new(0, 0),
-            label: lsp::InlayHintLabel::String("hint".to_string()),
+    fake_server.set_request_handler::<language::lsp::request::InlayHintRequest, _, _>(|_, _| async move {
+        Ok(Some(vec![language::lsp::InlayHint {
+            position: language::lsp::Position::new(0, 0),
+            label: language::lsp::InlayHintLabel::String("hint".to_string()),
             kind: None,
             text_edits: None,
             tooltip: None,
@@ -656,7 +656,7 @@ async fn test_inlay_hint_resolve_state_uses_matching_dynamic_registration(
 async fn test_dynamic_document_highlight_registration(cx: &mut gpui::TestAppContext) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let method = "textDocument/documentHighlight";
     let (refresh_events, _refresh_events_subscription) = observe_refresh_events(&project, cx);
@@ -671,8 +671,8 @@ async fn test_dynamic_document_highlight_registration(cx: &mut gpui::TestAppCont
             "documentSelector": [{ "language": language, "scheme": "file" }],
         })
     };
-    let registered_provider = Some(lsp::OneOf::Right(lsp::DocumentHighlightOptions {
-        work_done_progress_options: lsp::WorkDoneProgressOptions::default(),
+    let registered_provider = Some(language::lsp::OneOf::Right(language::lsp::DocumentHighlightOptions {
+        work_done_progress_options: language::lsp::WorkDoneProgressOptions::default(),
     }));
     register_capability(
         &fake_server,
@@ -763,7 +763,7 @@ async fn test_dynamic_registration_sends_metadata_downstream_before_refresh(
 ) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let downstream = Arc::new(RecordingProtoClient::default());
     project.update(cx, |project, cx| {
         project.lsp_store().update(cx, |lsp_store, cx| {
@@ -806,17 +806,17 @@ async fn test_dynamic_registration_sends_metadata_downstream_before_refresh(
 async fn test_multi_registration_inlay_hint(cx: &mut gpui::TestAppContext) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let method = "textDocument/inlayHint";
 
-    let options_a = lsp::InlayHintOptions {
+    let options_a = language::lsp::InlayHintOptions {
         resolve_provider: Some(true),
-        ..lsp::InlayHintOptions::default()
+        ..language::lsp::InlayHintOptions::default()
     };
-    let options_b = lsp::InlayHintOptions {
+    let options_b = language::lsp::InlayHintOptions {
         resolve_provider: Some(false),
-        ..lsp::InlayHintOptions::default()
+        ..language::lsp::InlayHintOptions::default()
     };
 
     assert_eq!(
@@ -835,8 +835,8 @@ async fn test_multi_registration_inlay_hint(cx: &mut gpui::TestAppContext) {
     cx.executor().run_until_parked();
     assert_eq!(
         server_capabilities(&project, server_id, cx).inlay_hint_provider,
-        Some(lsp::OneOf::Right(
-            lsp::InlayHintServerCapabilities::Options(options_a.clone())
+        Some(language::lsp::OneOf::Right(
+            language::lsp::InlayHintServerCapabilities::Options(options_a.clone())
         )),
         "expected the first registration's options after the first registration",
     );
@@ -851,8 +851,8 @@ async fn test_multi_registration_inlay_hint(cx: &mut gpui::TestAppContext) {
     cx.executor().run_until_parked();
     assert_eq!(
         server_capabilities(&project, server_id, cx).inlay_hint_provider,
-        Some(lsp::OneOf::Right(
-            lsp::InlayHintServerCapabilities::Options(options_b)
+        Some(language::lsp::OneOf::Right(
+            language::lsp::InlayHintServerCapabilities::Options(options_b)
         )),
         "expected the second registration's options after the second registration",
     );
@@ -861,8 +861,8 @@ async fn test_multi_registration_inlay_hint(cx: &mut gpui::TestAppContext) {
     cx.executor().run_until_parked();
     assert_eq!(
         server_capabilities(&project, server_id, cx).inlay_hint_provider,
-        Some(lsp::OneOf::Right(
-            lsp::InlayHintServerCapabilities::Options(options_a)
+        Some(language::lsp::OneOf::Right(
+            language::lsp::InlayHintServerCapabilities::Options(options_a)
         )),
         "expected the remaining registration's options to be restored",
     );
@@ -880,14 +880,14 @@ async fn test_multi_registration_inlay_hint(cx: &mut gpui::TestAppContext) {
 async fn test_multi_registration_code_lens(cx: &mut gpui::TestAppContext) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let method = "textDocument/codeLens";
 
-    let options_a = lsp::CodeLensOptions {
+    let options_a = language::lsp::CodeLensOptions {
         resolve_provider: Some(true),
     };
-    let options_b = lsp::CodeLensOptions {
+    let options_b = language::lsp::CodeLensOptions {
         resolve_provider: Some(false),
     };
 
@@ -939,13 +939,13 @@ async fn test_multi_registration_code_lens(cx: &mut gpui::TestAppContext) {
 async fn test_multi_registration_document_symbol(cx: &mut gpui::TestAppContext) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let method = "textDocument/documentSymbol";
 
-    let options_b = lsp::DocumentSymbolOptions {
+    let options_b = language::lsp::DocumentSymbolOptions {
         label: Some("custom".to_string()),
-        work_done_progress_options: lsp::WorkDoneProgressOptions::default(),
+        work_done_progress_options: language::lsp::WorkDoneProgressOptions::default(),
     };
 
     assert_eq!(
@@ -965,7 +965,7 @@ async fn test_multi_registration_document_symbol(cx: &mut gpui::TestAppContext) 
     cx.executor().run_until_parked();
     assert_eq!(
         server_capabilities(&project, server_id, cx).document_symbol_provider,
-        Some(lsp::OneOf::Right(options_b)),
+        Some(language::lsp::OneOf::Right(options_b)),
         "expected the second registration's options after two registrations",
     );
 
@@ -973,7 +973,7 @@ async fn test_multi_registration_document_symbol(cx: &mut gpui::TestAppContext) 
     cx.executor().run_until_parked();
     assert_eq!(
         server_capabilities(&project, server_id, cx).document_symbol_provider,
-        Some(lsp::OneOf::Left(true)),
+        Some(language::lsp::OneOf::Left(true)),
         "expected the remaining registration's options to be restored",
     );
 
@@ -991,9 +991,9 @@ async fn test_multi_registration_restores_static_capability(cx: &mut gpui::TestA
     init_test(cx);
     let (project, fake_server) = setup_dynamic_registration_test(
         cx,
-        lsp::ServerCapabilities {
-            inlay_hint_provider: Some(lsp::OneOf::Left(true)),
-            ..lsp::ServerCapabilities::default()
+        language::lsp::ServerCapabilities {
+            inlay_hint_provider: Some(language::lsp::OneOf::Left(true)),
+            ..language::lsp::ServerCapabilities::default()
         },
     )
     .await;
@@ -1002,13 +1002,13 @@ async fn test_multi_registration_restores_static_capability(cx: &mut gpui::TestA
 
     assert_eq!(
         server_capabilities(&project, server_id, cx).inlay_hint_provider,
-        Some(lsp::OneOf::Left(true)),
+        Some(language::lsp::OneOf::Left(true)),
         "expected the statically declared inlay hint provider before any dynamic registration",
     );
 
-    let dynamic_options = lsp::InlayHintOptions {
+    let dynamic_options = language::lsp::InlayHintOptions {
         resolve_provider: Some(true),
-        ..lsp::InlayHintOptions::default()
+        ..language::lsp::InlayHintOptions::default()
     };
     register_capability(
         &fake_server,
@@ -1020,8 +1020,8 @@ async fn test_multi_registration_restores_static_capability(cx: &mut gpui::TestA
     cx.executor().run_until_parked();
     assert_eq!(
         server_capabilities(&project, server_id, cx).inlay_hint_provider,
-        Some(lsp::OneOf::Right(
-            lsp::InlayHintServerCapabilities::Options(dynamic_options)
+        Some(language::lsp::OneOf::Right(
+            language::lsp::InlayHintServerCapabilities::Options(dynamic_options)
         )),
         "expected the dynamic registration's options to override the static capability",
     );
@@ -1030,7 +1030,7 @@ async fn test_multi_registration_restores_static_capability(cx: &mut gpui::TestA
     cx.executor().run_until_parked();
     assert_eq!(
         server_capabilities(&project, server_id, cx).inlay_hint_provider,
-        Some(lsp::OneOf::Left(true)),
+        Some(language::lsp::OneOf::Left(true)),
         "expected the static capability to be restored after unregistering the last dynamic registration, despite an unknown ID earlier in the batch",
     );
 }
@@ -1039,19 +1039,19 @@ async fn test_multi_registration_restores_static_capability(cx: &mut gpui::TestA
 async fn test_multi_registration_duplicate_id_keeps_order(cx: &mut gpui::TestAppContext) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let method = "textDocument/inlayHint";
 
-    let options_a = lsp::InlayHintOptions {
+    let options_a = language::lsp::InlayHintOptions {
         resolve_provider: Some(true),
-        ..lsp::InlayHintOptions::default()
+        ..language::lsp::InlayHintOptions::default()
     };
-    let options_b = lsp::InlayHintOptions {
+    let options_b = language::lsp::InlayHintOptions {
         resolve_provider: Some(false),
-        ..lsp::InlayHintOptions::default()
+        ..language::lsp::InlayHintOptions::default()
     };
-    let options_a_replacement = lsp::InlayHintOptions::default();
+    let options_a_replacement = language::lsp::InlayHintOptions::default();
 
     let (refresh_events, _refresh_events_subscription) = observe_refresh_events(&project, cx);
     register_capability(
@@ -1088,8 +1088,8 @@ async fn test_multi_registration_duplicate_id_keeps_order(cx: &mut gpui::TestApp
     cx.executor().run_until_parked();
     assert_eq!(
         server_capabilities(&project, server_id, cx).inlay_hint_provider,
-        Some(lsp::OneOf::Right(
-            lsp::InlayHintServerCapabilities::Options(options_b)
+        Some(language::lsp::OneOf::Right(
+            language::lsp::InlayHintServerCapabilities::Options(options_b)
         )),
         "expected the latest distinct registration to stay active after a duplicate ID replaced an older one",
     );
@@ -1103,8 +1103,8 @@ async fn test_multi_registration_duplicate_id_keeps_order(cx: &mut gpui::TestApp
     cx.executor().run_until_parked();
     assert_eq!(
         server_capabilities(&project, server_id, cx).inlay_hint_provider,
-        Some(lsp::OneOf::Right(
-            lsp::InlayHintServerCapabilities::Options(options_a_replacement)
+        Some(language::lsp::OneOf::Right(
+            language::lsp::InlayHintServerCapabilities::Options(options_a_replacement)
         )),
         "expected the replaced registration's options to be restored",
     );
@@ -1122,11 +1122,11 @@ async fn test_multi_registration_duplicate_id_keeps_order(cx: &mut gpui::TestApp
 async fn test_registration_with_unchanged_options_does_not_refresh(cx: &mut gpui::TestAppContext) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let method = "textDocument/codeLens";
 
-    let options = lsp::CodeLensOptions {
+    let options = language::lsp::CodeLensOptions {
         resolve_provider: Some(true),
     };
 
@@ -1179,7 +1179,7 @@ async fn test_selector_only_registration_change_refreshes_cached_lsp_data(
 ) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let method = "textDocument/codeLens";
     let registration_options = |scheme: &str| {
@@ -1222,7 +1222,7 @@ async fn test_selector_only_registration_change_refreshes_cached_lsp_data(
 async fn test_duplicate_content_registration_changes_do_not_refresh(cx: &mut gpui::TestAppContext) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let method = "textDocument/codeLens";
     let registration_options = |scheme: &str| {
@@ -1231,7 +1231,7 @@ async fn test_duplicate_content_registration_changes_do_not_refresh(cx: &mut gpu
             "resolveProvider": true,
         })
     };
-    let expected_options = lsp::CodeLensOptions {
+    let expected_options = language::lsp::CodeLensOptions {
         resolve_provider: Some(true),
     };
 
@@ -1339,7 +1339,7 @@ async fn test_selector_aware_routing_with_duplicate_content_registrations(
 ) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let method = "textDocument/completion";
 
@@ -1358,9 +1358,9 @@ async fn test_selector_aware_routing_with_duplicate_content_registrations(
             "triggerCharacters": [trigger],
         })
     };
-    let colon_options = lsp::CompletionOptions {
+    let colon_options = language::lsp::CompletionOptions {
         trigger_characters: Some(vec![":".to_string()]),
-        ..lsp::CompletionOptions::default()
+        ..language::lsp::CompletionOptions::default()
     };
 
     register_capability(
@@ -1446,7 +1446,7 @@ async fn test_selector_aware_routing_with_duplicate_content_registrations(
 async fn test_multi_registration_completion_triggers(cx: &mut gpui::TestAppContext) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let method = "textDocument/completion";
 
     let (buffer, _lsp_handle) = project
@@ -1459,13 +1459,13 @@ async fn test_multi_registration_completion_triggers(cx: &mut gpui::TestAppConte
         buffer.read_with(cx, |buffer, _| buffer.completion_triggers().clone())
     };
 
-    let options_a = lsp::CompletionOptions {
+    let options_a = language::lsp::CompletionOptions {
         trigger_characters: Some(vec![".".to_string()]),
-        ..lsp::CompletionOptions::default()
+        ..language::lsp::CompletionOptions::default()
     };
-    let options_b = lsp::CompletionOptions {
+    let options_b = language::lsp::CompletionOptions {
         trigger_characters: Some(vec![":".to_string()]),
-        ..lsp::CompletionOptions::default()
+        ..language::lsp::CompletionOptions::default()
     };
 
     register_capability(
@@ -1496,9 +1496,9 @@ async fn test_multi_registration_completion_triggers(cx: &mut gpui::TestAppConte
         "expected global dynamic registrations to union their triggers",
     );
 
-    let options_a_replacement = lsp::CompletionOptions {
+    let options_a_replacement = language::lsp::CompletionOptions {
         trigger_characters: Some(vec!["!".to_string()]),
-        ..lsp::CompletionOptions::default()
+        ..language::lsp::CompletionOptions::default()
     };
     register_capability(
         &fake_server,
@@ -1535,17 +1535,17 @@ async fn test_multi_registration_completion_triggers(cx: &mut gpui::TestAppConte
 async fn test_multi_registration_middle_removal(cx: &mut gpui::TestAppContext) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let method = "textDocument/inlayHint";
 
-    let options_a = lsp::InlayHintOptions {
+    let options_a = language::lsp::InlayHintOptions {
         resolve_provider: Some(true),
-        ..lsp::InlayHintOptions::default()
+        ..language::lsp::InlayHintOptions::default()
     };
-    let options_b = lsp::InlayHintOptions {
+    let options_b = language::lsp::InlayHintOptions {
         resolve_provider: Some(false),
-        ..lsp::InlayHintOptions::default()
+        ..language::lsp::InlayHintOptions::default()
     };
 
     register_capability(
@@ -1569,8 +1569,8 @@ async fn test_multi_registration_middle_removal(cx: &mut gpui::TestAppContext) {
     cx.executor().run_until_parked();
     assert_eq!(
         server_capabilities(&project, server_id, cx).inlay_hint_provider,
-        Some(lsp::OneOf::Right(
-            lsp::InlayHintServerCapabilities::Options(options_b)
+        Some(language::lsp::OneOf::Right(
+            language::lsp::InlayHintServerCapabilities::Options(options_b)
         )),
         "expected the latest registration to stay active after removing an older one from the middle",
     );
@@ -1595,7 +1595,7 @@ async fn test_refresh_during_code_lens_fetch_does_not_resurrect_stale_data(
 ) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let method = "textDocument/codeLens";
 
     let (buffer, _lsp_handle) = project
@@ -1608,7 +1608,7 @@ async fn test_refresh_during_code_lens_fetch_does_not_resurrect_stale_data(
     let lens_requests = Arc::new(atomic::AtomicUsize::new(0));
     let (gate_tx, gate_rx) = futures::channel::oneshot::channel::<()>();
     let gate_rx = Arc::new(Mutex::new(Some(gate_rx)));
-    fake_server.set_request_handler::<lsp::request::CodeLensRequest, _, _>({
+    fake_server.set_request_handler::<language::lsp::request::CodeLensRequest, _, _>({
         let lens_requests = lens_requests.clone();
         let gate_rx = gate_rx.clone();
         move |_, _| {
@@ -1618,9 +1618,9 @@ async fn test_refresh_during_code_lens_fetch_does_not_resurrect_stale_data(
                 if let Some(gate) = gate {
                     gate.await.ok();
                 }
-                Ok(Some(vec![lsp::CodeLens {
-                    range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 1)),
-                    command: Some(lsp::Command {
+                Ok(Some(vec![language::lsp::CodeLens {
+                    range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 1)),
+                    command: Some(language::lsp::Command {
                         title: "stale lens".to_string(),
                         command: "lens_cmd".to_string(),
                         arguments: None,
@@ -1635,7 +1635,7 @@ async fn test_refresh_during_code_lens_fetch_does_not_resurrect_stale_data(
         &fake_server,
         method,
         "lens",
-        serde_json::to_value(lsp::CodeLensOptions {
+        serde_json::to_value(language::lsp::CodeLensOptions {
             resolve_provider: None,
         })
         .ok(),
@@ -1682,9 +1682,9 @@ async fn test_multi_registration_unregister_with_static_only(cx: &mut gpui::Test
     init_test(cx);
     let (project, fake_server) = setup_dynamic_registration_test(
         cx,
-        lsp::ServerCapabilities {
-            inlay_hint_provider: Some(lsp::OneOf::Left(true)),
-            ..lsp::ServerCapabilities::default()
+        language::lsp::ServerCapabilities {
+            inlay_hint_provider: Some(language::lsp::OneOf::Left(true)),
+            ..language::lsp::ServerCapabilities::default()
         },
     )
     .await;
@@ -1694,7 +1694,7 @@ async fn test_multi_registration_unregister_with_static_only(cx: &mut gpui::Test
     cx.executor().run_until_parked();
     assert_eq!(
         server_capabilities(&project, server_id, cx).inlay_hint_provider,
-        Some(lsp::OneOf::Left(true)),
+        Some(language::lsp::OneOf::Left(true)),
         "expected the static capability to survive unregistering an unknown ID",
     );
 }
@@ -1702,15 +1702,15 @@ async fn test_multi_registration_unregister_with_static_only(cx: &mut gpui::Test
 #[gpui::test]
 async fn test_multi_registration_completion_static_restore(cx: &mut gpui::TestAppContext) {
     init_test(cx);
-    let static_options = lsp::CompletionOptions {
+    let static_options = language::lsp::CompletionOptions {
         trigger_characters: Some(vec![".".to_string()]),
-        ..lsp::CompletionOptions::default()
+        ..language::lsp::CompletionOptions::default()
     };
     let (project, fake_server) = setup_dynamic_registration_test(
         cx,
-        lsp::ServerCapabilities {
+        language::lsp::ServerCapabilities {
             completion_provider: Some(static_options.clone()),
-            ..lsp::ServerCapabilities::default()
+            ..language::lsp::ServerCapabilities::default()
         },
     )
     .await;
@@ -1732,9 +1732,9 @@ async fn test_multi_registration_completion_static_restore(cx: &mut gpui::TestAp
         "expected the static trigger characters before any dynamic registration",
     );
 
-    let dynamic_options = lsp::CompletionOptions {
+    let dynamic_options = language::lsp::CompletionOptions {
         trigger_characters: Some(vec![":".to_string()]),
-        ..lsp::CompletionOptions::default()
+        ..language::lsp::CompletionOptions::default()
     };
     register_capability(
         &fake_server,
@@ -1768,10 +1768,10 @@ async fn test_multi_registration_completion_static_restore(cx: &mut gpui::TestAp
 async fn test_multi_registration_same_id_different_methods(cx: &mut gpui::TestAppContext) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
 
-    let code_lens_options = lsp::CodeLensOptions {
+    let code_lens_options = language::lsp::CodeLensOptions {
         resolve_provider: Some(true),
     };
     register_capability(&fake_server, "textDocument/inlayHint", "shared-id", None).await;
@@ -1793,7 +1793,7 @@ async fn test_multi_registration_same_id_different_methods(cx: &mut gpui::TestAp
     );
     assert_eq!(
         capabilities.inlay_hint_provider,
-        Some(lsp::OneOf::Left(true)),
+        Some(language::lsp::OneOf::Left(true)),
         "expected the inlay hint registration with the same ID to stay intact",
     );
 }
@@ -1802,26 +1802,26 @@ async fn test_multi_registration_same_id_different_methods(cx: &mut gpui::TestAp
 async fn test_multi_registration_diagnostics(cx: &mut gpui::TestAppContext) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let method = "textDocument/diagnostic";
-    fake_server.set_request_handler::<lsp::request::DocumentDiagnosticRequest, _, _>(
+    fake_server.set_request_handler::<language::lsp::request::DocumentDiagnosticRequest, _, _>(
         move |_, _| async move {
-            Ok(lsp::DocumentDiagnosticReportResult::Report(
-                lsp::DocumentDiagnosticReport::Full(
-                    lsp::RelatedFullDocumentDiagnosticReport::default(),
+            Ok(language::lsp::DocumentDiagnosticReportResult::Report(
+                language::lsp::DocumentDiagnosticReport::Full(
+                    language::lsp::RelatedFullDocumentDiagnosticReport::default(),
                 ),
             ))
         },
     );
 
-    let options_a = lsp::DiagnosticServerCapabilities::Options(lsp::DiagnosticOptions {
+    let options_a = language::lsp::DiagnosticServerCapabilities::Options(language::lsp::DiagnosticOptions {
         identifier: Some("diagnostics-a".to_string()),
-        ..lsp::DiagnosticOptions::default()
+        ..language::lsp::DiagnosticOptions::default()
     });
-    let options_b = lsp::DiagnosticServerCapabilities::Options(lsp::DiagnosticOptions {
+    let options_b = language::lsp::DiagnosticServerCapabilities::Options(language::lsp::DiagnosticOptions {
         identifier: Some("diagnostics-b".to_string()),
-        ..lsp::DiagnosticOptions::default()
+        ..language::lsp::DiagnosticOptions::default()
     });
 
     register_capability(
@@ -1985,17 +1985,17 @@ async fn test_per_server_refreshes_keep_other_servers_data(cx: &mut gpui::TestAp
     );
 
     dynamic_server
-        .request::<lsp::request::CodeLensRefresh>((), DEFAULT_LSP_REQUEST_TIMEOUT)
+        .request::<language::lsp::request::CodeLensRefresh>((), DEFAULT_LSP_REQUEST_TIMEOUT)
         .await
         .into_response()
         .unwrap();
     dynamic_server
-        .request::<lsp::request::SemanticTokensRefresh>((), DEFAULT_LSP_REQUEST_TIMEOUT)
+        .request::<language::lsp::request::SemanticTokensRefresh>((), DEFAULT_LSP_REQUEST_TIMEOUT)
         .await
         .into_response()
         .unwrap();
     dynamic_server
-        .request::<lsp::request::InlayHintRefreshRequest>((), DEFAULT_LSP_REQUEST_TIMEOUT)
+        .request::<language::lsp::request::InlayHintRefreshRequest>((), DEFAULT_LSP_REQUEST_TIMEOUT)
         .await
         .into_response()
         .unwrap();
@@ -2098,10 +2098,10 @@ async fn test_dynamic_registration_refreshes_lsp_data(cx: &mut gpui::TestAppCont
         "Rust",
         FakeLspAdapter {
             name: "static-server",
-            capabilities: lsp::ServerCapabilities {
-                completion_provider: Some(lsp::CompletionOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                completion_provider: Some(language::lsp::CompletionOptions {
                     trigger_characters: Some(vec![".".to_string()]),
-                    ..lsp::CompletionOptions::default()
+                    ..language::lsp::CompletionOptions::default()
                 }),
                 ..all_lsp_data_server_capabilities()
             },
@@ -2172,9 +2172,9 @@ async fn test_dynamic_registration_refreshes_lsp_data(cx: &mut gpui::TestAppCont
         &dynamic_server,
         "textDocument/completion",
         "completions",
-        serde_json::to_value(lsp::CompletionOptions {
+        serde_json::to_value(language::lsp::CompletionOptions {
             trigger_characters: Some(vec![":".to_string()]),
-            ..lsp::CompletionOptions::default()
+            ..language::lsp::CompletionOptions::default()
         })
         .ok(),
     )
@@ -2254,7 +2254,7 @@ async fn test_semantic_tokens_server_set_shrink_invalidates_completed_task(
 ) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let method = "textDocument/semanticTokens";
     let (buffer, _lsp_handle) = project
@@ -2268,27 +2268,27 @@ async fn test_semantic_tokens_server_set_shrink_invalidates_completed_task(
         &fake_server,
         method,
         "semantic-tokens",
-        serde_json::to_value(lsp::SemanticTokensRegistrationOptions {
-            text_document_registration_options: lsp::TextDocumentRegistrationOptions {
+        serde_json::to_value(language::lsp::SemanticTokensRegistrationOptions {
+            text_document_registration_options: language::lsp::TextDocumentRegistrationOptions {
                 document_selector: None,
             },
-            semantic_tokens_options: lsp::SemanticTokensOptions {
-                legend: lsp::SemanticTokensLegend {
+            semantic_tokens_options: language::lsp::SemanticTokensOptions {
+                legend: language::lsp::SemanticTokensLegend {
                     token_types: vec!["keyword".into()],
                     token_modifiers: Vec::new(),
                 },
-                full: Some(lsp::SemanticTokensFullOptions::Bool(true)),
-                ..lsp::SemanticTokensOptions::default()
+                full: Some(language::lsp::SemanticTokensFullOptions::Bool(true)),
+                ..language::lsp::SemanticTokensOptions::default()
             },
-            static_registration_options: lsp::StaticRegistrationOptions::default(),
+            static_registration_options: language::lsp::StaticRegistrationOptions::default(),
         })
         .ok(),
     )
     .await;
-    fake_server.set_request_handler::<lsp::request::SemanticTokensFullRequest, _, _>(
+    fake_server.set_request_handler::<language::lsp::request::SemanticTokensFullRequest, _, _>(
         |_, _| async move {
-            Ok(Some(lsp::SemanticTokensResult::Tokens(
-                lsp::SemanticTokens {
+            Ok(Some(language::lsp::SemanticTokensResult::Tokens(
+                language::lsp::SemanticTokens {
                     result_id: None,
                     data: vec![0, 0, 2, 0, 0],
                 },
@@ -2342,16 +2342,16 @@ async fn test_semantic_tokens_refresh_invalidates_only_the_refreshed_server(
     let language_registry = project.read_with(cx, |project, _| project.languages().clone());
     language_registry.add(rust_lang());
 
-    let semantic_tokens_capabilities = lsp::ServerCapabilities {
+    let semantic_tokens_capabilities = language::lsp::ServerCapabilities {
         semantic_tokens_provider: Some(
-            lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(
-                lsp::SemanticTokensOptions {
-                    full: Some(lsp::SemanticTokensFullOptions::Bool(true)),
-                    ..lsp::SemanticTokensOptions::default()
+            language::lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(
+                language::lsp::SemanticTokensOptions {
+                    full: Some(language::lsp::SemanticTokensFullOptions::Bool(true)),
+                    ..language::lsp::SemanticTokensOptions::default()
                 },
             ),
         ),
-        ..lsp::ServerCapabilities::default()
+        ..language::lsp::ServerCapabilities::default()
     };
     let mut servers_a = language_registry.register_fake_lsp(
         "Rust",
@@ -2381,10 +2381,10 @@ async fn test_semantic_tokens_refresh_invalidates_only_the_refreshed_server(
     let server_a = servers_a.next().await.unwrap();
     let server_b = servers_b.next().await.unwrap();
     for server in [&server_a, &server_b] {
-        server.set_request_handler::<lsp::request::SemanticTokensFullRequest, _, _>(
+        server.set_request_handler::<language::lsp::request::SemanticTokensFullRequest, _, _>(
             move |_, _| async move {
-                Ok(Some(lsp::SemanticTokensResult::Tokens(
-                    lsp::SemanticTokens::default(),
+                Ok(Some(language::lsp::SemanticTokensResult::Tokens(
+                    language::lsp::SemanticTokens::default(),
                 )))
             },
         );
@@ -2414,7 +2414,7 @@ async fn test_semantic_tokens_refresh_invalidates_only_the_refreshed_server(
 
     for repetition in 0..2 {
         server_a
-            .request::<lsp::request::SemanticTokensRefresh>((), DEFAULT_LSP_REQUEST_TIMEOUT)
+            .request::<language::lsp::request::SemanticTokensRefresh>((), DEFAULT_LSP_REQUEST_TIMEOUT)
             .await
             .into_response()
             .unwrap();
@@ -2451,16 +2451,16 @@ async fn test_semantic_tokens_refresh_during_fetch_does_not_resurrect_stale_data
     init_test(cx);
     let (project, fake_server) = setup_dynamic_registration_test(
         cx,
-        lsp::ServerCapabilities {
+        language::lsp::ServerCapabilities {
             semantic_tokens_provider: Some(
-                lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(
-                    lsp::SemanticTokensOptions {
-                        full: Some(lsp::SemanticTokensFullOptions::Bool(true)),
-                        ..lsp::SemanticTokensOptions::default()
+                language::lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(
+                    language::lsp::SemanticTokensOptions {
+                        full: Some(language::lsp::SemanticTokensFullOptions::Bool(true)),
+                        ..language::lsp::SemanticTokensOptions::default()
                     },
                 ),
             ),
-            ..lsp::ServerCapabilities::default()
+            ..language::lsp::ServerCapabilities::default()
         },
     )
     .await;
@@ -2480,7 +2480,7 @@ async fn test_semantic_tokens_refresh_during_fetch_does_not_resurrect_stale_data
     let token_requests = Arc::new(atomic::AtomicUsize::new(0));
     let (gate_tx, gate_rx) = futures::channel::oneshot::channel::<()>();
     let gate_rx = Arc::new(Mutex::new(Some(gate_rx)));
-    fake_server.set_request_handler::<lsp::request::SemanticTokensFullRequest, _, _>({
+    fake_server.set_request_handler::<language::lsp::request::SemanticTokensFullRequest, _, _>({
         let token_requests = token_requests.clone();
         let gate_rx = gate_rx.clone();
         let stale_data = stale_data.clone();
@@ -2497,8 +2497,8 @@ async fn test_semantic_tokens_refresh_during_fetch_does_not_resurrect_stale_data
                 if let Some(gate) = gate {
                     gate.await.ok();
                 }
-                Ok(Some(lsp::SemanticTokensResult::Tokens(
-                    lsp::SemanticTokens {
+                Ok(Some(language::lsp::SemanticTokensResult::Tokens(
+                    language::lsp::SemanticTokens {
                         result_id: None,
                         data,
                     },
@@ -2519,7 +2519,7 @@ async fn test_semantic_tokens_refresh_during_fetch_does_not_resurrect_stale_data
     );
 
     fake_server
-        .request::<lsp::request::SemanticTokensRefresh>((), DEFAULT_LSP_REQUEST_TIMEOUT)
+        .request::<language::lsp::request::SemanticTokensRefresh>((), DEFAULT_LSP_REQUEST_TIMEOUT)
         .await
         .into_response()
         .unwrap();
@@ -2551,11 +2551,11 @@ async fn test_code_lens_concurrent_fetches_are_deduplicated(cx: &mut gpui::TestA
     init_test(cx);
     let (project, fake_server) = setup_dynamic_registration_test(
         cx,
-        lsp::ServerCapabilities {
-            code_lens_provider: Some(lsp::CodeLensOptions {
+        language::lsp::ServerCapabilities {
+            code_lens_provider: Some(language::lsp::CodeLensOptions {
                 resolve_provider: None,
             }),
-            ..lsp::ServerCapabilities::default()
+            ..language::lsp::ServerCapabilities::default()
         },
     )
     .await;
@@ -2569,7 +2569,7 @@ async fn test_code_lens_concurrent_fetches_are_deduplicated(cx: &mut gpui::TestA
     cx.executor().run_until_parked();
 
     let lens_requests = Arc::new(atomic::AtomicUsize::new(0));
-    fake_server.set_request_handler::<lsp::request::CodeLensRequest, _, _>({
+    fake_server.set_request_handler::<language::lsp::request::CodeLensRequest, _, _>({
         let lens_requests = lens_requests.clone();
         move |_, _| {
             lens_requests.fetch_add(1, atomic::Ordering::Release);
@@ -2651,9 +2651,9 @@ async fn test_multiple_did_change_watched_files_registrations(cx: &mut gpui::Tes
         &fake_server,
         "workspace/didChangeWatchedFiles",
         "reg-1",
-        serde_json::to_value(lsp::DidChangeWatchedFilesRegistrationOptions {
-            watchers: vec![lsp::FileSystemWatcher {
-                glob_pattern: lsp::GlobPattern::String(path!("/root/src/*.rs").to_string()),
+        serde_json::to_value(language::lsp::DidChangeWatchedFilesRegistrationOptions {
+            watchers: vec![language::lsp::FileSystemWatcher {
+                glob_pattern: language::lsp::GlobPattern::String(path!("/root/src/*.rs").to_string()),
                 kind: None,
             }],
         })
@@ -2665,9 +2665,9 @@ async fn test_multiple_did_change_watched_files_registrations(cx: &mut gpui::Tes
         &fake_server,
         "workspace/didChangeWatchedFiles",
         "reg-2",
-        serde_json::to_value(lsp::DidChangeWatchedFilesRegistrationOptions {
-            watchers: vec![lsp::FileSystemWatcher {
-                glob_pattern: lsp::GlobPattern::String(path!("/root/docs/*.md").to_string()),
+        serde_json::to_value(language::lsp::DidChangeWatchedFilesRegistrationOptions {
+            watchers: vec![language::lsp::FileSystemWatcher {
+                glob_pattern: language::lsp::GlobPattern::String(path!("/root/docs/*.md").to_string()),
                 kind: None,
             }],
         })
@@ -2675,7 +2675,7 @@ async fn test_multiple_did_change_watched_files_registrations(cx: &mut gpui::Tes
     )
     .await;
 
-    fake_server.handle_notification::<lsp::notification::DidChangeWatchedFiles, _>({
+    fake_server.handle_notification::<language::lsp::notification::DidChangeWatchedFiles, _>({
         let file_changes = file_changes.clone();
         move |params, _| {
             let mut file_changes = file_changes.lock();
@@ -2704,13 +2704,13 @@ async fn test_multiple_did_change_watched_files_registrations(cx: &mut gpui::Tes
     assert_eq!(
         &*file_changes.lock(),
         &[
-            lsp::FileEvent {
-                uri: lsp::Uri::from_file_path(path!("/root/docs/guide.md")).unwrap(),
-                typ: lsp::FileChangeType::CREATED,
+            language::lsp::FileEvent {
+                uri: language::lsp::Uri::from_file_path(path!("/root/docs/guide.md")).unwrap(),
+                typ: language::lsp::FileChangeType::CREATED,
             },
-            lsp::FileEvent {
-                uri: lsp::Uri::from_file_path(path!("/root/src/c.rs")).unwrap(),
-                typ: lsp::FileChangeType::CREATED,
+            language::lsp::FileEvent {
+                uri: language::lsp::Uri::from_file_path(path!("/root/src/c.rs")).unwrap(),
+                typ: language::lsp::FileChangeType::CREATED,
             },
         ]
     );
@@ -2737,9 +2737,9 @@ async fn test_multiple_did_change_watched_files_registrations(cx: &mut gpui::Tes
 
     assert_eq!(
         &*file_changes.lock(),
-        &[lsp::FileEvent {
-            uri: lsp::Uri::from_file_path(path!("/root/docs/notes.md")).unwrap(),
-            typ: lsp::FileChangeType::CREATED,
+        &[language::lsp::FileEvent {
+            uri: language::lsp::Uri::from_file_path(path!("/root/docs/notes.md")).unwrap(),
+            typ: language::lsp::FileChangeType::CREATED,
         }]
     );
 }
@@ -2749,13 +2749,13 @@ async fn test_did_change_registration_respects_document_selector(cx: &mut gpui::
     init_test(cx);
     let (project, mut fake_server) = setup_dynamic_registration_test(
         cx,
-        lsp::ServerCapabilities {
+        language::lsp::ServerCapabilities {
             // Test builds send incremental changes even without a sync kind, so the static
             // `FULL` sync tells the fallback to the static options apart from no sync at all.
-            text_document_sync: Some(lsp::TextDocumentSyncCapability::Kind(
-                lsp::TextDocumentSyncKind::FULL,
+            text_document_sync: Some(language::lsp::TextDocumentSyncCapability::Kind(
+                language::lsp::TextDocumentSyncKind::FULL,
             )),
-            ..lsp::ServerCapabilities::default()
+            ..language::lsp::ServerCapabilities::default()
         },
     )
     .await;
@@ -2769,12 +2769,12 @@ async fn test_did_change_registration_respects_document_selector(cx: &mut gpui::
         .await
         .unwrap();
     cx.executor().run_until_parked();
-    let uri = lsp::Uri::from_file_path(path!("/the-root/a.rs")).unwrap();
-    let sync_options = |sync_kind: lsp::TextDocumentSyncKind| {
-        Some(lsp::TextDocumentSyncCapability::Options(
-            lsp::TextDocumentSyncOptions {
+    let uri = language::lsp::Uri::from_file_path(path!("/the-root/a.rs")).unwrap();
+    let sync_options = |sync_kind: language::lsp::TextDocumentSyncKind| {
+        Some(language::lsp::TextDocumentSyncCapability::Options(
+            language::lsp::TextDocumentSyncOptions {
                 change: Some(sync_kind),
-                ..lsp::TextDocumentSyncOptions::default()
+                ..language::lsp::TextDocumentSyncOptions::default()
             },
         ))
     };
@@ -2792,7 +2792,7 @@ async fn test_did_change_registration_respects_document_selector(cx: &mut gpui::
     cx.executor().run_until_parked();
     assert_eq!(
         server_capabilities(&project, server_id, cx).text_document_sync,
-        sync_options(lsp::TextDocumentSyncKind::INCREMENTAL),
+        sync_options(language::lsp::TextDocumentSyncKind::INCREMENTAL),
         "expected the latest registration to be mirrored into the merged capabilities",
     );
     assert_eq!(
@@ -2822,7 +2822,7 @@ async fn test_did_change_registration_respects_document_selector(cx: &mut gpui::
     cx.executor().run_until_parked();
     assert_eq!(
         server_capabilities(&project, server_id, cx).text_document_sync,
-        sync_options(lsp::TextDocumentSyncKind::FULL),
+        sync_options(language::lsp::TextDocumentSyncKind::FULL),
         "expected unregistering to restore the static sync kind",
     );
     assert_eq!(
@@ -2836,7 +2836,7 @@ async fn test_did_change_registration_respects_document_selector(cx: &mut gpui::
 async fn test_did_save_registration_respects_document_selector(cx: &mut gpui::TestAppContext) {
     init_test(cx);
     let (project, mut fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let method = "textDocument/didSave";
 
     let (buffer, _lsp_handle) = project
@@ -2846,7 +2846,7 @@ async fn test_did_save_registration_respects_document_selector(cx: &mut gpui::Te
         .await
         .unwrap();
     cx.executor().run_until_parked();
-    let uri = lsp::Uri::from_file_path(path!("/the-root/a.rs")).unwrap();
+    let uri = language::lsp::Uri::from_file_path(path!("/the-root/a.rs")).unwrap();
     let save = async |cx: &mut gpui::TestAppContext| {
         project
             .update(cx, |project, cx| project.save_buffer(buffer.clone(), cx))
@@ -2882,7 +2882,7 @@ async fn test_did_save_registration_respects_document_selector(cx: &mut gpui::Te
     cx.executor().run_until_parked();
     save(cx).await;
     let params = fake_server
-        .receive_notification::<lsp::notification::DidSaveTextDocument>()
+        .receive_notification::<language::lsp::notification::DidSaveTextDocument>()
         .await;
     assert_eq!(
         (params.text_document.uri, params.text),
@@ -2895,7 +2895,7 @@ async fn test_did_save_registration_respects_document_selector(cx: &mut gpui::Te
     cx.executor().run_until_parked();
     save(cx).await;
     let params = fake_server
-        .receive_notification::<lsp::notification::DidSaveTextDocument>()
+        .receive_notification::<language::lsp::notification::DidSaveTextDocument>()
         .await;
     assert_eq!(
         (params.text_document.uri, params.text),
@@ -2911,14 +2911,14 @@ async fn test_did_save_registration_selects_documents_not_opened_in_server(
     init_test(cx);
     let (project, mut fake_server) = setup_dynamic_registration_test(
         cx,
-        lsp::ServerCapabilities {
-            text_document_sync: Some(lsp::TextDocumentSyncCapability::Options(
-                lsp::TextDocumentSyncOptions {
-                    save: Some(lsp::TextDocumentSyncSaveOptions::Supported(true)),
-                    ..lsp::TextDocumentSyncOptions::default()
+        language::lsp::ServerCapabilities {
+            text_document_sync: Some(language::lsp::TextDocumentSyncCapability::Options(
+                language::lsp::TextDocumentSyncOptions {
+                    save: Some(language::lsp::TextDocumentSyncSaveOptions::Supported(true)),
+                    ..language::lsp::TextDocumentSyncOptions::default()
                 },
             )),
-            ..lsp::ServerCapabilities::default()
+            ..language::lsp::ServerCapabilities::default()
         },
     )
     .await;
@@ -2941,8 +2941,8 @@ async fn test_did_save_registration_selects_documents_not_opened_in_server(
         .unwrap();
     cx.executor().run_until_parked();
 
-    let rust_uri = lsp::Uri::from_file_path(path!("/the-root/a.rs")).unwrap();
-    let manifest_uri = lsp::Uri::from_file_path(path!("/the-root/Cargo.toml")).unwrap();
+    let rust_uri = language::lsp::Uri::from_file_path(path!("/the-root/a.rs")).unwrap();
+    let manifest_uri = language::lsp::Uri::from_file_path(path!("/the-root/Cargo.toml")).unwrap();
     let save = async |buffer: &Entity<Buffer>, cx: &mut gpui::TestAppContext| {
         project
             .update(cx, |project, cx| project.save_buffer(buffer.clone(), cx))
@@ -2957,7 +2957,7 @@ async fn test_did_save_registration_selects_documents_not_opened_in_server(
     save(&rust_buffer, cx).await;
     assert_eq!(
         fake_server
-            .receive_notification::<lsp::notification::DidSaveTextDocument>()
+            .receive_notification::<language::lsp::notification::DidSaveTextDocument>()
             .await
             .text_document
             .uri,
@@ -2978,7 +2978,7 @@ async fn test_did_save_registration_selects_documents_not_opened_in_server(
     save(&rust_buffer, cx).await;
     assert_eq!(
         fake_server
-            .receive_notification::<lsp::notification::DidSaveTextDocument>()
+            .receive_notification::<language::lsp::notification::DidSaveTextDocument>()
             .await
             .text_document
             .uri,
@@ -2993,7 +2993,7 @@ async fn test_did_save_registration_selects_documents_not_opened_in_server(
     save(&rust_buffer, cx).await;
     assert_eq!(
         fake_server
-            .receive_notification::<lsp::notification::DidSaveTextDocument>()
+            .receive_notification::<language::lsp::notification::DidSaveTextDocument>()
             .await
             .text_document
             .uri,
@@ -3015,7 +3015,7 @@ async fn test_did_save_registration_selects_documents_not_opened_in_server(
     cx.executor().run_until_parked();
     save(&manifest_buffer, cx).await;
     let params = fake_server
-        .receive_notification::<lsp::notification::DidSaveTextDocument>()
+        .receive_notification::<language::lsp::notification::DidSaveTextDocument>()
         .await;
     assert_eq!(
         (params.text_document.uri, params.text),
@@ -3027,12 +3027,12 @@ async fn test_did_save_registration_selects_documents_not_opened_in_server(
 /// Returns the URI of the change notification and whether the change was incremental.
 async fn edit_and_receive_change(
     buffer: &Entity<Buffer>,
-    fake_server: &mut lsp::FakeLanguageServer,
+    fake_server: &mut language::lsp::FakeLanguageServer,
     cx: &mut gpui::TestAppContext,
-) -> (lsp::Uri, bool) {
+) -> (language::lsp::Uri, bool) {
     buffer.update(cx, |buffer, cx| buffer.edit([(0..0, "x")], None, cx));
     let params = fake_server
-        .receive_notification::<lsp::notification::DidChangeTextDocument>()
+        .receive_notification::<language::lsp::notification::DidChangeTextDocument>()
         .await;
     let [change] = params.content_changes.as_slice() else {
         panic!("expected a single content change, got {params:?}");
@@ -3046,7 +3046,7 @@ async fn test_registration_pattern_scopes_capability_to_matching_documents(
 ) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let fs = project.read_with(cx, |project, _| project.fs().as_fake());
     fs.insert_tree(path!("/the-root"), json!({ "b.rs": "" }))
         .await;
@@ -3070,7 +3070,7 @@ async fn test_registration_pattern_scopes_capability_to_matching_documents(
 
     let error = register_capabilities(
         &fake_server,
-        vec![lsp::Registration {
+        vec![language::lsp::Registration {
             id: "completion-invalid-pattern".to_string(),
             method: method.to_string(),
             register_options: Some(json!({
@@ -3122,7 +3122,7 @@ async fn test_registration_batch_applies_valid_siblings_and_reports_errors(
 ) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let (buffer, _lsp_handle) = project
         .update(cx, |project, cx| {
@@ -3132,12 +3132,12 @@ async fn test_registration_batch_applies_valid_siblings_and_reports_errors(
         .unwrap();
     let (events, _subscription) = observe_refresh_events(&project, cx);
     let mut registrations = vec![
-        lsp::Registration {
+        language::lsp::Registration {
             id: "hover-valid".to_string(),
             method: "textDocument/hover".to_string(),
             register_options: None,
         },
-        lsp::Registration {
+        language::lsp::Registration {
             id: "completion-invalid".to_string(),
             method: "textDocument/completion".to_string(),
             register_options: Some(json!({
@@ -3145,12 +3145,12 @@ async fn test_registration_batch_applies_valid_siblings_and_reports_errors(
                 "triggerCharacters": ["."],
             })),
         },
-        lsp::Registration {
+        language::lsp::Registration {
             id: "formatting-valid".to_string(),
             method: "textDocument/formatting".to_string(),
             register_options: None,
         },
-        lsp::Registration {
+        language::lsp::Registration {
             id: "code-lens-invalid".to_string(),
             method: "textDocument/codeLens".to_string(),
             register_options: Some(json!({
@@ -3184,12 +3184,12 @@ async fn test_registration_batch_applies_valid_siblings_and_reports_errors(
     let capabilities = server_capabilities(&project, server_id, cx);
     assert_eq!(
         capabilities.hover_provider,
-        Some(lsp::HoverProviderCapability::Simple(true)),
+        Some(language::lsp::HoverProviderCapability::Simple(true)),
     );
     assert_eq!(capabilities.completion_provider, None);
     assert_eq!(
         capabilities.document_formatting_provider,
-        Some(lsp::OneOf::Left(true)),
+        Some(language::lsp::OneOf::Left(true)),
     );
     assert_eq!(capabilities.code_lens_provider, None);
     buffer.read_with(cx, |buffer, _| {
@@ -3213,14 +3213,14 @@ async fn test_registration_batch_applies_valid_siblings_and_reports_errors(
     let capabilities = server_capabilities(&project, server_id, cx);
     assert_eq!(
         capabilities.completion_provider,
-        Some(lsp::CompletionOptions {
+        Some(language::lsp::CompletionOptions {
             trigger_characters: Some(vec![".".to_string()]),
-            ..lsp::CompletionOptions::default()
+            ..language::lsp::CompletionOptions::default()
         }),
     );
     assert_eq!(
         capabilities.code_lens_provider,
-        Some(lsp::CodeLensOptions {
+        Some(language::lsp::CodeLensOptions {
             resolve_provider: Some(true),
         }),
     );
@@ -3239,7 +3239,7 @@ async fn test_invalid_registration_pattern_preserves_previous_registration(
 ) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let server_id = fake_server.server.server_id();
     let (buffer, _lsp_handle) = project
         .update(cx, |project, cx| {
@@ -3264,7 +3264,7 @@ async fn test_invalid_registration_pattern_preserves_previous_registration(
 
     let error = register_capabilities(
         &fake_server,
-        vec![lsp::Registration {
+        vec![language::lsp::Registration {
             id: registration_id.to_string(),
             method: method.to_string(),
             register_options: Some(json!({
@@ -3323,14 +3323,14 @@ async fn test_invalid_sync_registration_pattern_preserves_previous_registration(
 ) {
     init_test(cx);
     let (project, mut fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let (buffer, _lsp_handle) = project
         .update(cx, |project, cx| {
             project.open_local_buffer_with_lsp(path!("/the-root/a.rs"), cx)
         })
         .await
         .unwrap();
-    let uri = lsp::Uri::from_file_path(path!("/the-root/a.rs")).unwrap();
+    let uri = language::lsp::Uri::from_file_path(path!("/the-root/a.rs")).unwrap();
 
     // Test builds send incremental changes without a sync kind, so the registered `FULL` sync
     // tells whether the registration still applies.
@@ -3360,7 +3360,7 @@ async fn test_invalid_sync_registration_pattern_preserves_previous_registration(
         .await;
         let error = register_capabilities(
             &fake_server,
-            vec![lsp::Registration {
+            vec![language::lsp::Registration {
                 id: registration_id.to_string(),
                 method: method.to_string(),
                 register_options: Some(register_options("**/[a.rs")),
@@ -3388,7 +3388,7 @@ async fn test_invalid_sync_registration_pattern_preserves_previous_registration(
         .unwrap();
     assert_eq!(
         fake_server
-            .receive_notification::<lsp::notification::DidSaveTextDocument>()
+            .receive_notification::<language::lsp::notification::DidSaveTextDocument>()
             .await
             .text_document
             .uri,
@@ -3403,7 +3403,7 @@ async fn test_registration_patterns_respect_globstar_and_character_class_separat
 ) {
     init_test(cx);
     let (project, fake_server) =
-        setup_dynamic_registration_test(cx, lsp::ServerCapabilities::default()).await;
+        setup_dynamic_registration_test(cx, language::lsp::ServerCapabilities::default()).await;
     let fs = project.read_with(cx, |project, _| project.fs().as_fake());
     fs.insert_tree(
         path!("/the-root"),
@@ -3467,8 +3467,8 @@ async fn test_registration_patterns_respect_globstar_and_character_class_separat
 
 async fn setup_dynamic_registration_test(
     cx: &mut gpui::TestAppContext,
-    capabilities: lsp::ServerCapabilities,
-) -> (Entity<Project>, lsp::FakeLanguageServer) {
+    capabilities: language::lsp::ServerCapabilities,
+) -> (Entity<Project>, language::lsp::FakeLanguageServer) {
     let fs = FakeFs::new(cx.executor());
     fs.insert_tree(path!("/the-root"), json!({ "a.rs": "" }))
         .await;
@@ -3500,14 +3500,14 @@ async fn setup_dynamic_registration_test(
 }
 
 async fn register_capability(
-    fake_server: &lsp::FakeLanguageServer,
+    fake_server: &language::lsp::FakeLanguageServer,
     method: &str,
     id: &str,
     register_options: Option<serde_json::Value>,
 ) {
     register_capabilities(
         fake_server,
-        vec![lsp::Registration {
+        vec![language::lsp::Registration {
             id: id.to_string(),
             method: method.to_string(),
             register_options,
@@ -3518,12 +3518,12 @@ async fn register_capability(
 }
 
 async fn register_capabilities(
-    fake_server: &lsp::FakeLanguageServer,
-    registrations: Vec<lsp::Registration>,
+    fake_server: &language::lsp::FakeLanguageServer,
+    registrations: Vec<language::lsp::Registration>,
 ) -> anyhow::Result<()> {
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams { registrations },
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams { registrations },
             DEFAULT_LSP_REQUEST_TIMEOUT,
         )
         .await
@@ -3531,16 +3531,16 @@ async fn register_capabilities(
 }
 
 async fn unregister_capabilities(
-    fake_server: &lsp::FakeLanguageServer,
+    fake_server: &language::lsp::FakeLanguageServer,
     method: &str,
     ids: &[&str],
 ) {
     fake_server
-        .request::<lsp::request::UnregisterCapability>(
-            lsp::UnregistrationParams {
+        .request::<language::lsp::request::UnregisterCapability>(
+            language::lsp::UnregistrationParams {
                 unregisterations: ids
                     .iter()
-                    .map(|id| lsp::Unregistration {
+                    .map(|id| language::lsp::Unregistration {
                         id: id.to_string(),
                         method: method.to_string(),
                     })
@@ -3557,7 +3557,7 @@ fn server_capabilities(
     project: &Entity<Project>,
     server_id: LanguageServerId,
     cx: &mut gpui::TestAppContext,
-) -> lsp::ServerCapabilities {
+) -> language::lsp::ServerCapabilities {
     project.read_with(cx, |project, cx| {
         project
             .lsp_store()
@@ -3617,44 +3617,44 @@ fn sorted(events: impl IntoIterator<Item = String>) -> Vec<String> {
     events
 }
 
-fn all_lsp_data_server_capabilities() -> lsp::ServerCapabilities {
-    lsp::ServerCapabilities {
-        color_provider: Some(lsp::ColorProviderCapability::Simple(true)),
-        document_link_provider: Some(lsp::DocumentLinkOptions {
+fn all_lsp_data_server_capabilities() -> language::lsp::ServerCapabilities {
+    language::lsp::ServerCapabilities {
+        color_provider: Some(language::lsp::ColorProviderCapability::Simple(true)),
+        document_link_provider: Some(language::lsp::DocumentLinkOptions {
             resolve_provider: None,
-            work_done_progress_options: lsp::WorkDoneProgressOptions::default(),
+            work_done_progress_options: language::lsp::WorkDoneProgressOptions::default(),
         }),
-        folding_range_provider: Some(lsp::FoldingRangeProviderCapability::Simple(true)),
-        document_symbol_provider: Some(lsp::OneOf::Left(true)),
-        code_lens_provider: Some(lsp::CodeLensOptions {
+        folding_range_provider: Some(language::lsp::FoldingRangeProviderCapability::Simple(true)),
+        document_symbol_provider: Some(language::lsp::OneOf::Left(true)),
+        code_lens_provider: Some(language::lsp::CodeLensOptions {
             resolve_provider: None,
         }),
         semantic_tokens_provider: Some(
-            lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(
-                lsp::SemanticTokensOptions {
-                    legend: lsp::SemanticTokensLegend {
+            language::lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(
+                language::lsp::SemanticTokensOptions {
+                    legend: language::lsp::SemanticTokensLegend {
                         token_types: vec!["keyword".into()],
                         token_modifiers: Vec::new(),
                     },
-                    full: Some(lsp::SemanticTokensFullOptions::Bool(true)),
-                    ..lsp::SemanticTokensOptions::default()
+                    full: Some(language::lsp::SemanticTokensFullOptions::Bool(true)),
+                    ..language::lsp::SemanticTokensOptions::default()
                 },
             ),
         ),
-        inlay_hint_provider: Some(lsp::OneOf::Left(true)),
-        ..lsp::ServerCapabilities::default()
+        inlay_hint_provider: Some(language::lsp::OneOf::Left(true)),
+        ..language::lsp::ServerCapabilities::default()
     }
 }
 
-async fn register_all_lsp_data_capabilities(fake_server: &lsp::FakeLanguageServer) {
+async fn register_all_lsp_data_capabilities(fake_server: &language::lsp::FakeLanguageServer) {
     register_capability(fake_server, "textDocument/documentColor", "colors", None).await;
     register_capability(
         fake_server,
         "textDocument/documentLink",
         "links",
-        serde_json::to_value(lsp::DocumentLinkOptions {
+        serde_json::to_value(language::lsp::DocumentLinkOptions {
             resolve_provider: None,
-            work_done_progress_options: lsp::WorkDoneProgressOptions::default(),
+            work_done_progress_options: language::lsp::WorkDoneProgressOptions::default(),
         })
         .ok(),
     )
@@ -3665,7 +3665,7 @@ async fn register_all_lsp_data_capabilities(fake_server: &lsp::FakeLanguageServe
         fake_server,
         "textDocument/codeLens",
         "code-lens",
-        serde_json::to_value(lsp::CodeLensOptions {
+        serde_json::to_value(language::lsp::CodeLensOptions {
             resolve_provider: None,
         })
         .ok(),
@@ -3675,19 +3675,19 @@ async fn register_all_lsp_data_capabilities(fake_server: &lsp::FakeLanguageServe
         fake_server,
         "textDocument/semanticTokens",
         "tokens",
-        serde_json::to_value(lsp::SemanticTokensRegistrationOptions {
-            text_document_registration_options: lsp::TextDocumentRegistrationOptions {
+        serde_json::to_value(language::lsp::SemanticTokensRegistrationOptions {
+            text_document_registration_options: language::lsp::TextDocumentRegistrationOptions {
                 document_selector: None,
             },
-            semantic_tokens_options: lsp::SemanticTokensOptions {
-                legend: lsp::SemanticTokensLegend {
+            semantic_tokens_options: language::lsp::SemanticTokensOptions {
+                legend: language::lsp::SemanticTokensLegend {
                     token_types: vec!["keyword".into()],
                     token_modifiers: Vec::new(),
                 },
-                full: Some(lsp::SemanticTokensFullOptions::Bool(true)),
-                ..lsp::SemanticTokensOptions::default()
+                full: Some(language::lsp::SemanticTokensFullOptions::Bool(true)),
+                ..language::lsp::SemanticTokensOptions::default()
             },
-            static_registration_options: lsp::StaticRegistrationOptions::default(),
+            static_registration_options: language::lsp::StaticRegistrationOptions::default(),
         })
         .ok(),
     )
@@ -3695,7 +3695,7 @@ async fn register_all_lsp_data_capabilities(fake_server: &lsp::FakeLanguageServe
     register_capability(fake_server, "textDocument/inlayHint", "hints", None).await;
 }
 
-async fn unregister_all_lsp_data_capabilities(fake_server: &lsp::FakeLanguageServer) {
+async fn unregister_all_lsp_data_capabilities(fake_server: &language::lsp::FakeLanguageServer) {
     unregister_capabilities(fake_server, "textDocument/documentColor", &["colors"]).await;
     unregister_capabilities(fake_server, "textDocument/documentLink", &["links"]).await;
     unregister_capabilities(fake_server, "textDocument/foldingRange", &["folding"]).await;
@@ -3710,16 +3710,16 @@ type LspRequestCounts = Arc<Mutex<BTreeMap<&'static str, usize>>>;
 /// Serves distinct data, derived from `index`, for every LSP data kind, and counts the
 /// requests served per kind. [`lsp_data_labels`] builds the expected fetch results for
 /// the same `index`.
-fn serve_lsp_data(fake_server: &lsp::FakeLanguageServer, index: u8) -> LspRequestCounts {
+fn serve_lsp_data(fake_server: &language::lsp::FakeLanguageServer, index: u8) -> LspRequestCounts {
     let counts = LspRequestCounts::default();
-    fake_server.set_request_handler::<lsp::request::DocumentColor, _, _>({
+    fake_server.set_request_handler::<language::lsp::request::DocumentColor, _, _>({
         let counts = counts.clone();
         move |_, _| {
             *counts.lock().entry("colors").or_default() += 1;
             async move {
-                Ok(vec![lsp::ColorInformation {
-                    range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 1)),
-                    color: lsp::Color {
+                Ok(vec![language::lsp::ColorInformation {
+                    range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 1)),
+                    color: language::lsp::Color {
                         red: 0.0,
                         green: 0.0,
                         blue: 0.0,
@@ -3729,13 +3729,13 @@ fn serve_lsp_data(fake_server: &lsp::FakeLanguageServer, index: u8) -> LspReques
             }
         }
     });
-    fake_server.set_request_handler::<lsp::request::DocumentLinkRequest, _, _>({
+    fake_server.set_request_handler::<language::lsp::request::DocumentLinkRequest, _, _>({
         let counts = counts.clone();
         move |_, _| {
             *counts.lock().entry("links").or_default() += 1;
             async move {
-                Ok(Some(vec![lsp::DocumentLink {
-                    range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 1)),
+                Ok(Some(vec![language::lsp::DocumentLink {
+                    range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 1)),
                     target: Some(format!("https://server-{index}.example/").parse().unwrap()),
                     tooltip: None,
                     data: None,
@@ -3743,12 +3743,12 @@ fn serve_lsp_data(fake_server: &lsp::FakeLanguageServer, index: u8) -> LspReques
             }
         }
     });
-    fake_server.set_request_handler::<lsp::request::FoldingRangeRequest, _, _>({
+    fake_server.set_request_handler::<language::lsp::request::FoldingRangeRequest, _, _>({
         let counts = counts.clone();
         move |_, _| {
             *counts.lock().entry("folding_ranges").or_default() += 1;
             async move {
-                Ok(Some(vec![lsp::FoldingRange {
+                Ok(Some(vec![language::lsp::FoldingRange {
                     start_line: 0,
                     start_character: None,
                     end_line: 1,
@@ -3759,35 +3759,35 @@ fn serve_lsp_data(fake_server: &lsp::FakeLanguageServer, index: u8) -> LspReques
             }
         }
     });
-    fake_server.set_request_handler::<lsp::request::DocumentSymbolRequest, _, _>({
+    fake_server.set_request_handler::<language::lsp::request::DocumentSymbolRequest, _, _>({
         let counts = counts.clone();
         move |_, _| {
             *counts.lock().entry("document_symbols").or_default() += 1;
             async move {
                 #[allow(deprecated)]
-                Ok(Some(lsp::DocumentSymbolResponse::Nested(vec![
-                    lsp::DocumentSymbol {
+                Ok(Some(language::lsp::DocumentSymbolResponse::Nested(vec![
+                    language::lsp::DocumentSymbol {
                         name: format!("symbol-{index}"),
                         detail: None,
-                        kind: lsp::SymbolKind::FUNCTION,
+                        kind: language::lsp::SymbolKind::FUNCTION,
                         tags: None,
                         deprecated: None,
-                        range: lsp::Range::default(),
-                        selection_range: lsp::Range::default(),
+                        range: language::lsp::Range::default(),
+                        selection_range: language::lsp::Range::default(),
                         children: None,
                     },
                 ])))
             }
         }
     });
-    fake_server.set_request_handler::<lsp::request::CodeLensRequest, _, _>({
+    fake_server.set_request_handler::<language::lsp::request::CodeLensRequest, _, _>({
         let counts = counts.clone();
         move |_, _| {
             *counts.lock().entry("code_lens").or_default() += 1;
             async move {
-                Ok(Some(vec![lsp::CodeLens {
-                    range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 1)),
-                    command: Some(lsp::Command {
+                Ok(Some(vec![language::lsp::CodeLens {
+                    range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 1)),
+                    command: Some(language::lsp::Command {
                         title: format!("lens-{index}"),
                         command: "test.command".to_string(),
                         arguments: None,
@@ -3797,13 +3797,13 @@ fn serve_lsp_data(fake_server: &lsp::FakeLanguageServer, index: u8) -> LspReques
             }
         }
     });
-    fake_server.set_request_handler::<lsp::request::SemanticTokensFullRequest, _, _>({
+    fake_server.set_request_handler::<language::lsp::request::SemanticTokensFullRequest, _, _>({
         let counts = counts.clone();
         move |_, _| {
             *counts.lock().entry("semantic_tokens").or_default() += 1;
             async move {
-                Ok(Some(lsp::SemanticTokensResult::Tokens(
-                    lsp::SemanticTokens {
+                Ok(Some(language::lsp::SemanticTokensResult::Tokens(
+                    language::lsp::SemanticTokens {
                         result_id: None,
                         data: semantic_token_test_data(index),
                     },
@@ -3811,14 +3811,14 @@ fn serve_lsp_data(fake_server: &lsp::FakeLanguageServer, index: u8) -> LspReques
             }
         }
     });
-    fake_server.set_request_handler::<lsp::request::InlayHintRequest, _, _>({
+    fake_server.set_request_handler::<language::lsp::request::InlayHintRequest, _, _>({
         let counts = counts.clone();
         move |_, _| {
             *counts.lock().entry("inlay_hints").or_default() += 1;
             async move {
-                Ok(Some(vec![lsp::InlayHint {
-                    position: lsp::Position::new(0, 0),
-                    label: lsp::InlayHintLabel::String(format!("hint-{index}")),
+                Ok(Some(vec![language::lsp::InlayHint {
+                    position: language::lsp::Position::new(0, 0),
+                    label: language::lsp::InlayHintLabel::String(format!("hint-{index}")),
                     kind: None,
                     text_edits: None,
                     tooltip: None,

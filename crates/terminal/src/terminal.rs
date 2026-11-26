@@ -27,7 +27,7 @@ use futures::StreamExt;
 use pty_info::{ProcessIdGetter, PtyProcessInfo};
 use serde::{Deserialize, Serialize};
 use settings::Settings;
-use task::{HideStrategy, Shell, ShellKind, SpawnInTerminal};
+use language::task::{HideStrategy, Shell, ShellKind, SpawnInTerminal};
 use terminal_settings::{AlternateScroll, CursorShape as SettingsCursorShape, TerminalSettings};
 use theme::{ActiveTheme, Theme};
 use util::{ResultExt as _, paths::PathStyle, truncate_and_trailoff};
@@ -3687,7 +3687,7 @@ mod tests {
     };
     use parking_lot::Mutex;
     use rand::{Rng, distr, rngs::StdRng};
-    use task::{Shell, ShellBuilder};
+    use language::task::{Shell, ShellBuilder};
 
     #[test]
     fn test_init_command_startup_marker_commands_do_not_contain_marker() {
@@ -3802,7 +3802,7 @@ mod tests {
         cx.update(|cx| {
             let settings_store = settings::SettingsStore::test(cx);
             cx.set_global(settings_store);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         });
     }
 
@@ -3833,7 +3833,7 @@ mod tests {
                 TerminalBuilder::new(
                     None,
                     mode,
-                    task::Shell::WithArguments {
+                    language::task::Shell::WithArguments {
                         program,
                         args,
                         title_override: None,
@@ -3877,7 +3877,7 @@ mod tests {
                 TerminalBuilder::new(
                     None,
                     mode,
-                    task::Shell::WithArguments {
+                    language::task::Shell::WithArguments {
                         program,
                         args,
                         title_override: None,
@@ -4365,7 +4365,7 @@ mod tests {
                 TerminalBuilder::new(
                     None,
                     TerminalMode::interactive_with_completion(completion_tx),
-                    task::Shell::System,
+                    language::task::Shell::System,
                     HashMap::default(),
                     SettingsCursorShape::default(),
                     AlternateScroll::On,
@@ -4432,7 +4432,7 @@ mod tests {
                 TerminalBuilder::new(
                     None,
                     TerminalMode::interactive(),
-                    task::Shell::System,
+                    language::task::Shell::System,
                     HashMap::default(),
                     SettingsCursorShape::default(),
                     AlternateScroll::On,
@@ -4493,7 +4493,7 @@ mod tests {
                 TerminalBuilder::new(
                     None,
                     TerminalMode::interactive_with_completion(completion_tx),
-                    task::Shell::WithArguments {
+                    language::task::Shell::WithArguments {
                         program,
                         args,
                         title_override: None,

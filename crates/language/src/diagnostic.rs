@@ -1,5 +1,5 @@
 use gpui::SharedString;
-use lsp::{DiagnosticSeverity, MarkupContent, MarkupKind, NumberOrString};
+use crate::lsp::{DiagnosticSeverity, MarkupContent, MarkupKind, NumberOrString};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 use std::ops::Range;
@@ -110,14 +110,14 @@ impl DiagnosticMessage {
         self.text == other.text && self.markdown() == other.markdown()
     }
 
-    pub fn to_lsp_message(&self) -> lsp::DiagnosticMessage {
+    pub fn to_lsp_message(&self) -> crate::lsp::DiagnosticMessage {
         if let Some((kind, value)) = self.lsp_markup() {
-            lsp::DiagnosticMessage::MarkupContent(MarkupContent {
+            crate::lsp::DiagnosticMessage::MarkupContent(MarkupContent {
                 kind: kind.clone(),
                 value: value.to_string(),
             })
         } else {
-            lsp::DiagnosticMessage::String(self.text.to_string())
+            crate::lsp::DiagnosticMessage::String(self.text.to_string())
         }
     }
 }
@@ -244,7 +244,7 @@ pub struct Diagnostic {
     pub registration_id: Option<SharedString>,
     /// A machine-readable code that identifies this diagnostic.
     pub code: Option<NumberOrString>,
-    pub code_description: Option<lsp::Uri>,
+    pub code_description: Option<crate::lsp::Uri>,
     /// Whether this diagnostic is a hint, warning, or error.
     pub severity: DiagnosticSeverity,
     /// The human-readable message associated with this diagnostic.
@@ -298,7 +298,7 @@ pub enum RelatedLocation<T> {
     InBuffer(Range<T>),
     /// A location in another file, as the language server published it. There is
     /// nothing in this buffer to anchor it to.
-    InAnotherFile(lsp::Location),
+    InAnotherFile(crate::lsp::Location),
 }
 
 impl<T: Clone> RelatedInformation<T> {
@@ -359,7 +359,7 @@ mod tests {
         assert!(!message.has_lsp_markup());
         assert_eq!(
             message.to_lsp_message(),
-            lsp::DiagnosticMessage::String("message".to_string())
+            crate::lsp::DiagnosticMessage::String("message".to_string())
         );
     }
 
@@ -392,7 +392,7 @@ mod tests {
         assert!(message.has_lsp_markup());
         assert_eq!(
             message.to_lsp_message(),
-            lsp::DiagnosticMessage::MarkupContent(markdown)
+            crate::lsp::DiagnosticMessage::MarkupContent(markdown)
         );
 
         let plain_text = MarkupContent {
@@ -404,7 +404,7 @@ mod tests {
         assert_eq!(message.markdown(), None);
         assert_eq!(
             message.to_lsp_message(),
-            lsp::DiagnosticMessage::MarkupContent(plain_text)
+            crate::lsp::DiagnosticMessage::MarkupContent(plain_text)
         );
     }
 

@@ -1,3 +1,10 @@
+pub mod editor;
+pub mod git_ui;
+pub mod multi_buffer;
+pub mod picker;
+pub mod project_panel;
+pub mod session;
+pub mod vim;
 pub mod active_file_name;
 pub mod dock;
 pub mod history_manager;
@@ -38,11 +45,11 @@ pub use multi_workspace::{
     SidebarRenderState, SidebarSide, ToggleWorkspaceSidebar,
 };
 pub use path_list::{PathList, SerializedPathList};
-pub use remote::RemoteConnectionIdentity;
+pub use project::remote::RemoteConnectionIdentity;
 pub use toast_layer::{ToastAction, ToastLayer, ToastView};
 
 use anyhow::{Context as _, Result, anyhow};
-use client::{
+use project::client::{
     Client, ErrorExt, ParticipantIndex, TypedEnvelope, User, UserStore,
     proto::{self, ErrorCode, PanelId, PeerId},
 };
@@ -75,7 +82,7 @@ pub use item::{
 use itertools::Itertools;
 use language::{Buffer, LanguageRegistry, Rope};
 pub use modal_layer::*;
-use node_runtime::NodeRuntime;
+use project::node_runtime::NodeRuntime;
 use notifications::{
     DetachAndPromptErr, Notifications, dismiss_app_notification,
     simple_message_notification::MessageNotification,
@@ -104,13 +111,13 @@ use project::{
     trusted_worktrees::{TrustedWorktrees, TrustedWorktreesEvent},
 };
 use paths::release_channel::ReleaseChannel;
-use remote::{
+use project::remote::{
     RemoteClientDelegate, RemoteConnection, RemoteConnectionOptions,
     remote_client::ConnectionIdentifier,
 };
 use schemars::JsonSchema;
 use serde::Deserialize;
-use session::AppSession;
+use crate::session::AppSession;
 use settings::{
     CenteredPaddingSettings, DefaultOpenBehavior, Settings, SettingsLocation, SettingsStore,
 };
@@ -138,9 +145,9 @@ use std::{
     },
     time::Duration,
 };
-use task::{DebugScenario, SharedTaskContext, SpawnInTerminal};
+use language::task::{DebugScenario, SharedTaskContext, SpawnInTerminal};
 use theme::{ActiveTheme, SystemAppearance};
-use theme_settings::ThemeSettings;
+use theme::theme_settings::ThemeSettings;
 pub use toolbar::{
     PaneSearchBarCallbacks, Toolbar, ToolbarItemEvent, ToolbarItemLocation, ToolbarItemView,
 };
@@ -159,7 +166,7 @@ pub use workspace_settings::{
     RestoreOnStartupBehavior, StatusBarSettings, TabBarSettings, WorkspaceSettings,
     closing_last_window_quits_app, observe_accessible_mode,
 };
-use zed_actions::{Spawn, feedback::FileBugReport, theme::ToggleMode};
+use language::zed_actions::{Spawn, feedback::FileBugReport, theme::ToggleMode};
 
 use crate::{dock::PanelSizeState, item::ItemBufferKind, notifications::NotificationId};
 use crate::{
@@ -1035,7 +1042,7 @@ pub fn prompt_for_open_path_and_open(
 }
 
 pub fn init(app_state: Arc<AppState>, cx: &mut App) {
-    component::init();
+    ui::component::init();
     theme_preview::init(cx);
     toast_layer::init(cx);
     history_manager::init(app_state.fs.clone(), cx);
@@ -1416,7 +1423,7 @@ pub struct PreviousWorkspaceState {
 pub struct WorkspaceStore {
     workspaces: HashSet<(gpui::AnyWindowHandle, WeakEntity<Workspace>)>,
     client: Arc<Client>,
-    _subscriptions: Vec<client::Subscription>,
+    _subscriptions: Vec<project::client::Subscription>,
 }
 
 #[derive(Copy, Clone, Debug, Hash, Eq, PartialEq, PartialOrd, Ord)]
@@ -1459,8 +1466,8 @@ impl AppState {
     #[cfg(any(test, feature = "test-support"))]
     pub fn test(cx: &mut App) -> Arc<Self> {
         use fs::Fs;
-        use node_runtime::NodeRuntime;
-        use session::Session;
+        use project::node_runtime::NodeRuntime;
+        use crate::session::Session;
         use settings::SettingsStore;
 
         if !cx.has_global::<SettingsStore>() {
@@ -1478,7 +1485,7 @@ impl AppState {
         let user_store = cx.new(|cx| UserStore::new(client.clone(), cx));
         let workspace_store = cx.new(|cx| WorkspaceStore::new(client.clone(), cx));
 
-        theme_settings::init(theme::LoadThemes::JustBase, cx);
+        theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
 
         Arc::new(Self {
             client,
@@ -2111,8 +2118,8 @@ impl Workspace {
 
                 *SystemAppearance::global_mut(cx) = SystemAppearance(window_appearance.into());
 
-                theme_settings::reload_theme(cx);
-                theme_settings::reload_icon_theme(cx);
+                theme::theme_settings::reload_theme(cx);
+                theme::theme_settings::reload_icon_theme(cx);
             }),
             cx.on_release({
                 let weak_handle = weak_handle.clone();
@@ -7888,8 +7895,8 @@ impl Workspace {
                     .primary_message("Open in WSL")
                     .primary_icon(IconName::FolderOpen)
                     .primary_on_click(move |window, cx| {
-                        window.dispatch_action(Box::new(remote::OpenWslPath {
-                            distro: remote::WslConnectionOptions {
+                        window.dispatch_action(Box::new(project::remote::OpenWslPath {
+                            distro: project::remote::WslConnectionOptions {
                                 distro_name: distro.clone(),
                                 user: None,
                             },
@@ -8789,8 +8796,8 @@ impl Workspace {
 
     #[cfg(any(test, feature = "test-support"))]
     pub fn test_new(project: Entity<Project>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        use node_runtime::NodeRuntime;
-        use session::Session;
+        use project::node_runtime::NodeRuntime;
+        use crate::session::Session;
 
         let client = project.read(cx).client();
         let user_store = project.read(cx).user_store();
@@ -9283,7 +9290,7 @@ impl Workspace {
         }
     }
 
-    pub fn cancel(&mut self, _: &menu::Cancel, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn cancel(&mut self, _: &ui::menu::Cancel, window: &mut Window, cx: &mut Context<Self>) {
         if cx.stop_active_drag(window) {
         } else if let Some((notification_id, _)) = self.notifications.pop() {
             dismiss_app_notification(&notification_id, cx);
@@ -9352,23 +9359,23 @@ impl Workspace {
     fn toggle_theme_mode(&mut self, _: &ToggleMode, _window: &mut Window, cx: &mut Context<Self>) {
         let current_mode = ThemeSettings::get_global(cx).theme.mode();
         let next_mode = match current_mode {
-            Some(theme_settings::ThemeAppearanceMode::Light) => {
-                theme_settings::ThemeAppearanceMode::Dark
+            Some(theme::theme_settings::ThemeAppearanceMode::Light) => {
+                theme::theme_settings::ThemeAppearanceMode::Dark
             }
-            Some(theme_settings::ThemeAppearanceMode::Dark) => {
-                theme_settings::ThemeAppearanceMode::Light
+            Some(theme::theme_settings::ThemeAppearanceMode::Dark) => {
+                theme::theme_settings::ThemeAppearanceMode::Light
             }
-            Some(theme_settings::ThemeAppearanceMode::System) | None => {
+            Some(theme::theme_settings::ThemeAppearanceMode::System) | None => {
                 match cx.theme().appearance() {
-                    theme::Appearance::Light => theme_settings::ThemeAppearanceMode::Dark,
-                    theme::Appearance::Dark => theme_settings::ThemeAppearanceMode::Light,
+                    theme::Appearance::Light => theme::theme_settings::ThemeAppearanceMode::Dark,
+                    theme::Appearance::Dark => theme::theme_settings::ThemeAppearanceMode::Light,
                 }
             }
         };
 
         let fs = self.project().read(cx).fs().clone();
         settings::update_settings_file(fs, cx, move |settings, _cx| {
-            theme_settings::set_mode(settings, next_mode);
+            theme::theme_settings::set_mode(settings, next_mode);
         });
     }
 
@@ -10037,7 +10044,7 @@ impl Render for Workspace {
         };
         let centered_paddings = render_centered_paddings(pad_center_pane);
         let zoomed_paddings = render_centered_paddings(pad_zoomed_pane);
-        let ui_font = theme_settings::setup_ui_font(window, cx);
+        let ui_font = theme::theme_settings::setup_ui_font(window, cx);
 
         let theme = cx.theme().clone();
         let colors = theme.colors();
@@ -11715,7 +11722,7 @@ pub fn open_remote_project_with_new_connection(
 
         let session = match cx
             .update(|cx| {
-                remote::RemoteClient::new(
+                project::remote::RemoteClient::new(
                     ConnectionIdentifier::Workspace(workspace_id.0),
                     remote_connection,
                     cancel_rx,
@@ -19839,7 +19846,7 @@ mod tests {
             let settings_store = SettingsStore::test(cx);
             cx.set_global(settings_store);
             cx.set_global(db::AppDatabase::test_new());
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         });
     }
 
@@ -19847,7 +19854,7 @@ mod tests {
     async fn test_toggle_theme_mode_persists_and_updates_active_theme(cx: &mut TestAppContext) {
         use settings::{ThemeName, ThemeSelection};
         use theme::SystemAppearance;
-        use zed_actions::theme::ToggleMode;
+        use language::zed_actions::theme::ToggleMode;
 
         init_test(cx);
 

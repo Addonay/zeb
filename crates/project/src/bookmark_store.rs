@@ -7,7 +7,7 @@ use gpui::{App, AppContext, Context, Entity, EventEmitter, Subscription, Task};
 use itertools::Itertools;
 use language::{Buffer, BufferEvent};
 use text::{BufferSnapshot, Point};
-use worktree::PathChange;
+use crate::worktree::PathChange;
 
 use crate::{
     ProjectPath,
@@ -282,7 +282,7 @@ impl BookmarkStore {
     }
 
     pub fn abs_path_from_buffer(buffer: &Entity<Buffer>, cx: &App) -> Option<Arc<Path>> {
-        worktree::File::from_dyn(buffer.read(cx).file())
+        crate::worktree::File::from_dyn(buffer.read(cx).file())
             .map(|file| file.worktree.read(cx).absolutize(&file.path))
             .map(Arc::<Path>::from)
     }

@@ -1,13 +1,13 @@
-use file_icons::FileIcons;
+use icons::file_icons::FileIcons;
 use fuzzy::{StringMatch, StringMatchCandidate, match_strings};
 use gpui::{
     App, Context, DismissEvent, Entity, EventEmitter, Focusable, ParentElement, Render, Styled,
     TaskExt, WeakEntity, Window, actions,
 };
 use language::{LanguageMatcher, LanguageName, LanguageRegistry};
-use picker::open_path_prompt::file_finder_settings::FileFinderSettings;
+use workspace::picker::open_path_prompt::file_finder_settings::FileFinderSettings;
 use paths::snippets_dir;
-use picker::{Picker, PickerDelegate};
+use workspace::picker::{Picker, PickerDelegate};
 use settings::Settings;
 use std::{
     borrow::{Borrow, Cow},

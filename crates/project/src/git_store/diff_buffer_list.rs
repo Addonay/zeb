@@ -1,5 +1,5 @@
 use anyhow::Result;
-use buffer_diff::BufferDiff;
+use language::buffer_diff::BufferDiff;
 use collections::{HashMap, HashSet};
 use futures::{FutureExt, StreamExt, future::LocalBoxFuture};
 use git::{

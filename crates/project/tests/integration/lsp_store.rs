@@ -12,7 +12,7 @@ use gpui::{Entity, TestAppContext, UpdateGlobal as _};
 use language::{
     Buffer, CodeLabel, DiagnosticSourceKind, FakeLspAdapter, HighlightId, LocalFile, rust_lang,
 };
-use lsp::{LanguageServerId, LanguageServerName, Uri};
+use language::lsp::{LanguageServerId, LanguageServerName, Uri};
 use parking_lot::Mutex;
 use project::{
     DiagnosticSummary, Event, Project,
@@ -62,19 +62,19 @@ async fn test_diagnostic_batches_skip_paths_without_worktrees(cx: &mut TestAppCo
             let updates = paths
                 .into_iter()
                 .map(|path| DocumentDiagnosticsUpdate {
-                    diagnostics: lsp::PublishDiagnosticsParams {
+                    diagnostics: language::lsp::PublishDiagnosticsParams {
                         uri: Uri::from_file_path(path).unwrap(),
                         version: None,
                         diagnostics: message
                             .into_iter()
-                            .map(|message| lsp::Diagnostic {
-                                range: lsp::Range::new(
-                                    lsp::Position::new(0, 0),
-                                    lsp::Position::new(0, 3),
+                            .map(|message| language::lsp::Diagnostic {
+                                range: language::lsp::Range::new(
+                                    language::lsp::Position::new(0, 0),
+                                    language::lsp::Position::new(0, 3),
                                 ),
-                                severity: Some(lsp::DiagnosticSeverity::ERROR),
-                                message: lsp::DiagnosticMessage::from(message),
-                                ..lsp::Diagnostic::default()
+                                severity: Some(language::lsp::DiagnosticSeverity::ERROR),
+                                message: language::lsp::DiagnosticMessage::from(message),
+                                ..language::lsp::Diagnostic::default()
                             })
                             .collect(),
                     },
@@ -246,7 +246,7 @@ async fn test_removing_invisible_worktree_cleans_reused_lsp_bookkeeping(cx: &mut
     let mut fake_server = fake_servers.next().await.unwrap();
     assert_ne!(fake_server.server.server_id(), server_id);
     let document = fake_server
-        .receive_notification::<lsp::notification::DidOpenTextDocument>()
+        .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
         .now_or_never()
         .expect("visible buffer was not reopened")
         .text_document;
@@ -263,7 +263,7 @@ async fn test_removing_invisible_worktree_cleans_reused_lsp_bookkeeping(cx: &mut
     });
     cx.run_until_parked();
     let document = fake_server
-        .receive_notification::<lsp::notification::DidOpenTextDocument>()
+        .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
         .now_or_never()
         .expect("external buffer was not reopened")
         .text_document;
@@ -882,13 +882,13 @@ fn test_completion_label_whitespace_normalization() {
 #[test]
 fn test_trailing_newline_in_completion_documentation() {
     let doc =
-        lsp::Documentation::String("Inappropriate argument value (of correct type).\n".to_string());
+        language::lsp::Documentation::String("Inappropriate argument value (of correct type).\n".to_string());
     let completion_doc: CompletionDocumentation = doc.into();
     assert!(
         matches!(completion_doc, CompletionDocumentation::SingleLine(s) if s == "Inappropriate argument value (of correct type).")
     );
 
-    let doc = lsp::Documentation::String("  some value  \n".to_string());
+    let doc = language::lsp::Documentation::String("  some value  \n".to_string());
     let completion_doc: CompletionDocumentation = doc.into();
     assert!(matches!(
         completion_doc,
@@ -952,10 +952,10 @@ async fn test_user_initialization_options_override_adapter_arrays(cx: &mut TestA
                 let sent_initialization_options = sent_initialization_options.clone();
                 move |fake_server| {
                     let sent_initialization_options = sent_initialization_options.clone();
-                    fake_server.set_request_handler::<lsp::request::Initialize, _, _>(
+                    fake_server.set_request_handler::<language::lsp::request::Initialize, _, _>(
                         move |params, _| {
                             *sent_initialization_options.lock() = params.initialization_options;
-                            async move { Ok(lsp::InitializeResult::default()) }
+                            async move { Ok(language::lsp::InitializeResult::default()) }
                         },
                     );
                 }
@@ -1072,10 +1072,10 @@ async fn test_other_adapters_lsp_configuration_contributions_are_unioned(cx: &mu
                 let sent_initialization_options = sent_initialization_options.clone();
                 move |fake_server| {
                     let sent_initialization_options = sent_initialization_options.clone();
-                    fake_server.set_request_handler::<lsp::request::Initialize, _, _>(
+                    fake_server.set_request_handler::<language::lsp::request::Initialize, _, _>(
                         move |params, _| {
                             *sent_initialization_options.lock() = params.initialization_options;
-                            async move { Ok(lsp::InitializeResult::default()) }
+                            async move { Ok(language::lsp::InitializeResult::default()) }
                         },
                     );
                 }
@@ -1093,7 +1093,7 @@ async fn test_other_adapters_lsp_configuration_contributions_are_unioned(cx: &mu
         .unwrap();
     let mut fake_server = fake_servers.next().await.unwrap();
     let workspace_configuration = fake_server
-        .receive_notification::<lsp::notification::DidChangeConfiguration>()
+        .receive_notification::<language::lsp::notification::DidChangeConfiguration>()
         .await
         .settings;
     cx.run_until_parked();
@@ -1160,11 +1160,11 @@ async fn test_initialization_options_contributions_without_own_options(cx: &mut 
                 let sent_initialization_options = sent_initialization_options.clone();
                 move |fake_server| {
                     let sent_initialization_options = sent_initialization_options.clone();
-                    fake_server.set_request_handler::<lsp::request::Initialize, _, _>(
+                    fake_server.set_request_handler::<language::lsp::request::Initialize, _, _>(
                         move |params, _| {
                             *sent_initialization_options.lock() =
                                 Some(params.initialization_options);
-                            async move { Ok(lsp::InitializeResult::default()) }
+                            async move { Ok(language::lsp::InitializeResult::default()) }
                         },
                     );
                 }

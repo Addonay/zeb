@@ -3,10 +3,10 @@ use gpui::{
     PromptLevel, PromptResponse, RenderablePromptHandle, SharedString, TextStyleRefinement, Window,
     div, prelude::*,
 };
-use markdown::{Markdown, MarkdownElement, MarkdownStyle};
+use project::markdown::{Markdown, MarkdownElement, MarkdownStyle};
 use settings::{Settings, SettingsStore};
 use theme::ClientDecorationsExt;
-use theme_settings::ThemeSettings;
+use theme::theme_settings::ThemeSettings;
 use ui::{FluentBuilder, TintColor, prelude::*};
 use workspace::WorkspaceSettings;
 
@@ -63,11 +63,11 @@ pub struct ZedPromptRenderer {
 }
 
 impl ZedPromptRenderer {
-    fn confirm(&mut self, _: &menu::Confirm, _window: &mut Window, cx: &mut Context<Self>) {
+    fn confirm(&mut self, _: &ui::menu::Confirm, _window: &mut Window, cx: &mut Context<Self>) {
         cx.emit(PromptResponse(self.active_action_id));
     }
 
-    fn cancel(&mut self, _: &menu::Cancel, _window: &mut Window, cx: &mut Context<Self>) {
+    fn cancel(&mut self, _: &ui::menu::Cancel, _window: &mut Window, cx: &mut Context<Self>) {
         if let Some(ix) = self.actions.iter().position(|a| a == "Cancel") {
             cx.emit(PromptResponse(ix));
         }
@@ -75,7 +75,7 @@ impl ZedPromptRenderer {
 
     fn select_first(
         &mut self,
-        _: &menu::SelectFirst,
+        _: &ui::menu::SelectFirst,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -83,19 +83,19 @@ impl ZedPromptRenderer {
         cx.notify();
     }
 
-    fn select_last(&mut self, _: &menu::SelectLast, _window: &mut Window, cx: &mut Context<Self>) {
+    fn select_last(&mut self, _: &ui::menu::SelectLast, _window: &mut Window, cx: &mut Context<Self>) {
         self.active_action_id = 0;
         cx.notify();
     }
 
-    fn select_next(&mut self, _: &menu::SelectNext, _window: &mut Window, cx: &mut Context<Self>) {
+    fn select_next(&mut self, _: &ui::menu::SelectNext, _window: &mut Window, cx: &mut Context<Self>) {
         self.active_action_id = (self.active_action_id + 1) % self.actions.len();
         cx.notify();
     }
 
     fn select_previous(
         &mut self,
-        _: &menu::SelectPrevious,
+        _: &ui::menu::SelectPrevious,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {

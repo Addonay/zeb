@@ -2,7 +2,7 @@ use ::serde::{Deserialize, Serialize};
 use anyhow::Context as _;
 use gpui::{App, AsyncApp, Entity, Task, WeakEntity};
 use language::{Buffer, ServerHealth};
-use lsp::{LanguageServer, LanguageServerId, LanguageServerName};
+use language::lsp::{LanguageServer, LanguageServerId, LanguageServerName};
 use rpc::proto;
 
 use crate::{LspStore, LspStoreEvent, Project, ProjectPath, lsp_store};
@@ -23,7 +23,7 @@ struct ServerStatusParams {
     pub message: Option<String>,
 }
 
-impl lsp::notification::Notification for ServerStatus {
+impl language::lsp::notification::Notification for ServerStatus {
     type Params = ServerStatusParams;
     const METHOD: &'static str = "experimental/serverStatus";
 }

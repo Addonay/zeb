@@ -321,15 +321,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "assets"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "gpui",
- "util",
-]
-
-[[package]]
 name = "async-broadcast"
 version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -901,25 +892,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "buffer_diff"
-version = "0.1.0"
-dependencies = [
- "collections",
- "ctor",
- "gpui",
- "imara-diff",
- "language",
- "log",
- "pretty_assertions",
- "rand 0.9.4",
- "settings",
- "text",
- "tracing",
- "unindent",
- "util",
-]
-
-[[package]]
 name = "built"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1237,44 +1209,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "client"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-channel 2.5.0",
- "chrono",
- "collections",
- "credentials_provider",
- "derive_more",
- "fs",
- "futures 0.3.34",
- "gpui",
- "http_client",
- "log",
- "parking_lot",
- "paths",
- "postage",
- "rand 0.9.4",
- "regex",
- "rpc",
- "rustls-pki-types",
- "serde",
- "serde_json",
- "settings",
- "sha2",
- "smol",
- "text",
- "thiserror 2.0.21",
- "time",
- "tokio",
- "tokio-rustls",
- "url",
- "util",
- "worktree",
- "zed_credentials_provider",
-]
-
-[[package]]
 name = "cmake"
 version = "0.1.56"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1355,19 +1289,6 @@ checksum = "f849b92c694fe237ecd8fafd1ba0df7ae0d45c1df6daeb7f68ed4220d51640bd"
 dependencies = [
  "nix",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "component"
-version = "0.1.0"
-dependencies = [
- "collections",
- "documented",
- "gpui",
- "inventory",
- "parking_lot",
- "strum",
- "theme",
 ]
 
 [[package]]
@@ -1754,16 +1675,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9481c1c90cbf2ac953f07c8d4a58aa3945c425b7185c9154d67a65e4230da511"
 dependencies = [
  "cfg-if",
-]
-
-[[package]]
-name = "credentials_provider"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "futures 0.3.34",
- "gpui",
- "parking_lot",
 ]
 
 [[package]]
@@ -2179,82 +2090,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b31a881d38439026e3d5dd938ab20328d36e23caca8fd5981c42e4b677f5842"
 
 [[package]]
-name = "editor"
-version = "0.1.0"
-dependencies = [
- "aho-corasick",
- "anyhow",
- "assets",
- "base64 0.22.1",
- "buffer_diff",
- "client",
- "collections",
- "convert_case 0.11.0",
- "ctor",
- "db",
- "emojis",
- "file_icons",
- "fs",
- "futures 0.3.34",
- "futures-lite",
- "fuzzy",
- "git",
- "gpui",
- "indoc",
- "itertools 0.14.0",
- "language",
- "language_detection",
- "languages",
- "linkify",
- "log",
- "lsp",
- "markdown",
- "menu",
- "multi_buffer",
- "ordered-float",
- "parking_lot",
- "paths",
- "pretty_assertions",
- "project",
- "proptest",
- "proptest-derive",
- "rand 0.9.4",
- "regex",
- "rpc",
- "schemars",
- "semver",
- "serde",
- "serde_json",
- "settings",
- "smallvec",
- "snippet",
- "task",
- "text",
- "theme",
- "theme_settings",
- "tree-sitter-bash",
- "tree-sitter-c",
- "tree-sitter-html",
- "tree-sitter-md",
- "tree-sitter-rust",
- "tree-sitter-typescript",
- "tree-sitter-yaml",
- "ui",
- "ui_input",
- "unicode-script",
- "unicode-segmentation",
- "unicode-width 0.2.2",
- "unindent",
- "url",
- "urlencoding",
- "util",
- "uuid",
- "vim_mode_setting",
- "workspace",
- "zed_actions",
-]
-
-[[package]]
 name = "either"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2509,111 +2344,28 @@ dependencies = [
 ]
 
 [[package]]
-name = "extension"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "chrono",
- "collections",
- "fs",
- "futures 0.3.34",
- "gpui",
- "heck 0.5.0",
- "http_client",
- "indoc",
- "language",
- "log",
- "lsp",
- "parking_lot",
- "pretty_assertions",
- "schemars",
- "semver",
- "serde",
- "serde_json",
- "strum",
- "task",
- "tempfile",
- "toml 0.9.8",
- "tracing",
- "url",
- "util",
- "wasm-encoder 0.254.2",
- "wasmparser 0.254.2",
- "which",
-]
-
-[[package]]
 name = "extension_cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
  "env_logger 0.11.8",
- "extension",
  "fs",
  "futures 0.3.34",
  "gpui",
  "http_client",
  "language",
  "log",
+ "project",
  "serde_json",
  "serde_json_lenient",
- "settings_content",
- "snippet_provider",
- "task",
- "theme_settings",
+ "settings",
+ "theme",
  "thiserror 2.0.21",
  "tokio",
  "toml 0.9.8",
  "tree-sitter",
  "wasmtime",
-]
-
-[[package]]
-name = "extension_host"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-compression",
- "async-tar",
- "async-trait",
- "client",
- "collections",
- "criterion",
- "ctor",
- "extension",
- "fs",
- "futures 0.3.34",
- "github_releases",
- "gpui",
- "http_client",
- "language",
- "language_extension",
- "log",
- "lsp",
- "moka",
- "node_runtime",
- "parking_lot",
- "paths",
- "project",
- "remote",
- "semver",
- "serde",
- "serde_json",
- "serde_json_lenient",
- "settings",
- "task",
- "tempfile",
- "theme",
- "theme_settings",
- "toml 0.9.8",
- "tracing",
- "url",
- "util",
- "wasmparser 0.254.2",
- "wasmtime",
- "wasmtime-wasi",
 ]
 
 [[package]]
@@ -2653,16 +2405,6 @@ name = "fearless_simd"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b97b65636e5b9ef369943878ac74335ba1c55c1cb6adbf1e2c293c624248d693"
-
-[[package]]
-name = "file_icons"
-version = "0.1.0"
-dependencies = [
- "gpui",
- "settings_content",
- "theme",
- "util",
-]
 
 [[package]]
 name = "filedescriptor"
@@ -3193,107 +2935,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "git_hosting_providers"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "futures 0.3.34",
- "git",
- "gpui",
- "http_client",
- "indoc",
- "itertools 0.14.0",
- "pretty_assertions",
- "regex",
- "serde",
- "serde_json",
- "settings",
- "url",
- "urlencoding",
- "util",
-]
-
-[[package]]
-name = "git_ui"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-channel 2.5.0",
- "buffer_diff",
- "client",
- "collections",
- "component",
- "ctor",
- "db",
- "editor",
- "file_icons",
- "fs",
- "futures 0.3.34",
- "futures-lite",
- "fuzzy",
- "git",
- "gpui",
- "indoc",
- "itertools 0.14.0",
- "language",
- "log",
- "markdown",
- "menu",
- "multi_buffer",
- "paths",
- "picker",
- "pretty_assertions",
- "project",
- "rand 0.9.4",
- "remote",
- "rpc",
- "schemars",
- "serde",
- "serde_json",
- "settings",
- "smallvec",
- "strum",
- "sys-locale",
- "sysinfo",
- "task",
- "terminal",
- "theme",
- "theme_settings",
- "time",
- "tracing",
- "tree-sitter-md",
- "ui",
- "ui_input",
- "unicode-width 0.2.2",
- "unindent",
- "url",
- "util",
- "workspace",
- "zed_actions",
- "zeroize",
-]
-
-[[package]]
-name = "github_releases"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-compression",
- "async-fs",
- "async-tar",
- "futures 0.3.34",
- "gpui",
- "http_client",
- "log",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "util",
-]
-
-[[package]]
 name = "gl_generator"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3475,31 +3116,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.117",
-]
-
-[[package]]
-name = "grammars"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "language_core",
- "rust-embed",
- "tree-sitter",
- "tree-sitter-bash",
- "tree-sitter-c",
- "tree-sitter-cpp",
- "tree-sitter-css",
- "tree-sitter-diff",
- "tree-sitter-gitcommit",
- "tree-sitter-jsdoc",
- "tree-sitter-json",
- "tree-sitter-md",
- "tree-sitter-python",
- "tree-sitter-regex",
- "tree-sitter-rust",
- "tree-sitter-typescript",
- "tree-sitter-yaml",
- "util",
 ]
 
 [[package]]
@@ -3863,8 +3479,12 @@ dependencies = [
 name = "icons"
 version = "0.1.0"
 dependencies = [
+ "gpui",
  "serde",
+ "settings",
  "strum",
+ "theme",
+ "util",
 ]
 
 [[package]]
@@ -4418,28 +4038,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "json_schema_store"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "collections",
- "extension",
- "fs",
- "gpui",
- "language",
- "parking_lot",
- "paths",
- "project",
- "schemars",
- "serde_json",
- "settings",
- "snippet_provider",
- "task",
- "theme",
- "util",
-]
-
-[[package]]
 name = "khronos-egl"
 version = "6.0.0"
 source = "git+https://github.com/zed-industries/khronos-egl?rev=42214b36347b108fd9630ca6254b96dde59e04fe#42214b36347b108fd9630ca6254b96dde59e04fe"
@@ -4501,7 +4099,11 @@ name = "language"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-channel 2.5.0",
+ "async-pipe",
  "async-trait",
+ "betlang",
+ "bitflags 2.13.1",
  "collections",
  "criterion",
  "ctor",
@@ -4514,160 +4116,60 @@ dependencies = [
  "fuzzy",
  "globset",
  "gpui",
- "grammars",
+ "hex",
  "http_client",
  "imara-diff",
  "indoc",
  "itertools 0.14.0",
- "language_core",
  "log",
- "lsp",
+ "lru",
+ "lsp-types",
  "parking_lot",
+ "paths",
  "postage",
  "pretty_assertions",
  "rand 0.9.4",
  "regex",
  "rpc",
- "semver",
- "serde",
- "serde_json",
- "settings",
- "shellexpand",
- "smallvec",
- "streaming-iterator",
- "strsim",
- "task",
- "text",
- "theme",
- "theme_settings",
- "toml 0.9.8",
- "tracing",
- "tree-sitter",
- "tree-sitter-c",
- "tree-sitter-elixir",
- "tree-sitter-embedded-template",
- "tree-sitter-heex",
- "tree-sitter-html",
- "tree-sitter-json",
- "tree-sitter-md",
- "tree-sitter-python",
- "tree-sitter-ruby",
- "tree-sitter-rust",
- "tree-sitter-typescript",
- "unicase",
- "unindent",
- "util",
-]
-
-[[package]]
-name = "language_core"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "bitflags 2.13.1",
- "collections",
- "gpui",
- "log",
- "lru",
- "parking_lot",
- "regex",
+ "rust-embed",
  "schemars",
- "serde",
- "serde_json",
- "smallvec",
- "strum",
- "toml 0.9.8",
- "tree-sitter",
- "util",
-]
-
-[[package]]
-name = "language_detection"
-version = "0.1.0"
-dependencies = [
- "betlang",
- "gpui",
- "language",
-]
-
-[[package]]
-name = "language_extension"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "collections",
- "extension",
- "futures 0.3.34",
- "gpui",
- "language",
- "log",
- "lsp",
- "project",
- "serde",
- "serde_json",
- "tracing",
- "util",
-]
-
-[[package]]
-name = "languages"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-compression",
- "async-fs",
- "async-tar",
- "async-trait",
- "chrono",
- "collections",
- "fs",
- "futures 0.3.34",
- "github_releases",
- "globset",
- "gpui",
- "grammars",
- "indoc",
- "itertools 0.14.0",
- "json_schema_store",
- "language",
- "log",
- "lsp",
- "node_runtime",
- "parking_lot",
- "pet",
- "pet-conda",
- "pet-core",
- "pet-fs",
- "pet-poetry",
- "pet-reporter",
- "pet-virtualenv",
- "pretty_assertions",
- "project",
- "regex",
  "semver",
  "serde",
  "serde_json",
  "serde_json_lenient",
  "settings",
+ "sha2",
+ "shellexpand",
  "smallvec",
- "smol",
- "snippet",
- "task",
- "tempfile",
- "terminal",
+ "streaming-iterator",
+ "strsim",
+ "strum",
  "text",
  "theme",
+ "toml 0.9.8",
+ "tracing",
  "tree-sitter",
  "tree-sitter-bash",
  "tree-sitter-c",
  "tree-sitter-cpp",
  "tree-sitter-css",
+ "tree-sitter-diff",
+ "tree-sitter-elixir",
+ "tree-sitter-embedded-template",
+ "tree-sitter-gitcommit",
+ "tree-sitter-heex",
+ "tree-sitter-html",
+ "tree-sitter-jsdoc",
+ "tree-sitter-json",
+ "tree-sitter-md",
  "tree-sitter-python",
+ "tree-sitter-regex",
+ "tree-sitter-ruby",
  "tree-sitter-rust",
  "tree-sitter-typescript",
+ "tree-sitter-yaml",
+ "unicase",
  "unindent",
- "url",
  "util",
 ]
 
@@ -4965,30 +4467,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "112b39cec0b298b6c1999fee3e31427f74f676e4cb9879ed1a121b43661a4154"
 
 [[package]]
-name = "lsp"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-channel 2.5.0",
- "async-pipe",
- "collections",
- "ctor",
- "futures 0.3.34",
- "futures-lite",
- "gpui",
- "log",
- "lsp-types",
- "parking_lot",
- "paths",
- "postage",
- "schemars",
- "semver",
- "serde",
- "serde_json",
- "util",
-]
-
-[[package]]
 name = "lsp-types"
 version = "0.95.1"
 source = "git+https://github.com/zed-industries/lsp-types?rev=82d7fc66ebdfabcfeb26ba16bbed9f3d26211fc3#82d7fc66ebdfabcfeb26ba16bbed9f3d26211fc3"
@@ -5065,36 +4543,6 @@ name = "macro_rules_attribute-proc_macro"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fc04a4c58212d57930a24bf47d3fa87485264a3a054e9c10e042eb373573ad3c"
-
-[[package]]
-name = "markdown"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "assets",
- "base64 0.22.1",
- "collections",
- "env_logger 0.11.8",
- "fs",
- "gpui",
- "html5ever",
- "image",
- "indoc",
- "language",
- "languages",
- "linkify",
- "log",
- "markup5ever_rcdom",
- "node_runtime",
- "pulldown-cmark",
- "settings",
- "smallvec",
- "stacksafe",
- "theme",
- "theme_settings",
- "ui",
- "util",
-]
 
 [[package]]
 name = "markup5ever"
@@ -5188,13 +4636,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "menu"
-version = "0.1.0"
-dependencies = [
- "gpui",
-]
-
-[[package]]
 name = "miette"
 version = "7.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5214,25 +4655,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.117",
-]
-
-[[package]]
-name = "migrator"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "collections",
- "convert_case 0.11.0",
- "indoc",
- "log",
- "pretty_assertions",
- "serde_json",
- "serde_json_lenient",
- "settings_content",
- "settings_json",
- "streaming-iterator",
- "tree-sitter",
- "tree-sitter-json",
 ]
 
 [[package]]
@@ -5335,36 +4757,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "multi_buffer"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "buffer_diff",
- "collections",
- "ctor",
- "futures-lite",
- "gpui",
- "indoc",
- "itertools 0.14.0",
- "language",
- "log",
- "parking_lot",
- "pretty_assertions",
- "proptest",
- "proptest-derive",
- "rand 0.9.4",
- "serde",
- "settings",
- "smallvec",
- "text",
- "theme",
- "tracing",
- "tree-sitter",
- "unicode-segmentation",
- "util",
-]
-
-[[package]]
 name = "multimap"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5441,30 +4833,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "418abd1b6d34fbf6cae440dc874771b0525a604428704c76e48b29a5e67b8003"
 dependencies = [
  "memchr",
-]
-
-[[package]]
-name = "node_runtime"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-compression",
- "async-tar",
- "async-trait",
- "chrono",
- "fs",
- "futures 0.3.34",
- "http_client",
- "log",
- "paths",
- "semver",
- "serde",
- "serde_json",
- "smol",
- "tempfile",
- "thiserror 2.0.21",
- "util",
- "which",
 ]
 
 [[package]]
@@ -6574,65 +5942,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "picker"
-version = "0.1.0"
-dependencies = [
- "any_vec",
- "anyhow",
- "bitflags 2.13.1",
- "client",
- "collections",
- "component",
- "ctor",
- "db",
- "derive_more",
- "editor",
- "file_icons",
- "fs",
- "futures 0.3.34",
- "futures-lite",
- "fuzzy",
- "gpui",
- "http_client",
- "indoc",
- "itertools 0.14.0",
- "language",
- "log",
- "lsp",
- "markdown",
- "menu",
- "multi_buffer",
- "parking_lot",
- "paths",
- "postage",
- "pretty_assertions",
- "project",
- "regex",
- "remote",
- "rpc",
- "schemars",
- "semver",
- "serde",
- "serde_json",
- "settings",
- "smol",
- "tempfile",
- "text",
- "theme",
- "theme_settings",
- "time",
- "tracing",
- "ui",
- "ui_input",
- "unindent",
- "util",
- "util_macros",
- "which",
- "workspace",
- "zed_actions",
-]
-
-[[package]]
 name = "pico-args"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6875,25 +6184,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
 
 [[package]]
-name = "prettier"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "collections",
- "fs",
- "gpui",
- "language",
- "log",
- "lsp",
- "node_runtime",
- "parking_lot",
- "paths",
- "serde",
- "serde_json",
- "util",
-]
-
-[[package]]
 name = "pretty_assertions"
 version = "1.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6979,174 +6269,101 @@ dependencies = [
  "aho-corasick",
  "anyhow",
  "async-channel 2.5.0",
+ "async-compression",
+ "async-fs",
  "async-lock",
- "async-trait",
- "base64 0.22.1",
- "buffer_diff",
- "client",
- "collections",
- "credentials_provider",
- "encoding_rs",
- "extension",
- "fancy-regex",
- "fs",
- "futures 0.3.34",
- "fuzzy",
- "git",
- "git_hosting_providers",
- "github_releases",
- "globset",
- "gpui",
- "http_client",
- "image",
- "indexmap",
- "itertools 0.14.0",
- "language",
- "log",
- "lsp",
- "markdown",
- "node_runtime",
- "parking_lot",
- "paths",
- "percent-encoding",
- "postage",
- "prettier",
- "pretty_assertions",
- "project",
- "rand 0.9.4",
- "regex",
- "remote",
- "rpc",
- "schemars",
- "semver",
- "serde",
- "serde_json",
- "settings",
- "sha2",
- "shellexpand",
- "smallvec",
- "smol",
- "snippet",
- "snippet_provider",
- "task",
- "tempfile",
- "terminal",
- "text",
- "time",
- "toml 0.9.8",
- "tracing",
- "unindent",
- "url",
- "usvg",
- "util",
- "wax",
- "which",
- "worktree",
- "zed_credentials_provider",
- "zeroize",
-]
-
-[[package]]
-name = "project_panel"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "arrayvec",
- "async-channel 2.5.0",
- "async-recursion",
  "async-tar",
  "async-trait",
  "base64 0.22.1",
- "buffer_diff",
  "chrono",
- "client",
  "collections",
- "component",
- "credentials_provider",
  "criterion",
  "ctor",
- "db",
- "dirs",
- "editor",
+ "derive_more",
+ "encoding_rs",
  "env_logger 0.11.8",
- "extension",
- "extension_host",
- "file_icons",
+ "fancy-regex",
  "fs",
  "futures 0.3.34",
  "futures-lite",
  "fuzzy",
  "git",
- "git_ui",
+ "globset",
  "gpui",
  "heck 0.5.0",
- "http",
+ "html5ever",
  "http_client",
- "httparse",
- "icons",
- "idna",
+ "ignore",
+ "image",
  "indexmap",
  "indoc",
  "itertools 0.14.0",
- "json_schema_store",
  "language",
- "languages",
+ "linkify",
  "log",
- "lsp",
- "markdown",
- "menu",
- "multi_buffer",
- "node_runtime",
- "ordered-float",
+ "markup5ever_rcdom",
+ "moka",
+ "parking_lot",
  "paths",
  "percent-encoding",
- "picker",
+ "pet",
+ "pet-conda",
+ "pet-core",
+ "pet-fs",
+ "pet-poetry",
+ "pet-reporter",
+ "pet-virtualenv",
+ "postage",
  "pretty_assertions",
  "project",
- "proptest",
- "proxyvars",
+ "pulldown-cmark",
  "rand 0.9.4",
- "rayon",
  "regex",
- "remote",
- "remote_server",
  "rpc",
+ "rustls-pki-types",
  "schemars",
  "semver",
  "serde",
  "serde_json",
  "serde_json_lenient",
- "serde_yaml_ng",
  "settings",
+ "sha2",
  "shellexpand",
- "shlex",
  "smallvec",
+ "smol",
+ "stacksafe",
  "strum",
- "sysinfo",
- "task",
  "tempfile",
  "terminal",
  "text",
  "theme",
- "theme_settings",
  "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tokio-rustls",
+ "toml 0.9.8",
+ "tracing",
  "tree-sitter",
- "tree-sitter-json",
+ "tree-sitter-bash",
+ "tree-sitter-c",
+ "tree-sitter-cpp",
+ "tree-sitter-css",
+ "tree-sitter-python",
  "tree-sitter-rust",
  "tree-sitter-typescript",
  "ui",
- "ui_input",
  "unindent",
  "url",
  "urlencoding",
+ "usvg",
  "util",
- "vim_mode_setting",
- "walkdir",
- "workspace",
- "worktree",
- "yaml-rust2",
- "zed_actions",
- "zed_credentials_provider",
+ "wasm-encoder 0.254.2",
+ "wasmparser 0.254.2",
+ "wasmtime",
+ "wasmtime-wasi",
+ "wax",
+ "which",
+ "zeroize",
 ]
 
 [[package]]
@@ -7740,65 +6957,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
-name = "remote"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "base64 0.22.1",
- "collections",
- "fs",
- "futures 0.3.34",
- "gpui",
- "log",
- "parking_lot",
- "paths",
- "rpc",
- "schemars",
- "semver",
- "serde",
- "serde_json",
- "settings_content",
- "smol",
- "tempfile",
- "thiserror 2.0.21",
- "util",
- "which",
-]
-
-[[package]]
 name = "remote_server"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-channel 2.5.0",
  "clap",
- "client",
  "collections",
- "editor",
  "env_logger 0.11.8",
- "extension",
- "extension_host",
  "fs",
  "futures 0.3.34",
  "git",
- "git_hosting_providers",
  "gpui",
  "http_client",
  "image",
- "json_schema_store",
  "language",
- "language_extension",
- "languages",
  "libc",
  "log",
- "lsp",
- "node_runtime",
  "paths",
  "pretty_assertions",
  "project",
  "rayon",
- "remote",
  "rpc",
  "rust-embed",
  "semver",
@@ -7807,19 +6986,16 @@ dependencies = [
  "shellexpand",
  "smol",
  "sysinfo",
- "task",
  "tempfile",
  "terminal",
  "text",
  "theme",
- "theme_settings",
  "thiserror 2.0.21",
  "toml_edit 0.22.27",
  "unindent",
  "util",
  "uuid",
  "workspace",
- "worktree",
 ]
 
 [[package]]
@@ -8426,22 +7602,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "session"
-version = "0.1.0"
-dependencies = [
- "db",
- "gpui",
- "serde_json",
- "util",
- "uuid",
-]
-
-[[package]]
 name = "settings"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "collections",
+ "convert_case 0.11.0",
+ "derive_more",
  "ec4rs",
  "fs",
  "futures 0.3.34",
@@ -8449,54 +7616,21 @@ dependencies = [
  "indoc",
  "inventory",
  "log",
- "migrator",
  "paths",
  "pretty_assertions",
  "schemars",
  "serde",
  "serde_json",
  "serde_json_lenient",
- "settings_content",
- "settings_json",
+ "serde_path_to_error",
  "settings_macros",
  "smallvec",
- "unindent",
- "util",
-]
-
-[[package]]
-name = "settings_content"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "collections",
- "derive_more",
- "gpui",
- "log",
- "schemars",
- "serde",
- "serde_json",
- "serde_json_lenient",
- "serde_path_to_error",
- "settings_json",
- "settings_macros",
+ "streaming-iterator",
  "strum",
- "util",
-]
-
-[[package]]
-name = "settings_json"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "pretty_assertions",
- "serde",
- "serde_json",
- "serde_json_lenient",
- "serde_path_to_error",
  "tree-sitter",
  "tree-sitter-json",
  "unindent",
+ "util",
 ]
 
 [[package]]
@@ -8709,35 +7843,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4aaa7368fcf4852a4c2dd92df0cace6a71f2091ca0a23391ce7f3a31833f1523"
 dependencies = [
  "serde_core",
-]
-
-[[package]]
-name = "snippet"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "smallvec",
-]
-
-[[package]]
-name = "snippet_provider"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "collections",
- "extension",
- "fs",
- "futures 0.3.34",
- "gpui",
- "indoc",
- "parking_lot",
- "paths",
- "schemars",
- "serde",
- "serde_json",
- "serde_json_lenient",
- "snippet",
- "util",
 ]
 
 [[package]]
@@ -9119,15 +8224,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "syntax_theme"
-version = "0.1.0"
-dependencies = [
- "gpui",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "sys-locale"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9195,27 +8291,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "adb6935a6f5c20170eeceb1a3835a49e12e19d792f6dd344ccc76a985ca5a6ca"
 
 [[package]]
-name = "task"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "collections",
- "gpui",
- "hex",
- "log",
- "pretty_assertions",
- "rpc",
- "schemars",
- "serde",
- "serde_json",
- "serde_json_lenient",
- "sha2",
- "shellexpand",
- "util",
- "zed_actions",
-]
-
-[[package]]
 name = "tauri-winrt-notification"
 version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9269,6 +8344,7 @@ dependencies = [
  "futures-lite",
  "gpui",
  "itertools 0.14.0",
+ "language",
  "libc",
  "log",
  "parking_lot",
@@ -9280,9 +8356,7 @@ dependencies = [
  "serde",
  "settings",
  "sysinfo",
- "task",
  "theme",
- "theme_settings",
  "thiserror 2.0.21",
  "url",
  "urlencoding",
@@ -9334,33 +8408,16 @@ dependencies = [
  "anyhow",
  "collections",
  "gpui",
+ "log",
  "palette",
  "parking_lot",
  "schemars",
  "serde",
  "serde_json",
  "serde_json_lenient",
- "strum",
- "syntax_theme",
- "thiserror 2.0.21",
- "uuid",
-]
-
-[[package]]
-name = "theme_settings"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "collections",
- "gpui",
- "log",
- "palette",
- "schemars",
- "serde",
- "serde_json",
- "serde_json_lenient",
  "settings",
- "theme",
+ "strum",
+ "thiserror 2.0.21",
  "uuid",
 ]
 
@@ -10102,41 +9159,32 @@ dependencies = [
 name = "ui"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "chrono",
  "collections",
- "component",
  "documented",
  "gpui",
  "gpui_macros",
  "icons",
+ "inventory",
  "itertools 0.14.0",
  "log",
- "menu",
+ "parking_lot",
  "schemars",
  "serde",
  "settings",
  "smallvec",
  "strum",
  "theme",
- "theme_settings",
  "ui_macros",
+ "util",
  "web-time",
-]
-
-[[package]]
-name = "ui_input"
-version = "0.1.0"
-dependencies = [
- "component",
- "gpui",
- "ui",
 ]
 
 [[package]]
 name = "ui_macros"
 version = "0.1.0"
 dependencies = [
- "component",
  "quote",
  "syn 2.0.117",
  "ui",
@@ -10420,61 +9468,6 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
-
-[[package]]
-name = "vim"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-compat",
- "async-trait",
- "collections",
- "db",
- "editor",
- "env_logger 0.11.8",
- "futures 0.3.34",
- "fuzzy",
- "git_ui",
- "gpui",
- "indoc",
- "itertools 0.14.0",
- "language",
- "log",
- "lsp",
- "menu",
- "multi_buffer",
- "nvim-rs",
- "parking_lot",
- "paths",
- "picker",
- "project",
- "project_panel",
- "regex",
- "schemars",
- "semver",
- "serde",
- "serde_json",
- "settings",
- "task",
- "text",
- "theme",
- "theme_settings",
- "tokio",
- "ui",
- "util",
- "util_macros",
- "vim_mode_setting",
- "workspace",
- "zed_actions",
-]
-
-[[package]]
-name = "vim_mode_setting"
-version = "0.1.0"
-dependencies = [
- "gpui",
- "settings",
-]
 
 [[package]]
 name = "vte"
@@ -12380,87 +11373,106 @@ dependencies = [
 name = "workspace"
 version = "0.1.0"
 dependencies = [
+ "aho-corasick",
  "any_vec",
  "anyhow",
- "async-recursion",
- "chrono",
- "client",
- "collections",
- "component",
- "db",
- "dirs",
- "fs",
- "futures 0.3.34",
- "futures-lite",
- "git",
- "gpui",
- "http_client",
- "itertools 0.14.0",
- "language",
- "log",
- "lsp",
- "markdown",
- "menu",
- "node_runtime",
- "parking_lot",
- "paths",
- "postage",
- "pretty_assertions",
- "project",
- "proptest",
- "proptest-derive",
- "remote",
- "schemars",
- "serde",
- "serde_json",
- "session",
- "settings",
- "smallvec",
- "strum",
- "task",
- "tempfile",
- "text",
- "theme",
- "theme_settings",
- "ui",
- "ui_input",
- "url",
- "util",
- "uuid",
- "zed_actions",
-]
-
-[[package]]
-name = "worktree"
-version = "0.1.0"
-dependencies = [
- "anyhow",
+ "arrayvec",
  "async-channel 2.5.0",
- "async-lock",
+ "async-compat",
+ "async-recursion",
+ "async-tar",
+ "async-trait",
+ "base64 0.22.1",
+ "bitflags 2.13.1",
+ "chrono",
  "collections",
- "encoding_rs",
+ "convert_case 0.11.0",
+ "criterion",
+ "ctor",
+ "db",
+ "derive_more",
+ "dirs",
+ "emojis",
+ "env_logger 0.11.8",
  "fs",
  "futures 0.3.34",
  "futures-lite",
  "fuzzy",
  "git",
  "gpui",
- "ignore",
+ "heck 0.5.0",
+ "http",
+ "http_client",
+ "httparse",
+ "icons",
+ "idna",
+ "indexmap",
+ "indoc",
+ "itertools 0.14.0",
  "language",
+ "linkify",
  "log",
+ "nvim-rs",
+ "ordered-float",
  "parking_lot",
  "paths",
+ "percent-encoding",
  "postage",
  "pretty_assertions",
+ "project",
+ "proptest",
+ "proptest-derive",
+ "proxyvars",
  "rand 0.9.4",
+ "rayon",
+ "regex",
+ "remote_server",
  "rpc",
+ "schemars",
+ "semver",
+ "serde",
  "serde_json",
+ "serde_json_lenient",
+ "serde_yaml_ng",
  "settings",
+ "shellexpand",
+ "shlex",
  "smallvec",
+ "smol",
+ "strum",
+ "sys-locale",
+ "sysinfo",
+ "tempfile",
+ "terminal",
  "text",
+ "theme",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
  "tracing",
+ "tree-sitter",
+ "tree-sitter-bash",
+ "tree-sitter-c",
+ "tree-sitter-html",
+ "tree-sitter-json",
+ "tree-sitter-md",
+ "tree-sitter-rust",
+ "tree-sitter-typescript",
+ "tree-sitter-yaml",
+ "ui",
+ "unicode-script",
+ "unicode-segmentation",
+ "unicode-width 0.2.2",
+ "unindent",
+ "url",
+ "urlencoding",
  "util",
- "worktree",
+ "util_macros",
+ "uuid",
+ "walkdir",
+ "which",
+ "yaml-rust2",
+ "zeroize",
 ]
 
 [[package]]
@@ -12697,58 +11709,40 @@ version = "1.32.0"
 dependencies = [
  "anyhow",
  "ashpd",
- "assets",
  "chrono",
  "clap",
  "cli",
- "client",
  "collections",
  "convert_case 0.11.0",
  "ctor",
  "db",
- "editor",
  "encoding_rs",
  "env_logger 0.11.8",
- "extension",
- "extension_host",
- "file_icons",
  "fs",
  "futures 0.3.34",
  "fuzzy",
  "git",
- "git_hosting_providers",
- "git_ui",
  "gpui",
  "http_client",
  "human_bytes",
+ "icons",
  "image",
  "indoc",
  "itertools 0.14.0",
- "json_schema_store",
  "language",
- "language_extension",
- "languages",
  "libc",
  "log",
- "lsp",
- "markdown",
- "menu",
- "migrator",
  "mimalloc",
  "nix",
- "node_runtime",
  "ordered-float",
  "parking_lot",
  "paths",
  "pciid-parser",
- "picker",
  "pkg-config",
  "pretty_assertions",
  "profiling",
  "project",
- "project_panel",
  "rayon",
- "remote",
  "remote_server",
  "rpc",
  "schemars",
@@ -12756,17 +11750,14 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
- "session",
  "settings",
  "shellexpand",
  "smallvec",
  "smol",
- "snippet_provider",
  "sysinfo",
  "tempfile",
  "text",
  "theme",
- "theme_settings",
  "time",
  "tracing",
  "ui",
@@ -12774,12 +11765,8 @@ dependencies = [
  "urlencoding",
  "util",
  "uuid",
- "vim",
- "vim_mode_setting",
  "workspace",
  "zed-reqwest",
- "zed_actions",
- "zed_credentials_provider",
 ]
 
 [[package]]
@@ -12865,28 +11852,6 @@ dependencies = [
  "x11rb",
  "xim-ctext",
  "xim-parser",
-]
-
-[[package]]
-name = "zed_actions"
-version = "0.1.0"
-dependencies = [
- "gpui",
- "schemars",
- "serde",
- "util",
-]
-
-[[package]]
-name = "zed_credentials_provider"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "credentials_provider",
- "futures 0.3.34",
- "gpui",
- "paths",
- "serde_json",
 ]
 
 [[package]]

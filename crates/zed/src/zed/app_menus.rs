@@ -1,25 +1,25 @@
 use gpui::{App, Menu, MenuItem, OsAction};
 use paths::release_channel::ReleaseChannel;
-use ::project_panel::terminal_view::terminal_panel;
-use zed_actions::{Quit, dev, git_panel, project_panel};
+use ::workspace::project_panel::terminal_view::terminal_panel;
+use language::zed_actions::{Quit, dev, git_panel, project_panel};
 
 pub fn app_menus(cx: &mut App) -> Vec<Menu> {
     let mut view_items = vec![
         MenuItem::action(
             "Zoom In",
-            zed_actions::IncreaseBufferFontSize { persist: false },
+            language::zed_actions::IncreaseBufferFontSize { persist: false },
         ),
         MenuItem::action(
             "Zoom Out",
-            zed_actions::DecreaseBufferFontSize { persist: false },
+            language::zed_actions::DecreaseBufferFontSize { persist: false },
         ),
         MenuItem::action(
             "Reset Zoom",
-            zed_actions::ResetBufferFontSize { persist: false },
+            language::zed_actions::ResetBufferFontSize { persist: false },
         ),
         MenuItem::action(
             "Reset All Zoom",
-            zed_actions::ResetAllZoom { persist: false },
+            language::zed_actions::ResetAllZoom { persist: false },
         ),
         MenuItem::separator(),
         MenuItem::action("Toggle Left Dock", workspace::ToggleLeftDock),
@@ -38,14 +38,14 @@ pub fn app_menus(cx: &mut App) -> Vec<Menu> {
         }),
         MenuItem::separator(),
         MenuItem::action("Project Panel", project_panel::ToggleFocus),
-        MenuItem::action("Outline Panel", ::project_panel::outline_panel::ToggleFocus),
+        MenuItem::action("Outline Panel", ::workspace::project_panel::outline_panel::ToggleFocus),
         MenuItem::action("Terminal Panel", terminal_panel::Toggle),
     ];
 
     view_items.extend([
         MenuItem::action("Git Panel", git_panel::ToggleFocus),
         MenuItem::separator(),
-        MenuItem::action("Diagnostics", ::project_panel::diagnostics::Deploy),
+        MenuItem::action("Diagnostics", ::workspace::project_panel::diagnostics::Deploy),
         MenuItem::separator(),
     ]);
 
@@ -62,34 +62,34 @@ pub fn app_menus(cx: &mut App) -> Vec<Menu> {
             name: "Zed".into(),
             disabled: false,
             items: vec![
-                MenuItem::action("About Zed", zed_actions::About),
-                MenuItem::action("Check for Updates", picker::auto_update::Check),
+                MenuItem::action("About Zed", language::zed_actions::About),
+                MenuItem::action("Check for Updates", workspace::picker::auto_update::Check),
                 MenuItem::separator(),
                 MenuItem::submenu(Menu::new("Settings").items([
-                    MenuItem::action("Open Settings", zed_actions::OpenSettings),
+                    MenuItem::action("Open Settings", language::zed_actions::OpenSettings),
                     MenuItem::action("Open Settings File", super::OpenSettingsFile),
-                    MenuItem::action("Open Project Settings", zed_actions::OpenProjectSettings),
+                    MenuItem::action("Open Project Settings", language::zed_actions::OpenProjectSettings),
                     MenuItem::action("Open Project Settings File", super::OpenProjectSettingsFile),
                     MenuItem::action("Open Default Settings", super::OpenDefaultSettings),
                     MenuItem::separator(),
-                    MenuItem::action("Open Keymap", zed_actions::OpenKeymap),
-                    MenuItem::action("Open Keymap File", zed_actions::OpenKeymapFile),
-                    MenuItem::action("Open Default Key Bindings", zed_actions::OpenDefaultKeymap),
+                    MenuItem::action("Open Keymap", language::zed_actions::OpenKeymap),
+                    MenuItem::action("Open Keymap File", language::zed_actions::OpenKeymapFile),
+                    MenuItem::action("Open Default Key Bindings", language::zed_actions::OpenDefaultKeymap),
                     MenuItem::separator(),
                     MenuItem::action(
                         "Select Theme...",
-                        zed_actions::theme_selector::Toggle::default(),
+                        language::zed_actions::theme_selector::Toggle::default(),
                     ),
                     MenuItem::action(
                         "Select Icon Theme...",
-                        zed_actions::icon_theme_selector::Toggle::default(),
+                        language::zed_actions::icon_theme_selector::Toggle::default(),
                     ),
                 ])),
                 MenuItem::separator(),
                 #[cfg(target_os = "macos")]
                 MenuItem::os_submenu("Services", gpui::SystemMenuType::Services),
                 MenuItem::separator(),
-                MenuItem::action("Extensions", zed_actions::Extensions::default()),
+                MenuItem::action("Extensions", language::zed_actions::Extensions::default()),
                 #[cfg(not(target_os = "windows"))]
                 MenuItem::action("Install CLI", crate::install_cli::InstallCliBinary),
                 MenuItem::separator(),
@@ -120,8 +120,8 @@ pub fn app_menus(cx: &mut App) -> Vec<Menu> {
                     },
                     workspace::Open::default(),
                 ),
-                MenuItem::action("Open Recent…", zed_actions::OpenRecent::default()),
-                MenuItem::action("Open Remote…", zed_actions::OpenRemote::default()),
+                MenuItem::action("Open Recent…", language::zed_actions::OpenRecent::default()),
+                MenuItem::action("Open Remote…", language::zed_actions::OpenRemote::default()),
                 MenuItem::separator(),
                 MenuItem::action("Add Folder to Project…", workspace::AddFolderToProject),
                 MenuItem::separator(),
@@ -144,20 +144,20 @@ pub fn app_menus(cx: &mut App) -> Vec<Menu> {
             name: "Edit".into(),
             disabled: false,
             items: vec![
-                MenuItem::os_action("Undo", editor::actions::Undo, OsAction::Undo),
-                MenuItem::os_action("Redo", editor::actions::Redo, OsAction::Redo),
+                MenuItem::os_action("Undo", workspace::editor::actions::Undo, OsAction::Undo),
+                MenuItem::os_action("Redo", workspace::editor::actions::Redo, OsAction::Redo),
                 MenuItem::separator(),
-                MenuItem::os_action("Cut", editor::actions::Cut, OsAction::Cut),
-                MenuItem::os_action("Copy", editor::actions::Copy, OsAction::Copy),
-                MenuItem::action("Copy and Trim", editor::actions::CopyAndTrim),
-                MenuItem::os_action("Paste", editor::actions::Paste, OsAction::Paste),
+                MenuItem::os_action("Cut", workspace::editor::actions::Cut, OsAction::Cut),
+                MenuItem::os_action("Copy", workspace::editor::actions::Copy, OsAction::Copy),
+                MenuItem::action("Copy and Trim", workspace::editor::actions::CopyAndTrim),
+                MenuItem::os_action("Paste", workspace::editor::actions::Paste, OsAction::Paste),
                 MenuItem::separator(),
-                MenuItem::action("Find", picker::search::buffer_search::Deploy::find()),
+                MenuItem::action("Find", workspace::picker::search::buffer_search::Deploy::find()),
                 MenuItem::action("Find in Project", workspace::DeploySearch::default()),
                 MenuItem::separator(),
                 MenuItem::action(
                     "Toggle Line Comment",
-                    editor::actions::ToggleComments::default(),
+                    workspace::editor::actions::ToggleComments::default(),
                 ),
             ],
         },
@@ -167,46 +167,46 @@ pub fn app_menus(cx: &mut App) -> Vec<Menu> {
             items: vec![
                 MenuItem::os_action(
                     "Select All",
-                    editor::actions::SelectAll,
+                    workspace::editor::actions::SelectAll,
                     OsAction::SelectAll,
                 ),
-                MenuItem::action("Expand Selection", editor::actions::SelectLargerSyntaxNode),
-                MenuItem::action("Shrink Selection", editor::actions::SelectSmallerSyntaxNode),
-                MenuItem::action("Select Next Sibling", editor::actions::SelectNextSyntaxNode),
+                MenuItem::action("Expand Selection", workspace::editor::actions::SelectLargerSyntaxNode),
+                MenuItem::action("Shrink Selection", workspace::editor::actions::SelectSmallerSyntaxNode),
+                MenuItem::action("Select Next Sibling", workspace::editor::actions::SelectNextSyntaxNode),
                 MenuItem::action(
                     "Select Previous Sibling",
-                    editor::actions::SelectPreviousSyntaxNode,
+                    workspace::editor::actions::SelectPreviousSyntaxNode,
                 ),
                 MenuItem::separator(),
                 MenuItem::action(
                     "Add Cursor Above",
-                    editor::actions::AddSelectionAbove {
+                    workspace::editor::actions::AddSelectionAbove {
                         skip_soft_wrap: true,
                     },
                 ),
                 MenuItem::action(
                     "Add Cursor Below",
-                    editor::actions::AddSelectionBelow {
+                    workspace::editor::actions::AddSelectionBelow {
                         skip_soft_wrap: true,
                     },
                 ),
                 MenuItem::action(
                     "Select Next Occurrence",
-                    editor::actions::SelectNext {
+                    workspace::editor::actions::SelectNext {
                         replace_newest: false,
                     },
                 ),
                 MenuItem::action(
                     "Select Previous Occurrence",
-                    editor::actions::SelectPrevious {
+                    workspace::editor::actions::SelectPrevious {
                         replace_newest: false,
                     },
                 ),
-                MenuItem::action("Select All Occurrences", editor::actions::SelectAllMatches),
+                MenuItem::action("Select All Occurrences", workspace::editor::actions::SelectAllMatches),
                 MenuItem::separator(),
-                MenuItem::action("Move Line Up", editor::actions::MoveLineUp),
-                MenuItem::action("Move Line Down", editor::actions::MoveLineDown),
-                MenuItem::action("Duplicate Selection", editor::actions::DuplicateLineDown),
+                MenuItem::action("Move Line Up", workspace::editor::actions::MoveLineUp),
+                MenuItem::action("Move Line Down", workspace::editor::actions::MoveLineDown),
+                MenuItem::action("Duplicate Selection", workspace::editor::actions::DuplicateLineDown),
             ],
         },
         Menu {
@@ -221,39 +221,39 @@ pub fn app_menus(cx: &mut App) -> Vec<Menu> {
                 MenuItem::action("Back", workspace::GoBack),
                 MenuItem::action("Forward", workspace::GoForward),
                 MenuItem::separator(),
-                MenuItem::action("Command Palette...", zed_actions::command_palette::Toggle),
+                MenuItem::action("Command Palette...", language::zed_actions::command_palette::Toggle),
                 MenuItem::separator(),
                 MenuItem::action("Go to File...", workspace::ToggleFileFinder::default()),
                 // MenuItem::action("Go to Symbol in Project", project_symbols::Toggle),
                 MenuItem::action(
                     "Go to Symbol in Editor...",
-                    zed_actions::outline::ToggleOutline,
+                    language::zed_actions::outline::ToggleOutline,
                 ),
-                MenuItem::action("Go to Line/Column...", editor::actions::ToggleGoToLine),
+                MenuItem::action("Go to Line/Column...", workspace::editor::actions::ToggleGoToLine),
                 MenuItem::separator(),
                 MenuItem::action(
                     "Go to Definition",
-                    editor::actions::GoToDefinition::default(),
+                    workspace::editor::actions::GoToDefinition::default(),
                 ),
                 MenuItem::action(
                     "Go to Declaration",
-                    editor::actions::GoToDeclaration::default(),
+                    workspace::editor::actions::GoToDeclaration::default(),
                 ),
                 MenuItem::action(
                     "Go to Type Definition",
-                    editor::actions::GoToTypeDefinition::default(),
+                    workspace::editor::actions::GoToTypeDefinition::default(),
                 ),
                 MenuItem::action(
                     "Find All References",
-                    editor::actions::FindAllReferences::default(),
+                    workspace::editor::actions::FindAllReferences::default(),
                 ),
-                MenuItem::action("Show Incoming Calls", ::project_panel::call_hierarchy::ShowIncomingCalls),
-                MenuItem::action("Show Outgoing Calls", ::project_panel::call_hierarchy::ShowOutgoingCalls),
+                MenuItem::action("Show Incoming Calls", ::workspace::project_panel::call_hierarchy::ShowIncomingCalls),
+                MenuItem::action("Show Outgoing Calls", ::workspace::project_panel::call_hierarchy::ShowOutgoingCalls),
                 MenuItem::separator(),
-                MenuItem::action("Next Problem", editor::actions::GoToDiagnostic::default()),
+                MenuItem::action("Next Problem", workspace::editor::actions::GoToDiagnostic::default()),
                 MenuItem::action(
                     "Previous Problem",
-                    editor::actions::GoToPreviousDiagnostic::default(),
+                    workspace::editor::actions::GoToPreviousDiagnostic::default(),
                 ),
             ],
         },
@@ -263,12 +263,12 @@ pub fn app_menus(cx: &mut App) -> Vec<Menu> {
             items: vec![
                 MenuItem::action(
                     "Spawn Task",
-                    zed_actions::Spawn::ViaModal {
+                    language::zed_actions::Spawn::ViaModal {
                         reveal_target: None,
                     },
                 ),
                 MenuItem::separator(),
-                MenuItem::action("Edit tasks.json…", zed_actions::OpenProjectTasks),
+                MenuItem::action("Edit tasks.json…", language::zed_actions::OpenProjectTasks),
             ],
         },
         Menu {

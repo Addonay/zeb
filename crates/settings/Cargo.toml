@@ -14,27 +14,33 @@ doctest = false
 
 
 [features]
+default = ["editing"]
 test-support = ["gpui/test-support", "fs/test-support"]
+editing = []
 
 [dependencies]
 anyhow.workspace = true
 collections.workspace = true
+convert_case.workspace = true
+derive_more = { workspace = true, features = ["from"] }
 ec4rs.workspace = true
 fs.workspace = true
 futures.workspace = true
 gpui.workspace = true
 inventory.workspace = true
 log = { workspace = true, features = ["kv_unstable_std"] }
-migrator.workspace = true
 paths.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_json_lenient.workspace = true
-settings_content.workspace = true
-settings_json = { workspace = true, features = ["editing"] }
+serde_path_to_error.workspace = true
 settings_macros.workspace = true
 smallvec.workspace = true
+streaming-iterator.workspace = true
+strum.workspace = true
+tree-sitter = { workspace = true, features = ["wasm"] }
+tree-sitter-json.workspace = true
 util.workspace = true
 
 [dev-dependencies]
@@ -43,4 +49,5 @@ fs = { workspace = true, features = ["test-support"] }
 gpui = { workspace = true, features = ["test-support"] }
 indoc.workspace = true
 pretty_assertions.workspace = true
+serde_json.workspace = true
 unindent.workspace = true

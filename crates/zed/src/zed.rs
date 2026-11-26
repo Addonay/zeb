@@ -17,20 +17,20 @@ use anyhow::Context as _;
 pub use app_menus::*;
 
 use collections::VecDeque;
-use editor::{Editor, MultiBuffer};
-use extension_host::ExtensionStore;
+use workspace::editor::{Editor, MultiBuffer};
+use project::extension_host::ExtensionStore;
 use fs::Fs;
 #[cfg(test)]
 use futures::FutureExt as _;
 use futures::{StreamExt, channel::mpsc, select_biased};
-use git_ui::branch_diff::BranchDiffToolbar;
-use git_ui::commit_view::CommitViewToolbar;
-use git_ui::git_panel::GitPanel;
-use git_ui::project_diff::ProjectDiffToolbar;
-use git_ui::solo_diff_view::{SoloDiffGitToolbar, SoloDiffStyleToolbar};
-use git_ui::staged_diff::StagedDiffToolbar;
-use git_ui::unstaged_diff::UnstagedDiffToolbar;
-use git_ui::git_ui_core::file_diff_view::FileDiffStyleToolbar;
+use workspace::git_ui::branch_diff::BranchDiffToolbar;
+use workspace::git_ui::commit_view::CommitViewToolbar;
+use workspace::git_ui::git_panel::GitPanel;
+use workspace::git_ui::project_diff::ProjectDiffToolbar;
+use workspace::git_ui::solo_diff_view::{SoloDiffGitToolbar, SoloDiffStyleToolbar};
+use workspace::git_ui::staged_diff::StagedDiffToolbar;
+use workspace::git_ui::unstaged_diff::UnstagedDiffToolbar;
+use workspace::git_ui::git_ui_core::file_diff_view::FileDiffStyleToolbar;
 use gpui::{
     Action, App, AppContext as _, ClipboardItem, Context, DismissEvent, Element, Entity,
     FocusHandle, Focusable, Image, ImageFormat, KeyBinding, ParentElement, PathPromptOptions,
@@ -40,13 +40,13 @@ use gpui::{
 };
 use crate::image_viewer::ImageInfo;
 use language::Capability;
-use project_panel::language_tools::lsp_button::{self, LspButton};
-use project_panel::language_tools::lsp_log_view::LspLogToolbarItemView;
-use markdown::{Markdown, MarkdownElement, MarkdownFont, MarkdownStyle};
+use workspace::project_panel::language_tools::lsp_button::{self, LspButton};
+use workspace::project_panel::language_tools::lsp_log_view::LspLogToolbarItemView;
+use project::markdown::{Markdown, MarkdownElement, MarkdownFont, MarkdownStyle};
 use migrate::{MigrationBanner, MigrationEvent, MigrationNotification, MigrationType};
-use migrator::migrate_keymap;
+use settings::migrator::migrate_keymap;
 pub use open_listener::*;
-use project_panel::outline_panel::OutlinePanel;
+use workspace::project_panel::outline_panel::OutlinePanel;
 use paths::{
     local_debug_file_relative_path, local_settings_file_relative_path,
     local_tasks_file_relative_path,
@@ -55,12 +55,12 @@ use project::{
     DirectoryLister, ProjectItem,
     project_settings::{SettingsObserver, SettingsObserverEvent},
 };
-use project_panel::ProjectPanel;
+use workspace::project_panel::ProjectPanel;
 use quick_action_bar::QuickActionBar;
-use project_panel::recent_projects::open_remote_project;
+use workspace::project_panel::recent_projects::open_remote_project;
 use paths::release_channel::{AppCommitSha, AppVersion, ReleaseChannel};
 use text::rope::Rope;
-use picker::search::project_search::ProjectSearchBar;
+use workspace::picker::search::project_search::ProjectSearchBar;
 use settings::{
     BaseKeymap, DEFAULT_KEYMAP_PATH, DefaultOpenBehavior, InvalidSettingsError, KeybindSource,
     KeymapFile, KeymapFileLoadResult, MigrationStatus, SPECIFIC_OVERRIDES_KEYMAP_PATH, Settings,
@@ -76,15 +76,15 @@ use std::{
     sync::Arc,
     sync::atomic::{self, AtomicBool},
 };
-use project_panel::terminal_view::terminal_panel::{self, TerminalPanel};
+use workspace::project_panel::terminal_view::terminal_panel::{self, TerminalPanel};
 use theme::{ActiveTheme, SystemAppearance, ThemeRegistry};
-use theme_settings::{ThemeSettings, load_user_theme};
+use theme::theme_settings::{ThemeSettings, load_user_theme};
 use ui::{Navigable, NavigableEntry, PopoverMenuHandle, TintColor, prelude::*};
 use util::markdown::MarkdownString;
 use util::rel_path::RelPath;
 use util::{ResultExt, maybe};
 use uuid::Uuid;
-use vim_mode_setting::VimModeSetting;
+use settings::vim_mode_setting::VimModeSetting;
 use workspace::notifications::{NotificationId, dismiss_app_notification, show_app_notification};
 
 use workspace::{
@@ -94,7 +94,7 @@ use workspace::{
 };
 use workspace::{CloseProject, CloseWindow, RestoreBanner, with_active_or_new_workspace};
 use workspace::{Pane, notifications::DetachAndPromptErr};
-use zed_actions::{
+use language::zed_actions::{
     About, GetMerch, OpenBrowser, OpenDocs, OpenProjectTasks, OpenServerSettings, OpenSettingsFile,
     OpenStatusPage, OpenZedUrl, Quit,
 };
@@ -180,7 +180,7 @@ pub fn init(cx: &mut App) {
     cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
     cx.on_action(quit);
 
-    cx.on_action(|_: &RestoreBanner, cx| project_panel::title_bar::restore_banner(cx));
+    cx.on_action(|_: &RestoreBanner, cx| workspace::project_panel::title_bar::restore_banner(cx));
 
     // When Zed logs to stdout rather than the log file, avoid registering
     // handlers for both `OpenLog` and `RevealLogInFileManager`, as the log file
@@ -196,7 +196,7 @@ pub fn init(cx: &mut App) {
         });
     }
 
-    cx.on_action(|&zed_actions::OpenKeymapFile, cx| {
+    cx.on_action(|&language::zed_actions::OpenKeymapFile, cx| {
         with_active_or_new_workspace(cx, |_, window, cx| {
             open_settings_file(
                 paths::keymap_file(),
@@ -260,7 +260,7 @@ pub fn init(cx: &mut App) {
             );
         });
     })
-    .on_action(|_: &zed_actions::OpenDefaultKeymap, cx| {
+    .on_action(|_: &language::zed_actions::OpenDefaultKeymap, cx| {
         with_active_or_new_workspace(cx, |workspace, window, cx| {
             open_bundled_file(
                 workspace,
@@ -462,9 +462,9 @@ pub fn initialize_workspace(app_state: Arc<AppState>, cx: &mut App) {
             show_software_emulation_warning_if_needed(specs, window, cx);
         }
 
-        let search_button = cx.new(|_| picker::search::search_status_button::SearchButton::new());
+        let search_button = cx.new(|_| workspace::picker::search::search_status_button::SearchButton::new());
         let diagnostic_summary =
-            cx.new(|cx| project_panel::diagnostics::items::DiagnosticIndicator::new(workspace, cx));
+            cx.new(|cx| workspace::project_panel::diagnostics::items::DiagnosticIndicator::new(workspace, cx));
         let active_file_name = cx.new(|_| workspace::active_file_name::ActiveFileName::new());
         let activity_indicator = crate::activity_indicator::ActivityIndicator::new(workspace, window, cx);
         let active_buffer_encoding =
@@ -473,9 +473,9 @@ pub fn initialize_workspace(app_state: Arc<AppState>, cx: &mut App) {
             cx.new(|_| crate::language_selector::ActiveBufferLanguage::new(workspace));
         let active_toolchain_language =
             cx.new(|cx| crate::toolchain_selector::ActiveToolchain::new(workspace, window, cx));
-        let vim_mode_indicator = cx.new(|cx| vim::ModeIndicator::new(window, cx));
+        let vim_mode_indicator = cx.new(|cx| workspace::vim::ModeIndicator::new(window, cx));
         let pending_keystrokes_indicator =
-            cx.new(|cx| project_panel::which_key::PendingKeystrokesIndicator::new(window, cx));
+            cx.new(|cx| workspace::project_panel::which_key::PendingKeystrokesIndicator::new(window, cx));
         let image_info = cx.new(|_cx| ImageInfo::new(workspace));
 
         let lsp_button_menu_handle = PopoverMenuHandle::default();
@@ -488,10 +488,10 @@ pub fn initialize_workspace(app_state: Arc<AppState>, cx: &mut App) {
         });
 
         let cursor_position =
-            cx.new(|_| picker::go_to_line::cursor_position::CursorPosition::new(workspace));
+            cx.new(|_| workspace::picker::go_to_line::cursor_position::CursorPosition::new(workspace));
         let line_ending_indicator =
             cx.new(|_| crate::line_ending_selector::LineEndingIndicator::default());
-        let git_blame_status = cx.new(|_| git_ui::GitBlameStatus::default());
+        let git_blame_status = cx.new(|_| workspace::git_ui::GitBlameStatus::default());
         workspace.status_bar().update(cx, |status_bar, cx| {
             status_bar.add_left_item(search_button, window, cx);
             status_bar.add_left_item(lsp_button, window, cx);
@@ -752,11 +752,11 @@ fn register_actions(
                 window.toggle_fullscreen();
             }
         })
-        .register_action(|_, _: &zed_actions::dev::ToggleFpsOverlay, window, _| {
+        .register_action(|_, _: &language::zed_actions::dev::ToggleFpsOverlay, window, _| {
             window.cycle_debug_frame_overlay_mode();
         })
         .register_action(
-            |_, _: &zed_actions::dev::ResetFrameOverlayStats, window, _| {
+            |_, _: &language::zed_actions::dev::ResetFrameOverlayStats, window, _| {
                 window.reset_debug_frame_overlay_stats();
             },
         )
@@ -833,7 +833,7 @@ fn register_actions(
                 cx,
             );
         })
-        .register_action(|workspace, action: &zed_actions::OpenRemote, window, cx| {
+        .register_action(|workspace, action: &language::zed_actions::OpenRemote, window, cx| {
             if !action.from_existing_connection {
                 cx.propagate();
                 return;
@@ -887,51 +887,51 @@ fn register_actions(
         })
         .register_action({
             let fs = app_state.fs.clone();
-            move |_, action: &zed_actions::IncreaseUiFontSize, _window, cx| {
+            move |_, action: &language::zed_actions::IncreaseUiFontSize, _window, cx| {
                 if action.persist {
                     update_settings_file(fs.clone(), cx, move |settings, cx| {
                         let ui_font_size = ThemeSettings::get_global(cx).ui_font_size(cx) + px(1.0);
                         let _ = settings
                             .theme
                             .ui_font_size
-                            .insert(f32::from(theme_settings::clamp_font_size(ui_font_size)).into());
+                            .insert(f32::from(theme::theme_settings::clamp_font_size(ui_font_size)).into());
                     });
                 } else {
-                    theme_settings::adjust_ui_font_size(cx, |size| size + px(1.0));
+                    theme::theme_settings::adjust_ui_font_size(cx, |size| size + px(1.0));
                 }
             }
         })
         .register_action({
             let fs = app_state.fs.clone();
-            move |_, action: &zed_actions::DecreaseUiFontSize, _window, cx| {
+            move |_, action: &language::zed_actions::DecreaseUiFontSize, _window, cx| {
                 if action.persist {
                     update_settings_file(fs.clone(), cx, move |settings, cx| {
                         let ui_font_size = ThemeSettings::get_global(cx).ui_font_size(cx) - px(1.0);
                         let _ = settings
                             .theme
                             .ui_font_size
-                            .insert(f32::from(theme_settings::clamp_font_size(ui_font_size)).into());
+                            .insert(f32::from(theme::theme_settings::clamp_font_size(ui_font_size)).into());
                     });
                 } else {
-                    theme_settings::adjust_ui_font_size(cx, |size| size - px(1.0));
+                    theme::theme_settings::adjust_ui_font_size(cx, |size| size - px(1.0));
                 }
             }
         })
         .register_action({
             let fs = app_state.fs.clone();
-            move |_, action: &zed_actions::ResetUiFontSize, _window, cx| {
+            move |_, action: &language::zed_actions::ResetUiFontSize, _window, cx| {
                 if action.persist {
                     update_settings_file(fs.clone(), cx, move |settings, _| {
                         settings.theme.ui_font_size = None;
                     });
                 } else {
-                    theme_settings::reset_ui_font_size(cx);
+                    theme::theme_settings::reset_ui_font_size(cx);
                 }
             }
         })
         .register_action({
             let fs = app_state.fs.clone();
-            move |_, action: &zed_actions::IncreaseBufferFontSize, _window, cx| {
+            move |_, action: &language::zed_actions::IncreaseBufferFontSize, _window, cx| {
                 if action.persist {
                     update_settings_file(fs.clone(), cx, move |settings, cx| {
                         let buffer_font_size =
@@ -939,16 +939,16 @@ fn register_actions(
                         let _ = settings
                             .theme
                             .buffer_font_size
-                            .insert(f32::from(theme_settings::clamp_font_size(buffer_font_size)).into());
+                            .insert(f32::from(theme::theme_settings::clamp_font_size(buffer_font_size)).into());
                     });
                 } else {
-                    theme_settings::increase_buffer_font_size(cx);
+                    theme::theme_settings::increase_buffer_font_size(cx);
                 }
             }
         })
         .register_action({
             let fs = app_state.fs.clone();
-            move |_, action: &zed_actions::DecreaseBufferFontSize, _window, cx| {
+            move |_, action: &language::zed_actions::DecreaseBufferFontSize, _window, cx| {
                 if action.persist {
                     update_settings_file(fs.clone(), cx, move |settings, cx| {
                         let buffer_font_size =
@@ -956,28 +956,28 @@ fn register_actions(
                         let _ = settings
                             .theme
                             .buffer_font_size
-                            .insert(f32::from(theme_settings::clamp_font_size(buffer_font_size)).into());
+                            .insert(f32::from(theme::theme_settings::clamp_font_size(buffer_font_size)).into());
                     });
                 } else {
-                    theme_settings::decrease_buffer_font_size(cx);
+                    theme::theme_settings::decrease_buffer_font_size(cx);
                 }
             }
         })
         .register_action({
             let fs = app_state.fs.clone();
-            move |_, action: &zed_actions::ResetBufferFontSize, _window, cx| {
+            move |_, action: &language::zed_actions::ResetBufferFontSize, _window, cx| {
                 if action.persist {
                     update_settings_file(fs.clone(), cx, move |settings, _| {
                         settings.theme.buffer_font_size = None;
                     });
                 } else {
-                    theme_settings::reset_buffer_font_size(cx);
+                    theme::theme_settings::reset_buffer_font_size(cx);
                 }
             }
         })
         .register_action({
             let fs = app_state.fs.clone();
-            move |_, action: &zed_actions::ResetAllZoom, _window, cx| {
+            move |_, action: &language::zed_actions::ResetAllZoom, _window, cx| {
                 if action.persist {
                     update_settings_file(fs.clone(), cx, move |settings, _| {
                         settings.theme.ui_font_size = None;
@@ -986,10 +986,10 @@ fn register_actions(
                         settings.theme.agent_buffer_font_size = None;
                     });
                 } else {
-                    theme_settings::reset_ui_font_size(cx);
-                    theme_settings::reset_buffer_font_size(cx);
-                    theme_settings::reset_agent_ui_font_size(cx);
-                    theme_settings::reset_agent_buffer_font_size(cx);
+                    theme::theme_settings::reset_ui_font_size(cx);
+                    theme::theme_settings::reset_buffer_font_size(cx);
+                    theme::theme_settings::reset_agent_ui_font_size(cx);
+                    theme::theme_settings::reset_agent_buffer_font_size(cx);
                 }
             }
         })
@@ -1025,7 +1025,7 @@ fn register_actions(
         .register_action(open_project_debug_tasks_file)
         .register_action(
             |workspace: &mut Workspace,
-             _: &zed_actions::project_panel::ToggleFocus,
+             _: &language::zed_actions::project_panel::ToggleFocus,
              window: &mut Window,
              cx: &mut Context<Workspace>| {
                 workspace.toggle_panel_focus::<ProjectPanel>(window, cx);
@@ -1033,7 +1033,7 @@ fn register_actions(
         )
         .register_action(
             |workspace: &mut Workspace,
-             _: &project_panel::outline_panel::ToggleFocus,
+             _: &workspace::project_panel::outline_panel::ToggleFocus,
              window: &mut Window,
              cx: &mut Context<Workspace>| {
                 workspace.toggle_panel_focus::<OutlinePanel>(window, cx);
@@ -1182,7 +1182,7 @@ fn initialize_pane(
             let file_diff_style_toolbar = cx.new(FileDiffStyleToolbar::new);
             toolbar.add_item(file_diff_style_toolbar, window, cx);
             let buffer_search_bar = cx.new(|cx| {
-                picker::search::BufferSearchBar::new(
+                workspace::picker::search::BufferSearchBar::new(
                     Some(workspace.project().read(cx).languages().clone()),
                     window,
                     cx,
@@ -1192,19 +1192,19 @@ fn initialize_pane(
             let quick_action_bar =
                 cx.new(|cx| QuickActionBar::new(buffer_search_bar, workspace, cx));
             toolbar.add_item(quick_action_bar, window, cx);
-            let diagnostic_editor_controls = cx.new(|_| project_panel::diagnostics::ToolbarControls::new());
+            let diagnostic_editor_controls = cx.new(|_| workspace::project_panel::diagnostics::ToolbarControls::new());
             toolbar.add_item(diagnostic_editor_controls, window, cx);
             let project_search_bar = cx.new(|_| ProjectSearchBar::new());
             toolbar.add_item(project_search_bar, window, cx);
             let lsp_log_item = cx.new(|_| LspLogToolbarItemView::new());
             toolbar.add_item(lsp_log_item, window, cx);
-            let syntax_tree_item = cx.new(|_| project_panel::language_tools::SyntaxTreeToolbarItemView::new());
+            let syntax_tree_item = cx.new(|_| workspace::project_panel::language_tools::SyntaxTreeToolbarItemView::new());
             toolbar.add_item(syntax_tree_item, window, cx);
             let migration_banner =
                 cx.new(|inner_cx| MigrationBanner::new(workspace_handle.clone(), inner_cx));
             toolbar.add_item(migration_banner, window, cx);
             let highlights_tree_item =
-                cx.new(|_| project_panel::language_tools::HighlightsTreeToolbarItemView::new());
+                cx.new(|_| workspace::project_panel::language_tools::HighlightsTreeToolbarItemView::new());
             toolbar.add_item(highlights_tree_item, window, cx);
             let project_diff_toolbar = cx.new(|cx| ProjectDiffToolbar::new(workspace, cx));
             toolbar.add_item(project_diff_toolbar, window, cx);
@@ -1303,7 +1303,7 @@ fn open_about_window(cx: &mut App) {
                 v_flex()
                     .id("about-window")
                     .track_focus(&self.focus_handle)
-                    .on_action(cx.listener(|_, _: &menu::Cancel, window, _cx| {
+                    .on_action(cx.listener(|_, _: &ui::menu::Cancel, window, _cx| {
                         window.remove_window();
                     }))
                     .min_w_0()
@@ -1345,7 +1345,7 @@ fn open_about_window(cx: &mut App) {
                                 div()
                                     .flex_1()
                                     .track_focus(&self.ok_entry.focus_handle)
-                                    .on_action(cx.listener(|_, _: &menu::Confirm, window, _cx| {
+                                    .on_action(cx.listener(|_, _: &ui::menu::Confirm, window, _cx| {
                                         window.remove_window();
                                     }))
                                     .child(
@@ -1364,7 +1364,7 @@ fn open_about_window(cx: &mut App) {
                                     .flex_1()
                                     .track_focus(&self.copy_entry.focus_handle)
                                     .on_action(cx.listener(
-                                        |this, _: &menu::Confirm, window, cx| {
+                                        |this, _: &ui::menu::Confirm, window, cx| {
                                             this.copy_details(window, cx);
                                         },
                                     ))
@@ -1642,7 +1642,7 @@ fn notify_settings_errors(result: settings::SettingsParseResult, is_user: bool, 
                             .primary_icon(IconName::Settings)
                             .primary_on_click(|window, cx| {
                                 window.dispatch_action(
-                                    zed_actions::OpenSettingsFile.boxed_clone(),
+                                    language::zed_actions::OpenSettingsFile.boxed_clone(),
                                     cx,
                                 );
                                 cx.emit(DismissEvent);
@@ -1677,7 +1677,7 @@ fn notify_settings_errors(result: settings::SettingsParseResult, is_user: bool, 
                         .primary_message("Open Settings File")
                         .primary_icon(IconName::Settings)
                         .primary_on_click(|window, cx| {
-                            window.dispatch_action(zed_actions::OpenSettingsFile.boxed_clone(), cx);
+                            window.dispatch_action(language::zed_actions::OpenSettingsFile.boxed_clone(), cx);
                             cx.emit(DismissEvent);
                         })
                     })
@@ -1752,7 +1752,7 @@ fn init_app_appearance(cx: &mut App) {
     // dark theme doesn't render a light window border when the system is in light mode.
     let apply = |cx: &mut App| {
         let appearance = match ThemeSettings::get_global(cx).theme.mode() {
-            Some(theme_settings::ThemeAppearanceMode::System) => None,
+            Some(theme::theme_settings::ThemeAppearanceMode::System) => None,
             _ => Some(match cx.theme().appearance() {
                 theme::Appearance::Light => gpui::WindowAppearance::Light,
                 theme::Appearance::Dark => gpui::WindowAppearance::Dark,
@@ -1812,12 +1812,12 @@ pub fn handle_keymap_file_changes(
     let (keyboard_layout_tx, mut keyboard_layout_rx) = mpsc::unbounded();
     let mut old_base_keymap = *BaseKeymap::get_global(cx);
     let mut old_vim_enabled = VimModeSetting::get_global(cx).0;
-    let mut old_helix_enabled = vim_mode_setting::HelixModeSetting::get_global(cx).0;
+    let mut old_helix_enabled = settings::vim_mode_setting::HelixModeSetting::get_global(cx).0;
 
     cx.observe_global::<SettingsStore>(move |cx| {
         let new_base_keymap = *BaseKeymap::get_global(cx);
         let new_vim_enabled = VimModeSetting::get_global(cx).0;
-        let new_helix_enabled = vim_mode_setting::HelixModeSetting::get_global(cx).0;
+        let new_helix_enabled = settings::vim_mode_setting::HelixModeSetting::get_global(cx).0;
         if new_base_keymap != old_base_keymap
             || new_vim_enabled != old_vim_enabled
             || new_helix_enabled != old_helix_enabled
@@ -1929,7 +1929,7 @@ fn show_keymap_file_json_error(
                 .primary_message("Open Keymap File")
                 .primary_icon(IconName::Settings)
                 .primary_on_click(|window, cx| {
-                    window.dispatch_action(zed_actions::OpenKeymapFile.boxed_clone(), cx);
+                    window.dispatch_action(language::zed_actions::OpenKeymapFile.boxed_clone(), cx);
                     cx.emit(DismissEvent);
                 })
         })
@@ -1946,7 +1946,7 @@ fn show_keymap_file_load_error(
         error_message,
         "Open Keymap File".into(),
         |window, cx| {
-            window.dispatch_action(zed_actions::OpenKeymapFile.boxed_clone(), cx);
+            window.dispatch_action(language::zed_actions::OpenKeymapFile.boxed_clone(), cx);
             cx.emit(DismissEvent);
         },
         cx,
@@ -2007,7 +2007,7 @@ fn reload_keymaps(cx: &mut App, mut user_key_bindings: Vec<KeyBinding>) {
         workspace::NewWindow,
     )]);
     // todo: nicer api here?
-    project_panel::keymap_editor::KeymapEventChannel::trigger_keymap_changed(cx);
+    workspace::project_panel::keymap_editor::KeymapEventChannel::trigger_keymap_changed(cx);
 }
 
 pub fn load_default_keymap(cx: &mut App) {
@@ -2024,7 +2024,7 @@ pub fn load_default_keymap(cx: &mut App) {
         cx.bind_keys(KeymapFile::load_asset(asset_path, Some(KeybindSource::Base), cx).unwrap());
     }
 
-    if VimModeSetting::get_global(cx).0 || vim_mode_setting::HelixModeSetting::get_global(cx).0 {
+    if VimModeSetting::get_global(cx).0 || settings::vim_mode_setting::HelixModeSetting::get_global(cx).0 {
         cx.bind_keys(
             KeymapFile::load_asset(VIM_KEYMAP_PATH, Some(KeybindSource::Vim), cx).unwrap(),
         );
@@ -2134,7 +2134,7 @@ fn open_project_tasks_file(
 
 fn open_worktree_setup_tasks_file(
     workspace: &mut Workspace,
-    _: &zed_actions::OpenWorktreeSetupTasks,
+    _: &language::zed_actions::OpenWorktreeSetupTasks,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) {
@@ -2170,7 +2170,7 @@ fn open_worktree_setup_tasks_file(
             if text.contains("create_worktree") || text.contains("create_git_worktree") {
                 return anyhow::Ok(());
             }
-            project_panel::tasks_ui::insert_task_json_into_editor(
+            workspace::project_panel::tasks_ui::insert_task_json_into_editor(
                 editor,
                 WORKTREE_SETUP_TASK_EXAMPLE.to_string(),
                 window,
@@ -2183,7 +2183,7 @@ fn open_worktree_setup_tasks_file(
 
 fn open_project_debug_tasks_file(
     workspace: &mut Workspace,
-    _: &zed_actions::OpenProjectDebugTasks,
+    _: &language::zed_actions::OpenProjectDebugTasks,
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) {
@@ -2494,8 +2494,8 @@ pub(crate) fn eager_load_active_theme_and_icon_theme(fs: Arc<dyn Fs>, cx: &mut A
 
     for reload_target in reload_tasks.into_inner() {
         match reload_target {
-            ReloadTarget::Theme => theme_settings::reload_theme(cx),
-            ReloadTarget::IconTheme => theme_settings::reload_icon_theme(cx),
+            ReloadTarget::Theme => theme::theme_settings::reload_theme(cx),
+            ReloadTarget::IconTheme => theme::theme_settings::reload_icon_theme(cx),
         };
     }
 }
@@ -2503,12 +2503,12 @@ pub(crate) fn eager_load_active_theme_and_icon_theme(fs: Arc<dyn Fs>, cx: &mut A
 #[cfg(test)]
 mod tests {
     use super::*;
-    use assets::Assets;
+    use ui::assets::Assets;
     use collections::HashSet;
-    use editor::{
+    use workspace::editor::{
         DisplayPoint, Editor, MultiBufferOffset, SelectionEffects, display_map::DisplayRow,
     };
-    use extension::ExtensionHostProxy;
+    use project::extension::ExtensionHostProxy;
     use fs::FakeFs;
     use gpui::{
         Action, AnyWindowHandle, App, AssetSource, BorrowAppContext, Modifiers, OwnedMenuItem,
@@ -2516,11 +2516,11 @@ mod tests {
     };
     use http_client::BlockedHttpClient;
     use language::LanguageRegistry;
-    use languages::{markdown_lang, rust_lang};
-    use node_runtime::NodeRuntime;
+    use project::languages::{markdown_lang, rust_lang};
+    use project::node_runtime::NodeRuntime;
     use pretty_assertions::{assert_eq, assert_ne};
     use project::{Project, ProjectPath};
-    use remote::RemoteClient;
+    use project::remote::RemoteClient;
     use remote_server::{HeadlessAppState, HeadlessProject};
     use semver::Version;
     use serde_json::json;
@@ -2779,7 +2779,7 @@ mod tests {
                     }));
                 });
                 window.dispatch_action(
-                    Box::new(zed_actions::OpenRemote {
+                    Box::new(language::zed_actions::OpenRemote {
                         from_existing_connection: true,
                         create_new_window: Some(false),
                     }),
@@ -3395,7 +3395,7 @@ mod tests {
                     let editor = workspace
                         .active_item(cx)
                         .unwrap()
-                        .downcast::<editor::Editor>()
+                        .downcast::<workspace::editor::Editor>()
                         .unwrap();
                     editor.update(cx, |editor, cx| {
                         assert_eq!(editor.text(cx), "EDIThey");
@@ -3433,7 +3433,7 @@ mod tests {
                     let editor = workspace
                         .active_item(cx)
                         .unwrap()
-                        .downcast::<editor::Editor>()
+                        .downcast::<workspace::editor::Editor>()
                         .unwrap();
                     editor.update(cx, |editor, cx| {
                         assert!(editor.text(cx).is_empty());
@@ -4503,7 +4503,7 @@ mod tests {
                             .read(cx)
                             .language_at(MultiBufferOffset(0), cx)
                             .unwrap(),
-                        &languages::PLAIN_TEXT
+                        &project::languages::PLAIN_TEXT
                     ));
                     editor.handle_input("hi", window, cx);
                     assert!(editor.is_dirty(cx));
@@ -4661,7 +4661,7 @@ mod tests {
                             .read(cx)
                             .language_at(MultiBufferOffset(0), cx)
                             .unwrap(),
-                        &languages::PLAIN_TEXT
+                        &project::languages::PLAIN_TEXT
                     ));
                     editor.handle_input("hi", window, cx);
                     assert!(editor.is_dirty(cx));
@@ -5477,7 +5477,7 @@ mod tests {
         cx.update(|cx| {
             let app_state = AppState::test(cx);
 
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
             workspace::init(app_state.clone(), cx);
             app_state
         })
@@ -5696,7 +5696,7 @@ mod tests {
         // From the Atom keymap
         use workspace::ActivatePreviousPane;
         // From the JetBrains keymap
-        use project_panel::diagnostics::Deploy;
+        use workspace::project_panel::diagnostics::Deploy;
 
         window
             .update(cx, |_, _, cx| {
@@ -5935,7 +5935,7 @@ mod tests {
             .unwrap();
         let themes = ThemeRegistry::default();
         settings::init(cx);
-        theme_settings::init(theme::LoadThemes::JustBase, cx);
+        theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
 
         let mut has_default_theme = false;
         for theme_name in themes.list().into_iter().map(|meta| meta.name) {
@@ -6043,9 +6043,9 @@ mod tests {
         cx.set_global(settings);
         let languages = LanguageRegistry::test(cx.executor());
         let languages = Arc::new(languages);
-        let node_runtime = node_runtime::NodeRuntime::unavailable();
+        let node_runtime = project::node_runtime::NodeRuntime::unavailable();
         cx.update(|cx| {
-            languages::init(languages.clone(), fs, node_runtime, cx);
+            project::languages::init(languages.clone(), fs, node_runtime, cx);
         });
         for name in languages.language_names() {
             languages
@@ -6085,31 +6085,31 @@ mod tests {
 
             gpui::gpui_tokio::init(cx);
             AppState::set_global(app_state.clone(), cx);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
-            picker::notifications::init(app_state.client.clone(), app_state.user_store.clone(), cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
+            workspace::picker::notifications::init(app_state.client.clone(), app_state.user_store.clone(), cx);
             workspace::init(app_state.clone(), cx);
             paths::release_channel::init(Version::new(0, 0, 0), cx);
-            picker::command_palette::init(cx);
-            editor::init(cx);
+            workspace::picker::command_palette::init(cx);
+            workspace::editor::init(cx);
 
-            git_ui::init(cx);
-            project_panel::init(cx);
-            project_panel::outline_panel::init(cx);
-            project_panel::terminal_view::init(cx);
+            workspace::git_ui::init(cx);
+            workspace::project_panel::init(cx);
+            workspace::project_panel::outline_panel::init(cx);
+            workspace::project_panel::terminal_view::init(cx);
             crate::image_viewer::init(cx);
-            project_panel::tasks_ui::init(cx);
+            workspace::project_panel::tasks_ui::init(cx);
             initialize_workspace(app_state.clone(), cx);
-            picker::search::init(cx);
+            workspace::picker::search::init(cx);
             crate::lsp_locations::init(cx);
             cx.set_global(workspace::PaneSearchBarCallbacks {
                 setup_search_bar: |languages, toolbar, window, cx| {
                     let search_bar =
-                        cx.new(|cx| picker::search::BufferSearchBar::new(languages, window, cx));
+                        cx.new(|cx| workspace::picker::search::BufferSearchBar::new(languages, window, cx));
                     toolbar.update(cx, |toolbar, cx| {
                         toolbar.add_item(search_bar, window, cx);
                     });
                 },
-                wrap_div_with_search_actions: picker::search::buffer_search::register_pane_search_actions,
+                wrap_div_with_search_actions: workspace::picker::search::buffer_search::register_pane_search_actions,
             });
             app_state
         })
@@ -7128,7 +7128,7 @@ mod tests {
     #[gpui::test]
     async fn test_multi_workspace_session_restore(cx: &mut TestAppContext) {
         use collections::HashMap;
-        use session::Session;
+        use workspace::session::Session;
         use util::path_list::PathList;
         use workspace::{OpenMode, ProjectGroupKey, Workspace, WorkspaceId};
 
@@ -7345,7 +7345,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_quit_preserves_focused_workspace_for_restore(cx: &mut TestAppContext) {
-        use session::Session;
+        use workspace::session::Session;
         use workspace::{OpenMode, Workspace};
 
         let app_state = init_test(cx);
@@ -7481,7 +7481,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_reload_restores_project_windows_and_tabs(cx: &mut TestAppContext) {
-        use session::Session;
+        use workspace::session::Session;
 
         let app_state = init_test(cx);
         cx.update(init);
@@ -7614,7 +7614,7 @@ mod tests {
 
     #[gpui::test]
     async fn test_restored_project_groups_survive_workspace_key_change(cx: &mut TestAppContext) {
-        use session::Session;
+        use workspace::session::Session;
         use util::path_list::PathList;
         use workspace::{OpenMode, ProjectGroupKey};
 
@@ -8012,7 +8012,7 @@ mod tests {
     }
 
     async fn restart_startup_test_session(app_state: &Arc<AppState>, cx: &mut TestAppContext) {
-        use session::Session;
+        use workspace::session::Session;
 
         let session_id = cx.read(|cx| app_state.session.read(cx).id().to_owned());
         for window in cx.windows() {
@@ -9767,7 +9767,7 @@ mod tests {
             )
         });
         drop(connect_guard);
-        project_panel::recent_projects::open_remote_project(
+        workspace::project_panel::recent_projects::open_remote_project(
             connection_options,
             vec![PathBuf::from(path!("/remote"))],
             app_state.clone(),

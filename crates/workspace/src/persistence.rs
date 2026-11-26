@@ -25,7 +25,7 @@ use project::{
 };
 
 use language::{LanguageName, Toolchain, ToolchainScope};
-use remote::{
+use project::remote::{
     DockerConnectionOptions, RemoteConnectionIdentity, RemoteConnectionOptions,
     SshConnectionOptions, WslConnectionOptions,
 };
@@ -2879,7 +2879,7 @@ mod tests {
         Project,
         debugger::breakpoint_store::{self, BreakpointEditAction, BreakpointWithPosition},
     };
-    use remote::SshConnectionOptions;
+    use project::remote::SshConnectionOptions;
     use serde_json::json;
     use std::{cell::RefCell, rc::Rc, thread, time::Duration};
     use util::path;

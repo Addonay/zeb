@@ -1,16 +1,16 @@
-use editor::{Bias, Editor, SelectionEffects, scroll::Autoscroll, styled_runs_for_code_label};
+use workspace::editor::{Bias, Editor, SelectionEffects, scroll::Autoscroll, styled_runs_for_code_label};
 use fuzzy::{StringMatch, StringMatchCandidate};
 use gpui::{
     App, Context, DismissEvent, Entity, HighlightStyle, ParentElement, StyledText, Task, TaskExt,
     TextStyle, WeakEntity, Window, relative,
 };
 use ordered_float::OrderedFloat;
-use picker::{Picker, PickerDelegate, PreviewUpdate};
+use workspace::picker::{Picker, PickerDelegate, PreviewUpdate};
 use project::{Project, Symbol, lsp_store::SymbolLocation};
 use settings::Settings;
 use std::{cmp::Reverse, sync::Arc};
 use theme::ActiveTheme;
-use theme_settings::ThemeSettings;
+use theme::theme_settings::ThemeSettings;
 use util::ResultExt;
 use workspace::{
     Workspace,
@@ -26,7 +26,7 @@ pub fn init(cx: &mut App) {
                     let handle = cx.entity().downgrade();
                     workspace.toggle_modal(window, cx, move |window, cx| {
                         let delegate = ProjectSymbolsDelegate::new(handle, project.clone());
-                        let preview = picker::picker_preview::editor_preview(project, window, cx);
+                        let preview = workspace::picker::picker_preview::editor_preview(project, window, cx);
                         Picker::uniform_list_with_preview(delegate, preview, window, cx)
                     })
                 },
@@ -341,7 +341,7 @@ mod tests {
     use futures::StreamExt;
     use gpui::{TestAppContext, VisualContext};
     use language::{FakeLspAdapter, Language, LanguageConfig, LanguageMatcher};
-    use lsp::OneOf;
+    use language::lsp::OneOf;
     use project::FakeFs;
     use serde_json::json;
     use settings::SettingsStore;
@@ -375,7 +375,7 @@ mod tests {
         let mut fake_servers = language_registry.register_fake_lsp(
             "Rust",
             FakeLspAdapter {
-                capabilities: lsp::ServerCapabilities {
+                capabilities: language::lsp::ServerCapabilities {
                     workspace_symbol_provider: Some(OneOf::Left(true)),
                     ..Default::default()
                 },
@@ -398,8 +398,8 @@ mod tests {
             symbol("uno", path!("/dir/test.rs")),
         ];
         let fake_server = fake_servers.next().await.unwrap();
-        fake_server.set_request_handler::<lsp::WorkspaceSymbolRequest, _, _>(
-            move |params: lsp::WorkspaceSymbolParams, cx| {
+        fake_server.set_request_handler::<language::lsp::WorkspaceSymbolRequest, _, _>(
+            move |params: language::lsp::WorkspaceSymbolParams, cx| {
                 let executor = cx.background_executor().clone();
                 let fake_symbols = fake_symbols.clone();
                 async move {
@@ -430,7 +430,7 @@ mod tests {
                         .await
                     };
 
-                    Ok(Some(lsp::WorkspaceSymbolResponse::Flat(
+                    Ok(Some(language::lsp::WorkspaceSymbolResponse::Flat(
                         matches
                             .into_iter()
                             .map(|mat| fake_symbols[mat.candidate_id].clone())
@@ -529,7 +529,7 @@ mod tests {
         let mut fake_servers = language_registry.register_fake_lsp(
             "Rust",
             FakeLspAdapter {
-                capabilities: lsp::ServerCapabilities {
+                capabilities: language::lsp::ServerCapabilities {
                     workspace_symbol_provider: Some(OneOf::Left(true)),
                     ..Default::default()
                 },
@@ -546,8 +546,8 @@ mod tests {
 
         let fake_symbols = [symbol("안녕", path!("/dir/test.rs"))];
         let fake_server = fake_servers.next().await.unwrap();
-        fake_server.set_request_handler::<lsp::WorkspaceSymbolRequest, _, _>(
-            move |params: lsp::WorkspaceSymbolParams, cx| {
+        fake_server.set_request_handler::<language::lsp::WorkspaceSymbolRequest, _, _>(
+            move |params: language::lsp::WorkspaceSymbolParams, cx| {
                 let executor = cx.background_executor().clone();
                 let fake_symbols = fake_symbols.clone();
                 async move {
@@ -567,7 +567,7 @@ mod tests {
                     )
                     .await;
 
-                    Ok(Some(lsp::WorkspaceSymbolResponse::Flat(
+                    Ok(Some(language::lsp::WorkspaceSymbolResponse::Flat(
                         matches
                             .into_iter()
                             .map(|mat| fake_symbols[mat.candidate_id].clone())
@@ -608,23 +608,23 @@ mod tests {
         cx.update(|cx| {
             let store = SettingsStore::test(cx);
             cx.set_global(store);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
             paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
-            editor::init(cx);
+            workspace::editor::init(cx);
         });
     }
 
-    fn symbol(name: &str, path: impl AsRef<Path>) -> lsp::SymbolInformation {
+    fn symbol(name: &str, path: impl AsRef<Path>) -> language::lsp::SymbolInformation {
         #[allow(deprecated)]
-        lsp::SymbolInformation {
+        language::lsp::SymbolInformation {
             name: name.to_string(),
-            kind: lsp::SymbolKind::FUNCTION,
+            kind: language::lsp::SymbolKind::FUNCTION,
             tags: None,
             deprecated: None,
             container_name: None,
-            location: lsp::Location::new(
-                lsp::Uri::from_file_path(path.as_ref()).unwrap(),
-                lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 0)),
+            location: language::lsp::Location::new(
+                language::lsp::Uri::from_file_path(path.as_ref()).unwrap(),
+                language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 0)),
             ),
         }
     }

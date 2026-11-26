@@ -1,31 +1,31 @@
 mod preview;
 
-use editor::actions::{
+use workspace::editor::actions::{
     AddSelectionAbove, AddSelectionBelow, CodeActionSource, DuplicateLineDown, GoToDiagnostic,
     GoToHunk, GoToPreviousDiagnostic, GoToPreviousHunk, MoveLineDown, MoveLineUp, SelectAll,
     SelectLargerSyntaxNode, SelectNext, SelectSmallerSyntaxNode, ToggleCodeActions,
     ToggleDiagnostics, ToggleGoToLine, ToggleInlineDiagnostics,
 };
-use editor::code_context_menus::{CodeContextMenu, ContextMenuOrigin};
-use editor::{Editor, EditorSettings};
+use workspace::editor::code_context_menus::{CodeContextMenu, ContextMenuOrigin};
+use workspace::editor::{Editor, EditorSettings};
 use gpui::{
     Action, Anchor, AnchoredPositionMode, ClickEvent, Context, ElementId, Entity, EventEmitter,
     FocusHandle, Focusable, InteractiveElement, ParentElement, Render, Styled, Subscription,
     WeakEntity, Window, anchored, deferred, point,
 };
 use project::project_settings::{DiagnosticSeverity, ProjectSettings};
-use picker::search::{BufferSearchBar, buffer_search};
+use workspace::picker::search::{BufferSearchBar, buffer_search};
 use settings::{GitDiffBaseSetting, Settings, SettingsStore, update_settings_file};
 use ui::{
     ButtonStyle, ContextMenu, ContextMenuEntry, DocumentationSide, IconButton, IconName, IconSize,
     PopoverMenu, PopoverMenuHandle, Tooltip, prelude::*,
 };
-use vim_mode_setting::{HelixModeSetting, VimModeSetting};
+use settings::vim_mode_setting::{HelixModeSetting, VimModeSetting};
 use workspace::item::ItemBufferKind;
 use workspace::{
     ToolbarItemEvent, ToolbarItemLocation, ToolbarItemView, Workspace, item::ItemHandle,
 };
-use zed_actions::outline::ToggleOutline;
+use language::zed_actions::outline::ToggleOutline;
 
 const MAX_CODE_ACTION_MENU_LINES: u32 = 16;
 
@@ -119,7 +119,7 @@ impl Render for QuickActionBar {
         let search_button = (editor.buffer_kind(cx) == ItemBufferKind::Singleton).then(|| {
             QuickActionBarButton::new(
                 "toggle buffer search",
-                picker::search::SEARCH_ICON,
+                workspace::picker::search::SEARCH_ICON,
                 !self.buffer_search_bar.read(cx).is_dismissed(),
                 Box::new(buffer_search::Deploy::find()),
                 focus_handle.clone(),
@@ -304,14 +304,14 @@ impl Render for QuickActionBar {
                                     "Inlay Hints",
                                     inlay_hints_enabled,
                                     IconPosition::Start,
-                                    Some(editor::actions::ToggleInlayHints.boxed_clone()),
+                                    Some(workspace::editor::actions::ToggleInlayHints.boxed_clone()),
                                     {
                                         let editor = editor.clone();
                                         move |window, cx| {
                                             editor
                                                 .update(cx, |editor, cx| {
                                                     editor.toggle_inlay_hints(
-                                                        &editor::actions::ToggleInlayHints,
+                                                        &workspace::editor::actions::ToggleInlayHints,
                                                         window,
                                                         cx,
                                                     );
@@ -325,14 +325,14 @@ impl Render for QuickActionBar {
                                     "Inline Values",
                                     inline_values_enabled,
                                     IconPosition::Start,
-                                    Some(editor::actions::ToggleInlineValues.boxed_clone()),
+                                    Some(workspace::editor::actions::ToggleInlineValues.boxed_clone()),
                                     {
                                         let editor = editor.clone();
                                         move |window, cx| {
                                             editor
                                                 .update(cx, |editor, cx| {
                                                     editor.toggle_inline_values(
-                                                        &editor::actions::ToggleInlineValues,
+                                                        &workspace::editor::actions::ToggleInlineValues,
                                                         window,
                                                         cx,
                                                     );
@@ -348,14 +348,14 @@ impl Render for QuickActionBar {
                                     "Semantic Highlights",
                                     semantic_highlights_enabled,
                                     IconPosition::Start,
-                                    Some(editor::actions::ToggleSemanticHighlights.boxed_clone()),
+                                    Some(workspace::editor::actions::ToggleSemanticHighlights.boxed_clone()),
                                     {
                                         let editor = editor.clone();
                                         move |window, cx| {
                                             editor
                                                 .update(cx, |editor, cx| {
                                                     editor.toggle_semantic_highlights(
-                                                        &editor::actions::ToggleSemanticHighlights,
+                                                        &workspace::editor::actions::ToggleSemanticHighlights,
                                                         window,
                                                         cx,
                                                     );
@@ -371,14 +371,14 @@ impl Render for QuickActionBar {
                                     "Code Lens",
                                     code_lens_enabled,
                                     IconPosition::Start,
-                                    Some(editor::actions::ToggleCodeLens.boxed_clone()),
+                                    Some(workspace::editor::actions::ToggleCodeLens.boxed_clone()),
                                     {
                                         let editor = editor.clone();
                                         move |window, cx| {
                                             editor
                                                 .update(cx, |editor, cx| {
                                                     editor.toggle_code_lens_action(
-                                                        &editor::actions::ToggleCodeLens,
+                                                        &workspace::editor::actions::ToggleCodeLens,
                                                         window,
                                                         cx,
                                                     );
@@ -390,13 +390,13 @@ impl Render for QuickActionBar {
                             }
 
                             if supports_minimap {
-                                menu = menu.toggleable_entry("Minimap", minimap_enabled, IconPosition::Start, Some(editor::actions::ToggleMinimap.boxed_clone()), {
+                                menu = menu.toggleable_entry("Minimap", minimap_enabled, IconPosition::Start, Some(workspace::editor::actions::ToggleMinimap.boxed_clone()), {
                                     let editor = editor.clone();
                                     move |window, cx| {
                                         editor
                                             .update(cx, |editor, cx| {
                                                 editor.toggle_minimap(
-                                                    &editor::actions::ToggleMinimap,
+                                                    &workspace::editor::actions::ToggleMinimap,
                                                     window,
                                                     cx,
                                                 );
@@ -461,14 +461,14 @@ impl Render for QuickActionBar {
                                 "Line Numbers",
                                 show_line_numbers,
                                 IconPosition::Start,
-                                Some(editor::actions::ToggleLineNumbers.boxed_clone()),
+                                Some(workspace::editor::actions::ToggleLineNumbers.boxed_clone()),
                                 {
                                     let editor = editor.clone();
                                     move |window, cx| {
                                         editor
                                             .update(cx, |editor, cx| {
                                                 editor.toggle_line_numbers(
-                                                    &editor::actions::ToggleLineNumbers,
+                                                    &workspace::editor::actions::ToggleLineNumbers,
                                                     window,
                                                     cx,
                                                 );
@@ -482,14 +482,14 @@ impl Render for QuickActionBar {
                                 "Selection Menu",
                                 selection_menu_enabled,
                                 IconPosition::Start,
-                                Some(editor::actions::ToggleSelectionMenu.boxed_clone()),
+                                Some(workspace::editor::actions::ToggleSelectionMenu.boxed_clone()),
                                 {
                                     let editor = editor.clone();
                                     move |window, cx| {
                                         editor
                                             .update(cx, |editor, cx| {
                                                 editor.toggle_selection_menu(
-                                                    &editor::actions::ToggleSelectionMenu,
+                                                    &workspace::editor::actions::ToggleSelectionMenu,
                                                     window,
                                                     cx,
                                                 )
@@ -503,14 +503,14 @@ impl Render for QuickActionBar {
                                 "Auto Signature Help",
                                 auto_signature_help_enabled,
                                 IconPosition::Start,
-                                Some(editor::actions::ToggleAutoSignatureHelp.boxed_clone()),
+                                Some(workspace::editor::actions::ToggleAutoSignatureHelp.boxed_clone()),
                                 {
                                     let editor = editor.clone();
                                     move |window, cx| {
                                         editor
                                             .update(cx, |editor, cx| {
                                                 editor.toggle_auto_signature_help_menu(
-                                                    &editor::actions::ToggleAutoSignatureHelp,
+                                                    &workspace::editor::actions::ToggleAutoSignatureHelp,
                                                     window,
                                                     cx,
                                                 );
@@ -526,14 +526,14 @@ impl Render for QuickActionBar {
                                 "Inline Git Blame",
                                 git_blame_inline_enabled,
                                 IconPosition::Start,
-                                Some(editor::actions::ToggleGitBlameInline.boxed_clone()),
+                                Some(workspace::editor::actions::ToggleGitBlameInline.boxed_clone()),
                                 {
                                     let editor = editor.clone();
                                     move |window, cx| {
                                         editor
                                             .update(cx, |editor, cx| {
                                                 editor.toggle_git_blame_inline(
-                                                    &editor::actions::ToggleGitBlameInline,
+                                                    &workspace::editor::actions::ToggleGitBlameInline,
                                                     window,
                                                     cx,
                                                 )

@@ -1,7 +1,7 @@
 mod active_buffer_encoding;
 pub use active_buffer_encoding::ActiveBufferEncoding;
 
-use editor::Editor;
+use workspace::editor::Editor;
 use encoding_rs::Encoding;
 use fuzzy::{StringMatch, StringMatchCandidate, match_strings};
 use gpui::{
@@ -9,7 +9,7 @@ use gpui::{
     InteractiveElement, ParentElement, Render, Task, WeakEntity, Window, actions,
 };
 use language::Buffer;
-use picker::{Picker, PickerDelegate};
+use workspace::picker::{Picker, PickerDelegate};
 use std::sync::Arc;
 use ui::{HighlightedLabel, ListItem, ListItemSpacing, Toggleable, v_flex};
 use util::ResultExt;

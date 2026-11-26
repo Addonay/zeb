@@ -1,8 +1,8 @@
 use anyhow::{Context as _, Result};
-use editor::Editor;
+use workspace::editor::Editor;
 use fs::Fs;
 use gpui::WeakEntity;
-use migrator::{migrate_keymap, migrate_settings};
+use settings::migrator::{migrate_keymap, migrate_settings};
 use settings::{KeymapFile, Settings, SettingsStore};
 use util::ResultExt;
 use workspace::notifications::NotifyTaskExt;
@@ -10,8 +10,8 @@ use workspace::notifications::NotifyTaskExt;
 use std::sync::Arc;
 
 use gpui::{Entity, EventEmitter, Global, Task, TextStyle, TextStyleRefinement};
-use markdown::{Markdown, MarkdownElement, MarkdownStyle};
-use theme_settings::ThemeSettings;
+use project::markdown::{Markdown, MarkdownElement, MarkdownStyle};
+use theme::theme_settings::ThemeSettings;
 use ui::prelude::*;
 use workspace::item::ItemHandle;
 use workspace::{ToolbarItemEvent, ToolbarItemLocation, ToolbarItemView, Workspace};

@@ -1,6 +1,6 @@
 use anyhow::Context as _;
 use gpui::{AppContext, WeakEntity};
-use lsp::{LanguageServer, LanguageServerName};
+use language::lsp::{LanguageServer, LanguageServerName};
 use serde_json::Value;
 
 use crate::{LspStore, ProjectSettings};
@@ -9,13 +9,13 @@ use settings::Settings;
 struct VueServerRequest;
 struct TypescriptServerResponse;
 
-impl lsp::notification::Notification for VueServerRequest {
+impl language::lsp::notification::Notification for VueServerRequest {
     type Params = Vec<(u64, String, serde_json::Value)>;
 
     const METHOD: &'static str = "tsserver/request";
 }
 
-impl lsp::notification::Notification for TypescriptServerResponse {
+impl language::lsp::notification::Notification for TypescriptServerResponse {
     type Params = Vec<(u64, serde_json::Value)>;
 
     const METHOD: &'static str = "tsserver/response";
@@ -86,8 +86,8 @@ pub fn register_requests(lsp_store: WeakEntity<LspStore>, language_server: &Lang
                     let vue_server = vue_server.clone();
                     cx.background_spawn(async move {
                         let response = target_server
-                            .request::<lsp::request::ExecuteCommand>(
-                                lsp::ExecuteCommandParams {
+                            .request::<language::lsp::request::ExecuteCommand>(
+                                language::lsp::ExecuteCommandParams {
                                     command: "typescript.tsserverRequest".to_owned(),
                                     arguments: vec![Value::String(command), payload],
                                     ..Default::default()

@@ -259,7 +259,7 @@ impl Component for KeybindingHint {
     }
 
     fn preview(_window: &mut Window, cx: &mut App) -> AnyElement {
-        let enter = KeyBinding::for_action(&menu::Confirm, cx);
+        let enter = KeyBinding::for_action(&crate::menu::Confirm, cx);
 
         let bg_color = cx.theme().colors().surface_background;
 

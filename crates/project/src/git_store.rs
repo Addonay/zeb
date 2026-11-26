@@ -16,10 +16,10 @@ use crate::{
 use anyhow::{Context as _, Result, anyhow, bail};
 use util::askpass::{AskPassDelegate, EncryptedPassword, IKnowWhatIAmDoingAndIHaveReadTheDocs};
 use async_lock::Semaphore;
-use buffer_diff::{
+use language::buffer_diff::{
     BufferDiff, DiffHunk, DiffHunkSecondaryStatus, DiffOperations, PendingHunk, PendingSense,
 };
-use client::ProjectId;
+use crate::client::ProjectId;
 use collections::HashMap;
 pub use conflict_set::{ConflictRegion, ConflictSet, ConflictSetSnapshot, ConflictSetUpdate};
 use text::file_content::{decode_text, encode_text};
@@ -88,7 +88,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 use collections::sum_tree::{Edit, SumTree, TreeMap};
-use task::Shell;
+use language::task::Shell;
 use text::{Bias, BufferId, OffsetRangeExt, Rope, ToOffset};
 use util::{
     ResultExt, debug_panic,
@@ -96,8 +96,8 @@ use util::{
     post_inc,
     rel_path::RelPath,
 };
-pub use worktree::is_submodule_git_dir;
-use worktree::{
+pub use crate::worktree::is_submodule_git_dir;
+use crate::worktree::{
     File, PathChange, PathKey, PathProgress, PathSummary, PathTarget, ProjectEntryId,
     UpdatedGitRepositoriesSet, UpdatedGitRepository, Worktree, WorktreeSettings,
 };
@@ -10371,7 +10371,7 @@ impl Repository {
             if let Some(git_hosting_provider_registry) =
                 cx.update(|cx| GitHostingProviderRegistry::try_global(cx))
             {
-                git_hosting_providers::register_additional_providers(
+                crate::git_hosting_providers::register_additional_providers(
                     git_hosting_provider_registry,
                     state.backend.clone(),
                 )
@@ -11123,7 +11123,7 @@ pub async fn discover_root_repository_group_path(
     folder_path: &Path,
     fs: &dyn Fs,
 ) -> Option<PathBuf> {
-    let metadata = worktree::discover_confirmed_root_repo_metadata(folder_path, fs).await?;
+    let metadata = crate::worktree::discover_confirmed_root_repo_metadata(folder_path, fs).await?;
     Some(
         root_repository_group_path(
             folder_path,
@@ -11286,7 +11286,7 @@ async fn verified_delta_checkouts(
         .map(|checkout_path| async move {
             let checkout_path = fs.canonicalize(&checkout_path).await.ok()?;
             let metadata =
-                worktree::discover_confirmed_root_repo_metadata(&checkout_path, fs).await?;
+                crate::worktree::discover_confirmed_root_repo_metadata(&checkout_path, fs).await?;
             if metadata.source_common_dir.is_none() && !metadata.is_linked_worktree {
                 return None;
             }
@@ -12299,7 +12299,7 @@ mod tests {
         init_test(cx);
         cx.update(|cx| {
             GitHostingProviderRegistry::default_global(cx);
-            git_hosting_providers::init(cx);
+            crate::git_hosting_providers::init(cx);
         });
 
         let fs = FakeFs::new(cx.executor());

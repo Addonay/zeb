@@ -30,29 +30,19 @@ test-support = ["fs/test-support"]
 anyhow.workspace = true
 async-channel.workspace = true
 clap.workspace = true
-client.workspace = true
 collections.workspace = true
 env_logger.workspace = true
-extension.workspace = true
-extension_host.workspace = true
 fs.workspace = true
 futures.workspace = true
 git.workspace = true
-git_hosting_providers.workspace = true
 gpui = { workspace = true, features = ["profiler"] }
 http_client.workspace = true
 image.workspace = true
-json_schema_store.workspace = true
 language.workspace = true
-language_extension.workspace = true
-languages.workspace = true
 log.workspace = true
-lsp.workspace = true
-node_runtime.workspace = true
 paths.workspace = true
 project.workspace = true
 rayon.workspace = true
-remote.workspace = true
 rpc.workspace = true
 rust-embed = { workspace = true, optional = true, features = ["debug-embed"] }
 semver.workspace = true
@@ -61,32 +51,23 @@ settings.workspace = true
 shellexpand.workspace = true
 smol.workspace = true
 sysinfo.workspace = true
-task.workspace = true
 terminal.workspace = true
 thiserror.workspace = true
 util.workspace = true
 uuid = { workspace = true, features = ["v4"] }
-worktree.workspace = true
 
 [dev-dependencies]
-client = { workspace = true, features = ["test-support"] }
 collections.workspace = true
-editor = { workspace = true, features = ["test-support"] }
 fs = { workspace = true, features = ["test-support"] }
 gpui = { workspace = true, features = ["test-support"] }
 http_client = { workspace = true, features = ["test-support"] }
 language = { workspace = true, features = ["test-support"] }
-languages = { workspace = true, features = ["test-support"] }
-lsp = { workspace = true, features = ["test-support"] }
-node_runtime = { workspace = true, features = ["test-support"] }
 pretty_assertions.workspace = true
 project = { workspace = true, features = ["test-support"] }
-remote = { workspace = true, features = ["test-support"] }
 serde_json.workspace = true
 tempfile.workspace = true
 text = { workspace = true, features = ["test-support"] }
 theme = { workspace = true, features = ["test-support"] }
-theme_settings.workspace = true
 unindent.workspace = true
 workspace = { workspace = true, features = ["test-support"] }
 

@@ -1,5 +1,5 @@
 use gpui::{Hsla, rgba};
-use lsp::{CompletionItem, CompletionItemKind, Documentation};
+use language::lsp::{CompletionItem, CompletionItemKind, Documentation};
 use project::color_extractor::*;
 
 pub const COLOR_TABLE: &[(&str, Option<u32>)] = &[

@@ -1,12 +1,12 @@
 use anyhow::{Context as _, bail};
 use futures::{FutureExt, StreamExt as _, channel::mpsc, future::Shared};
 use language::Buffer;
-use remote::RemoteClient;
+use crate::remote::RemoteClient;
 use rpc::proto::{self, REMOTE_SERVER_PROJECT_ID};
 use std::{collections::VecDeque, path::Path, sync::Arc};
-use task::{Shell, shell_to_proto};
+use language::task::{Shell, shell_to_proto};
 use util::{ResultExt, command::new_command};
-use worktree::Worktree;
+use crate::worktree::Worktree;
 
 use collections::HashMap;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Task, WeakEntity};

@@ -1,6 +1,6 @@
 use crate::encoding_selector::{EncodingSelector, Toggle};
 
-use editor::Editor;
+use workspace::editor::Editor;
 use encoding_rs::{Encoding, UTF_8};
 use gpui::{
     App, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription, WeakEntity,

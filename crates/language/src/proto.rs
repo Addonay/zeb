@@ -7,7 +7,7 @@ use crate::{
 use anyhow::{Context as _, Result};
 use text::clock::ReplicaId;
 use gpui::SharedString;
-use lsp::{DiagnosticSeverity, LanguageServerId};
+use crate::lsp::{DiagnosticSeverity, LanguageServerId};
 use rpc::proto;
 use serde_json::Value;
 use std::{ops::Range, str::FromStr, sync::Arc};
@@ -436,17 +436,17 @@ pub fn deserialize_selection(selection: proto::Selection) -> Option<Selection<An
     })
 }
 
-pub fn serialize_markup_kind(kind: &lsp::MarkupKind) -> proto::MarkupKind {
+pub fn serialize_markup_kind(kind: &crate::lsp::MarkupKind) -> proto::MarkupKind {
     match kind {
-        lsp::MarkupKind::PlainText => proto::MarkupKind::PlainText,
-        lsp::MarkupKind::Markdown => proto::MarkupKind::Markdown,
+        crate::lsp::MarkupKind::PlainText => proto::MarkupKind::PlainText,
+        crate::lsp::MarkupKind::Markdown => proto::MarkupKind::Markdown,
     }
 }
 
-pub fn deserialize_markup_kind(kind: i32) -> Option<lsp::MarkupKind> {
+pub fn deserialize_markup_kind(kind: i32) -> Option<crate::lsp::MarkupKind> {
     match proto::MarkupKind::try_from(kind).ok()? {
-        proto::MarkupKind::PlainText => Some(lsp::MarkupKind::PlainText),
-        proto::MarkupKind::Markdown => Some(lsp::MarkupKind::Markdown),
+        proto::MarkupKind::PlainText => Some(crate::lsp::MarkupKind::PlainText),
+        proto::MarkupKind::Markdown => Some(crate::lsp::MarkupKind::Markdown),
     }
 }
 
@@ -466,7 +466,7 @@ pub fn deserialize_diagnostics(
                 .markup_message_kind
                 .and_then(deserialize_markup_kind)
             {
-                Some(kind) => DiagnosticMessage::from_lsp_markup(&lsp::MarkupContent {
+                Some(kind) => DiagnosticMessage::from_lsp_markup(&crate::lsp::MarkupContent {
                     kind,
                     value: diagnostic
                         .untrimmed_markup_message
@@ -492,10 +492,10 @@ pub fn deserialize_diagnostics(
                     },
                     message,
                     group_id: diagnostic.group_id as usize,
-                    code: diagnostic.code.map(lsp::NumberOrString::from_string),
+                    code: diagnostic.code.map(crate::lsp::NumberOrString::from_string),
                     code_description: diagnostic
                         .code_description
-                        .and_then(|s| lsp::Uri::from_str(&s).ok()),
+                        .and_then(|s| crate::lsp::Uri::from_str(&s).ok()),
                     is_primary: diagnostic.is_primary,
                     is_disk_based: diagnostic.is_disk_based,
                     is_unnecessary: diagnostic.is_unnecessary,
@@ -656,7 +656,7 @@ pub fn serialize_version(version: &text::clock::Global) -> Vec<proto::VectorCloc
         .collect()
 }
 
-pub fn serialize_lsp_edit(edit: lsp::TextEdit) -> proto::TextEdit {
+pub fn serialize_lsp_edit(edit: crate::lsp::TextEdit) -> proto::TextEdit {
     let start = point_from_lsp(edit.range.start).0;
     let end = point_from_lsp(edit.range.end).0;
     proto::TextEdit {
@@ -672,13 +672,13 @@ pub fn serialize_lsp_edit(edit: lsp::TextEdit) -> proto::TextEdit {
     }
 }
 
-pub fn deserialize_lsp_edit(edit: proto::TextEdit) -> Option<lsp::TextEdit> {
+pub fn deserialize_lsp_edit(edit: proto::TextEdit) -> Option<crate::lsp::TextEdit> {
     let start = edit.lsp_range_start?;
     let start = PointUtf16::new(start.row, start.column);
     let end = edit.lsp_range_end?;
     let end = PointUtf16::new(end.row, end.column);
-    Some(lsp::TextEdit {
-        range: lsp::Range {
+    Some(crate::lsp::TextEdit {
+        range: crate::lsp::Range {
             start: point_to_lsp(start),
             end: point_to_lsp(end),
         },

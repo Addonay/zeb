@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use component::{Component, ComponentScope, example_group_with_title, single_example};
+use crate::component::{Component, ComponentScope, example_group_with_title, single_example};
 use gpui::{AnyElement, AnyView, ClickEvent, MouseButton, MouseDownEvent, Pixels, Role, px};
 use smallvec::SmallVec;
 

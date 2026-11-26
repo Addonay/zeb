@@ -14,66 +14,146 @@ doctest = false
 
 
 [features]
-test-support = ["client/test-support", "http_client/test-support", "db/test-support", "project/test-support", "remote/test-support", "session/test-support", "settings/test-support", "gpui/test-support", "fs/test-support"]
+test-support = ["project/test-support", "http_client/test-support", "db/test-support", "settings/test-support", "gpui/test-support", "fs/test-support", "text/test-support", "language/test-support", "theme/test-support", "util/test-support", "tree-sitter-c", "tree-sitter-typescript", "tree-sitter-html", "proptest", "unindent", "dep:pretty_assertions", "rpc/test-support"]
+dev-tools = []
+neovim = ["nvim-rs", "async-compat", "tokio"]
 
 [dependencies]
+aho-corasick.workspace = true
 any_vec.workspace = true
 anyhow.workspace = true
+arrayvec = "0.7.6"
+async-channel.workspace = true
+async-compat = { workspace = true, optional = true }
 async-recursion.workspace = true
+async-tar.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+bitflags.workspace = true
 chrono.workspace = true
-client.workspace = true
 collections.workspace = true
-component.workspace = true
+convert_case.workspace = true
+ctor.workspace = true
 db.workspace = true
+derive_more.workspace = true
 dirs.workspace = true
+emojis.workspace = true
 fs.workspace = true
 futures.workspace = true
 futures-lite.workspace = true
+fuzzy.workspace = true
 git.workspace = true
 gpui.workspace = true
+heck.workspace = true
+http.workspace = true
 http_client.workspace = true
+httparse.workspace = true
+icons.workspace = true
+idna.workspace = true
+indexmap.workspace = true
+indoc.workspace = true
 itertools.workspace = true
 language.workspace = true
-log.workspace = true
-markdown.workspace = true
-menu.workspace = true
-node_runtime.workspace = true
+linkify.workspace = true
+log = { workspace = true, features = ["serde"] }
+nvim-rs = { git = "https://github.com/KillTheMule/nvim-rs", rev = "764dd270c642f77f10f3e19d05cc178a6cbe69f3", optional = true, features = ["use_tokio"] }
+ordered-float.workspace = true
 parking_lot.workspace = true
 paths.workspace = true
+percent-encoding.workspace = true
 postage.workspace = true
+pretty_assertions = { workspace = true, optional = true }
 project.workspace = true
-remote.workspace = true
+proptest = { workspace = true, optional = true }
+proxyvars.workspace = true
+rand.workspace = true
+rayon.workspace = true
+regex.workspace = true
+rpc.workspace = true
 schemars.workspace = true
+semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-session.workspace = true
+serde_json_lenient.workspace = true
+serde_yaml.workspace = true
 settings.workspace = true
+shellexpand.workspace = true
+shlex.workspace = true
 smallvec.workspace = true
+smol.workspace = true
 strum.workspace = true
-task.workspace = true
+sysinfo.workspace = true
+tempfile.workspace = true
+terminal.workspace = true
 text.workspace = true
 theme.workspace = true
-theme_settings.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio = { version = "1.15", optional = true, features = ["full"] }
+tracing.workspace = true
+tree-sitter = { workspace = true, features = ["wasm"] }
+tree-sitter-c = { workspace = true, optional = true }
+tree-sitter-html = { workspace = true, optional = true }
+tree-sitter-json.workspace = true
+tree-sitter-rust.workspace = true
+tree-sitter-typescript = { workspace = true, optional = true }
 ui.workspace = true
-ui_input.workspace = true
+unicode-script.workspace = true
+unicode-segmentation.workspace = true
+unicode-width.workspace = true
+unindent = { workspace = true, optional = true }
 url.workspace = true
+urlencoding.workspace = true
 util.workspace = true
 uuid.workspace = true
-zed_actions.workspace = true
+walkdir.workspace = true
+yaml-rust2.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
-client = { workspace = true, features = ["test-support"] }
 collections.workspace = true
+criterion.workspace = true
+ctor.workspace = true
 db = { workspace = true, features = ["test-support"] }
+env_logger.workspace = true
 fs = { workspace = true, features = ["test-support"] }
+futures.workspace = true
+git = { workspace = true, features = ["test-support"] }
 gpui = { workspace = true, features = ["test-support"] }
 http_client = { workspace = true, features = ["test-support"] }
-lsp.workspace = true
+indoc.workspace = true
+language = { workspace = true, features = ["test-support"] }
+parking_lot.workspace = true
+paths.workspace = true
 pretty_assertions.workspace = true
 project = { workspace = true, features = ["test-support"] }
 proptest.workspace = true
 proptest-derive.workspace = true
-remote = { workspace = true, features = ["test-support"] }
-session = { workspace = true, features = ["test-support"] }
+rand.workspace = true
+remote_server = { workspace = true, features = ["test-support"] }
+rpc = { workspace = true, features = ["test-support"] }
+semver.workspace = true
+serde_json.workspace = true
 settings = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
+terminal = { workspace = true, features = ["test-support"] }
+text = { workspace = true, features = ["test-support"] }
+theme = { workspace = true, features = ["test-support"] }
+tree-sitter-bash.workspace = true
+tree-sitter-c.workspace = true
+tree-sitter-html.workspace = true
+tree-sitter-md.workspace = true
+tree-sitter-rust.workspace = true
+tree-sitter-typescript.workspace = true
+tree-sitter-yaml.workspace = true
+ui.workspace = true
+unicode-width.workspace = true
+unindent.workspace = true
+util = { workspace = true, features = ["test-support"] }
+util_macros.workspace = true
+
+[target.'cfg(not(any(target_os = "macos", target_os = "windows")))'.dependencies]
+sys-locale.workspace = true
+
+[target.'cfg(not(target_os = "windows"))'.dependencies]
+which.workspace = true

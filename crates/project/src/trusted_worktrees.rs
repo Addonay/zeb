@@ -39,11 +39,11 @@
 //! To ease trusting multiple directory worktrees at once, it's possible to trust a parent directory of a certain directory worktree opened in Zed.
 //! Trusting a directory means trusting all its subdirectories as well, including all current and potential directory worktrees.
 
-use client::ProjectId;
+use crate::client::ProjectId;
 use collections::{HashMap, HashSet};
 use fs::Fs;
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Global, Task, WeakEntity};
-use remote::RemoteConnectionIdentity;
+use crate::remote::RemoteConnectionIdentity;
 use rpc::{AnyProtoClient, proto};
 use settings::{Settings as _, WorktreeId};
 use std::{

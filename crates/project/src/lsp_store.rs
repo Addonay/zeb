@@ -58,7 +58,7 @@ use crate::{
 };
 use anyhow::{Context as _, Result, anyhow};
 use async_trait::async_trait;
-use client::{TypedEnvelope, proto};
+use crate::client::{TypedEnvelope, proto};
 use text::clock::Global;
 use collections::{BTreeMap, BTreeSet, HashMap, HashSet, btree_map};
 use futures::{
@@ -95,7 +95,7 @@ use language::{
     range_from_lsp, range_to_lsp,
     row_chunk::RowChunk,
 };
-use lsp::{
+use language::lsp::{
     AdapterServerCapabilities, CodeActionKind, CompletionContext, CompletionTriggerKind,
     DEFAULT_LSP_REQUEST_TIMEOUT, DiagnosticServerCapabilities, DiagnosticSeverity, DiagnosticTag,
     DidChangeWatchedFilesRegistrationOptions, Edit, FileOperationFilter, FileOperationPatternKind,
@@ -105,7 +105,7 @@ use lsp::{
     RenameFilesParams, TextEdit, Uri, WillRenameFiles, WorkDoneProgressCancelParams,
     notification::DidRenameFiles,
 };
-use node_runtime::read_package_installed_version;
+use crate::node_runtime::read_package_installed_version;
 use parking_lot::Mutex;
 use postage::{mpsc, sink::Sink, stream::Stream, watch};
 use rand::prelude::*;
@@ -118,7 +118,7 @@ use serde::Serialize;
 use serde_json::Value;
 use settings::{Settings, SettingsLocation, SettingsStore};
 use sha2::{Digest, Sha256};
-use snippet::Snippet;
+use language::snippet::Snippet;
 use std::{
     any::TypeId,
     borrow::Cow,
@@ -161,14 +161,14 @@ pub use fs::*;
 pub use language::Location;
 pub use lsp_store::inlay_hints::{CacheInlayHints, CacheInlayHintsTask, InvalidationStrategy};
 #[cfg(any(test, feature = "test-support"))]
-pub use prettier::FORMAT_SUFFIX as TEST_PRETTIER_FORMAT_SUFFIX;
+pub use crate::prettier::FORMAT_SUFFIX as TEST_PRETTIER_FORMAT_SUFFIX;
 #[cfg(any(test, feature = "test-support"))]
-pub use prettier::RANGE_FORMAT_SUFFIX as TEST_PRETTIER_RANGE_FORMAT_SUFFIX;
+pub use crate::prettier::RANGE_FORMAT_SUFFIX as TEST_PRETTIER_RANGE_FORMAT_SUFFIX;
 pub use semantic_tokens::{
     BufferSemanticToken, BufferSemanticTokens, SemanticTokenStylizer, TokenType,
 };
 
-pub use worktree::{
+pub use crate::worktree::{
     Entry, EntryKind, FS_WATCH_LATENCY, File, LocalWorktree, PathChange, ProjectEntryId,
     UpdatedEntriesSet, UpdatedGitRepositoriesSet, Worktree, WorktreeId, WorktreeSettings,
 };
@@ -207,17 +207,17 @@ impl std::fmt::Display for ProgressToken {
 }
 
 impl ProgressToken {
-    fn from_lsp(value: lsp::NumberOrString) -> Self {
+    fn from_lsp(value: language::lsp::NumberOrString) -> Self {
         match value {
-            lsp::NumberOrString::Number(number) => Self::Number(number),
-            lsp::NumberOrString::String(string) => Self::String(SharedString::new(string)),
+            language::lsp::NumberOrString::Number(number) => Self::Number(number),
+            language::lsp::NumberOrString::String(string) => Self::String(SharedString::new(string)),
         }
     }
 
-    fn to_lsp(&self) -> lsp::NumberOrString {
+    fn to_lsp(&self) -> language::lsp::NumberOrString {
         match self {
-            Self::Number(number) => lsp::NumberOrString::Number(*number),
-            Self::String(string) => lsp::NumberOrString::String(string.to_string()),
+            Self::Number(number) => language::lsp::NumberOrString::Number(*number),
+            Self::String(string) => language::lsp::NumberOrString::String(string.to_string()),
         }
     }
 
@@ -364,7 +364,7 @@ pub struct LocalLspStore {
     language_server_paths_watched_for_rename:
         HashMap<LanguageServerId, RenamePathsWatchedForServer>,
     language_server_dynamic_registrations: HashMap<LanguageServerId, DynamicRegistrations>,
-    initial_server_capabilities: HashMap<LanguageServerId, lsp::ServerCapabilities>,
+    initial_server_capabilities: HashMap<LanguageServerId, language::lsp::ServerCapabilities>,
     supplementary_language_servers:
         HashMap<LanguageServerId, (LanguageServerName, Arc<LanguageServer>)>,
     prettier_store: Entity<PrettierStore>,
@@ -614,7 +614,7 @@ impl LocalLspStore {
                 }
 
                 let code_action_kinds = adapter.code_action_kinds();
-                lsp::LanguageServer::new(
+                language::lsp::LanguageServer::new(
                     stderr_capture,
                     server_id,
                     server_name,
@@ -691,7 +691,7 @@ impl LocalLspStore {
                         adapter.clone(),
                     );
 
-                    let did_change_configuration_params = lsp::DidChangeConfigurationParams {
+                    let did_change_configuration_params = language::lsp::DidChangeConfigurationParams {
                         settings: workspace_config,
                     };
                     let language_server = cx
@@ -717,7 +717,7 @@ impl LocalLspStore {
                             }
                         })?;
 
-                    language_server.notify::<lsp::notification::DidChangeConfiguration>(
+                    language_server.notify::<language::lsp::notification::DidChangeConfiguration>(
                         did_change_configuration_params,
                     )?;
 
@@ -970,7 +970,7 @@ impl LocalLspStore {
         let name = language_server.name();
         let server_id = language_server.server_id();
         language_server
-            .on_notification::<lsp::notification::PublishDiagnostics, _>({
+            .on_notification::<language::lsp::notification::PublishDiagnostics, _>({
                 let adapter = adapter.clone();
                 let this = lsp_store.clone();
                 move |mut params, cx| {
@@ -1005,7 +1005,7 @@ impl LocalLspStore {
             })
             .detach();
         language_server
-            .on_request::<lsp::request::WorkspaceConfiguration, _, _>({
+            .on_request::<language::lsp::request::WorkspaceConfiguration, _, _>({
                 let adapter = adapter.adapter.clone();
                 let delegate = delegate.clone();
                 let this = lsp_store.clone();
@@ -1069,7 +1069,7 @@ impl LocalLspStore {
             .detach();
 
         language_server
-            .on_request::<lsp::request::WorkspaceFoldersRequest, _, _>({
+            .on_request::<language::lsp::request::WorkspaceFoldersRequest, _, _>({
                 let this = lsp_store.clone();
                 move |_, cx| {
                     let this = this.clone();
@@ -1083,7 +1083,7 @@ impl LocalLspStore {
                         let root = server.workspace_folders();
                         Ok(Some(
                             root.into_iter()
-                                .map(lsp::workspace_folder_for_uri)
+                                .map(language::lsp::workspace_folder_for_uri)
                                 .collect(),
                         ))
                     }
@@ -1094,7 +1094,7 @@ impl LocalLspStore {
         // avoid stalling any language server like `gopls` which waits for a response
         // to these requests when initializing.
         language_server
-            .on_request::<lsp::request::WorkDoneProgressCreate, _, _>({
+            .on_request::<language::lsp::request::WorkDoneProgressCreate, _, _>({
                 let this = lsp_store.clone();
                 move |params, cx| {
                     let this = this.clone();
@@ -1116,7 +1116,7 @@ impl LocalLspStore {
             .detach();
 
         language_server
-            .on_request::<lsp::request::RegisterCapability, _, _>({
+            .on_request::<language::lsp::request::RegisterCapability, _, _>({
                 let lsp_store = lsp_store.clone();
                 move |params, cx| {
                     let lsp_store = lsp_store.clone();
@@ -1137,7 +1137,7 @@ impl LocalLspStore {
             .detach();
 
         language_server
-            .on_request::<lsp::request::UnregisterCapability, _, _>({
+            .on_request::<language::lsp::request::UnregisterCapability, _, _>({
                 let lsp_store = lsp_store.clone();
                 move |params, cx| {
                     let lsp_store = lsp_store.clone();
@@ -1166,7 +1166,7 @@ impl LocalLspStore {
             .detach();
 
         language_server
-            .on_request::<lsp::request::ApplyWorkspaceEdit, _, _>({
+            .on_request::<language::lsp::request::ApplyWorkspaceEdit, _, _>({
                 let this = lsp_store.clone();
                 move |params, cx| {
                     let mut cx = cx.clone();
@@ -1185,7 +1185,7 @@ impl LocalLspStore {
             .detach();
 
         language_server
-            .on_request::<lsp::request::InlayHintRefreshRequest, _, _>({
+            .on_request::<language::lsp::request::InlayHintRefreshRequest, _, _>({
                 let lsp_store = lsp_store.clone();
                 move |(), cx| {
                     let lsp_store = lsp_store.clone();
@@ -1201,7 +1201,7 @@ impl LocalLspStore {
             .detach();
 
         language_server
-            .on_request::<lsp::request::CodeLensRefresh, _, _>({
+            .on_request::<language::lsp::request::CodeLensRefresh, _, _>({
                 let lsp_store = lsp_store.clone();
                 move |(), cx| {
                     let result = lsp_store.update(cx, |lsp_store, cx| {
@@ -1213,7 +1213,7 @@ impl LocalLspStore {
             .detach();
 
         language_server
-            .on_request::<lsp::request::SemanticTokensRefresh, _, _>({
+            .on_request::<language::lsp::request::SemanticTokensRefresh, _, _>({
                 let lsp_store = lsp_store.clone();
                 move |(), cx| {
                     let lsp_store = lsp_store.clone();
@@ -1229,7 +1229,7 @@ impl LocalLspStore {
             .detach();
 
         language_server
-            .on_request::<lsp::request::WorkspaceDiagnosticRefresh, _, _>({
+            .on_request::<language::lsp::request::WorkspaceDiagnosticRefresh, _, _>({
                 let this = lsp_store.clone();
                 move |(), cx| {
                     let lsp_store = this.clone();
@@ -1261,7 +1261,7 @@ impl LocalLspStore {
             .detach();
 
         language_server
-            .on_request::<lsp::request::ShowMessageRequest, _, _>({
+            .on_request::<language::lsp::request::ShowMessageRequest, _, _>({
                 let lsp_store = lsp_store.clone();
                 let name = name.to_string();
                 let adapter = adapter.clone();
@@ -1275,8 +1275,8 @@ impl LocalLspStore {
                         let message = params.message.clone();
                         let (tx, rx) = async_channel::bounded::<MessageActionItem>(1);
                         let level = match params.typ {
-                            lsp::MessageType::ERROR => PromptLevel::Critical,
-                            lsp::MessageType::WARNING => PromptLevel::Warning,
+                            language::lsp::MessageType::ERROR => PromptLevel::Critical,
+                            language::lsp::MessageType::WARNING => PromptLevel::Warning,
                             _ => PromptLevel::Info,
                         };
                         let request = LanguageServerPromptRequest::new(
@@ -1306,7 +1306,7 @@ impl LocalLspStore {
             .detach();
 
         language_server
-            .on_request::<lsp::request::ShowDocument, _, _>({
+            .on_request::<language::lsp::request::ShowDocument, _, _>({
                 let lsp_store = lsp_store.clone();
                 move |params, cx| {
                     let lsp_store = lsp_store.clone();
@@ -1324,14 +1324,14 @@ impl LocalLspStore {
                             cx.emit(LspStoreEvent::LanguageServerShowDocument(request));
                         })?;
                         let success = rx.recv().await.unwrap_or(false);
-                        Ok(lsp::ShowDocumentResult { success })
+                        Ok(language::lsp::ShowDocumentResult { success })
                     }
                 }
             })
             .detach();
 
         language_server
-            .on_notification::<lsp::notification::ShowMessage, _>({
+            .on_notification::<language::lsp::notification::ShowMessage, _>({
                 let this = lsp_store.clone();
                 let name = name.to_string();
                 move |params, cx| {
@@ -1341,8 +1341,8 @@ impl LocalLspStore {
 
                     let (tx, _) = async_channel::bounded(1);
                     let level = match params.typ {
-                        lsp::MessageType::ERROR => PromptLevel::Critical,
-                        lsp::MessageType::WARNING => PromptLevel::Warning,
+                        language::lsp::MessageType::ERROR => PromptLevel::Critical,
+                        language::lsp::MessageType::WARNING => PromptLevel::Warning,
                         _ => PromptLevel::Info,
                     };
                     let request =
@@ -1359,7 +1359,7 @@ impl LocalLspStore {
             adapter.disk_based_diagnostics_progress_token.clone();
 
         language_server
-            .on_notification::<lsp::notification::Progress, _>({
+            .on_notification::<language::lsp::notification::Progress, _>({
                 let this = lsp_store.clone();
                 move |params, cx| {
                     if let Some(this) = this.upgrade() {
@@ -1377,7 +1377,7 @@ impl LocalLspStore {
             .detach();
 
         language_server
-            .on_notification::<lsp::notification::LogMessage, _>({
+            .on_notification::<language::lsp::notification::LogMessage, _>({
                 let this = lsp_store.clone();
                 move |params, cx| {
                     if let Some(this) = this.upgrade() {
@@ -1394,7 +1394,7 @@ impl LocalLspStore {
             .detach();
 
         language_server
-            .on_notification::<lsp::notification::LogTrace, _>({
+            .on_notification::<language::lsp::notification::LogTrace, _>({
                 let this = lsp_store.clone();
                 move |params, cx| {
                     let mut cx = cx.clone();
@@ -2313,15 +2313,15 @@ impl LocalLspStore {
                         let mut operations = Vec::new();
                         if let Some(document_changes) = edit.document_changes {
                             match document_changes {
-                                lsp::DocumentChanges::Edits(edits) => operations.extend(
-                                    edits.into_iter().map(lsp::DocumentChangeOperation::Edit),
+                                language::lsp::DocumentChanges::Edits(edits) => operations.extend(
+                                    edits.into_iter().map(language::lsp::DocumentChangeOperation::Edit),
                                 ),
-                                lsp::DocumentChanges::Operations(ops) => operations = ops,
+                                language::lsp::DocumentChanges::Operations(ops) => operations = ops,
                             }
                         } else if let Some(changes) = edit.changes {
                             operations.extend(changes.into_iter().map(|(uri, edits)| {
-                                lsp::DocumentChangeOperation::Edit(lsp::TextDocumentEdit {
-                                    text_document: lsp::OptionalVersionedTextDocumentIdentifier {
+                                language::lsp::DocumentChangeOperation::Edit(language::lsp::TextDocumentEdit {
+                                    text_document: language::lsp::OptionalVersionedTextDocumentIdentifier {
                                         uri,
                                         version: None,
                                     },
@@ -2342,8 +2342,8 @@ impl LocalLspStore {
                         }
                         for operation in operations {
                             let op = match operation {
-                                lsp::DocumentChangeOperation::Edit(op) => op,
-                                lsp::DocumentChangeOperation::Op(_) => {
+                                language::lsp::DocumentChangeOperation::Edit(op) => op,
+                                language::lsp::DocumentChangeOperation::Op(_) => {
                                     collections::zlog::warn!(
                                         logger =>
                                         "Code actions which create, delete, or rename files are not supported on format. Skipping {}",
@@ -2476,8 +2476,8 @@ impl LocalLspStore {
                     })?;
 
                     let execute_command_result = server
-                        .request::<lsp::request::ExecuteCommand>(
-                            lsp::ExecuteCommandParams {
+                        .request::<language::lsp::request::ExecuteCommand>(
+                            language::lsp::ExecuteCommandParams {
                                 command: command.command.clone(),
                                 arguments: command.arguments.clone().unwrap_or_default(),
                                 ..Default::default()
@@ -2593,7 +2593,7 @@ impl LocalLspStore {
         }
 
         let uri = file_path_to_lsp_url(abs_path)?;
-        let text_document = lsp::TextDocumentIdentifier::new(uri);
+        let text_document = language::lsp::TextDocumentIdentifier::new(uri);
 
         let request_timeout = cx.update(|app| {
             ProjectSettings::get_global(app)
@@ -2616,7 +2616,7 @@ impl LocalLspStore {
                 anyhow::Ok(())
             })??;
 
-            let mut edits = None::<Vec<lsp::TextEdit>>;
+            let mut edits = None::<Vec<language::lsp::TextEdit>>;
             for range in lsp_ranges {
                 if edits.as_ref().is_some_and(|edits| {
                     edits
@@ -2630,8 +2630,8 @@ impl LocalLspStore {
                     continue;
                 }
                 if let Some(range_edits) = language_server
-                    .request::<lsp::request::RangeFormatting>(
-                        lsp::DocumentRangeFormattingParams {
+                    .request::<language::lsp::request::RangeFormatting>(
+                        language::lsp::DocumentRangeFormattingParams {
                             text_document: text_document.clone(),
                             range,
                             options: lsp_command::lsp_formatting_options(settings),
@@ -2721,7 +2721,7 @@ impl LocalLspStore {
         collections::zlog::debug!(logger => "Formatting via LSP");
 
         let uri = file_path_to_lsp_url(abs_path)?;
-        let text_document = lsp::TextDocumentIdentifier::new(uri);
+        let text_document = language::lsp::TextDocumentIdentifier::new(uri);
 
         let (formatting_supported, range_formatting_supported) =
             this.read_with(cx, |this, cx| match this.as_local() {
@@ -2750,8 +2750,8 @@ impl LocalLspStore {
         let lsp_edits = if formatting_supported {
             let _timer = collections::zlog::time!(logger => "format-full");
             let response = language_server
-                .request::<lsp::request::Formatting>(
-                    lsp::DocumentFormattingParams {
+                .request::<language::lsp::request::Formatting>(
+                    language::lsp::DocumentFormattingParams {
                         text_document,
                         options: lsp_command::lsp_formatting_options(settings),
                         work_done_progress_params: Default::default(),
@@ -2769,7 +2769,7 @@ impl LocalLspStore {
                 buffer.read_with(cx, |buffer, _| point_to_lsp(buffer.max_point_utf16()));
             let should_apply_diff_based_edits = edits.len() == 1
                 && edits.first().is_some_and(|edit| {
-                    edit.range == lsp::Range::new(lsp::Position::new(0, 0), buffer_end)
+                    edit.range == language::lsp::Range::new(language::lsp::Position::new(0, 0), buffer_end)
                 });
 
             if should_apply_diff_based_edits {
@@ -2784,7 +2784,7 @@ impl LocalLspStore {
                     diff.edits
                         .into_iter()
                         .map(|(range, text)| TextEdit {
-                            range: lsp::Range::new(
+                            range: language::lsp::Range::new(
                                 point_to_lsp(rope.offset_to_point_utf16(range.start)),
                                 point_to_lsp(rope.offset_to_point_utf16(range.end)),
                             ),
@@ -2797,13 +2797,13 @@ impl LocalLspStore {
             }
         } else if range_formatting_supported {
             let _timer = collections::zlog::time!(logger => "format-range");
-            let buffer_start = lsp::Position::new(0, 0);
+            let buffer_start = language::lsp::Position::new(0, 0);
             let buffer_end = buffer.read_with(cx, |b, _| point_to_lsp(b.max_point_utf16()));
             language_server
-                .request::<lsp::request::RangeFormatting>(
-                    lsp::DocumentRangeFormattingParams {
+                .request::<language::lsp::request::RangeFormatting>(
+                    language::lsp::DocumentRangeFormattingParams {
                         text_document: text_document.clone(),
-                        range: lsp::Range::new(buffer_start, buffer_end),
+                        range: language::lsp::Range::new(buffer_start, buffer_end),
                         options: lsp_command::lsp_formatting_options(settings),
                         work_done_progress_params: Default::default(),
                     },
@@ -2925,7 +2925,7 @@ impl LocalLspStore {
                     && (lsp_action.command.is_none() || lsp_action.edit.is_none())
                 {
                     **lsp_action = lang_server
-                        .request::<lsp::request::CodeActionResolveRequest>(
+                        .request::<language::lsp::request::CodeActionResolveRequest>(
                             *lsp_action.clone(),
                             request_timeout,
                         )
@@ -2936,7 +2936,7 @@ impl LocalLspStore {
             LspAction::CodeLens(lens) => {
                 if !action.resolved && can_resolve {
                     *lens = lang_server
-                        .request::<lsp::request::CodeLensResolve>(lens.clone(), request_timeout)
+                        .request::<language::lsp::request::CodeLensResolve>(lens.clone(), request_timeout)
                         .await
                         .into_response()?;
                 }
@@ -3448,7 +3448,7 @@ impl LocalLspStore {
             None => return Vec::new(),
         };
 
-        let Ok(file_url) = lsp::Uri::from_file_path(old_path.as_path()) else {
+        let Ok(file_url) = language::lsp::Uri::from_file_path(old_path.as_path()) else {
             return Vec::new();
         };
         self.unregister_buffer_from_language_servers(buffer, &file_url, cx)
@@ -3457,7 +3457,7 @@ impl LocalLspStore {
     pub(crate) fn unregister_buffer_from_language_servers(
         &mut self,
         buffer: &Entity<Buffer>,
-        file_url: &lsp::Uri,
+        file_url: &language::lsp::Uri,
         cx: &mut App,
     ) -> Vec<LanguageServerId> {
         let abs_path = file_url.to_file_path().ok();
@@ -3539,7 +3539,7 @@ impl LocalLspStore {
     async fn get_server_code_actions_from_action_kinds(
         lsp_store: &WeakEntity<LspStore>,
         language_server_id: LanguageServerId,
-        code_action_kinds: Vec<lsp::CodeActionKind>,
+        code_action_kinds: Vec<language::lsp::CodeActionKind>,
         buffer: &Entity<Buffer>,
         cx: &mut AsyncApp,
     ) -> Result<Vec<CodeAction>> {
@@ -3635,8 +3635,8 @@ impl LocalLspStore {
             })?;
 
             language_server
-                .request::<lsp::request::ExecuteCommand>(
-                    lsp::ExecuteCommandParams {
+                .request::<language::lsp::request::ExecuteCommand>(
+                    language::lsp::ExecuteCommandParams {
                         command: command.command.clone(),
                         arguments: command.arguments.clone().unwrap_or_default(),
                         ..Default::default()
@@ -3664,7 +3664,7 @@ impl LocalLspStore {
     pub async fn deserialize_text_edits(
         this: Entity<LspStore>,
         buffer_to_edit: Entity<Buffer>,
-        edits: Vec<lsp::TextEdit>,
+        edits: Vec<language::lsp::TextEdit>,
         push_to_history: bool,
         _: Arc<CachedLspAdapter>,
         language_server: Arc<LanguageServer>,
@@ -3706,7 +3706,7 @@ impl LocalLspStore {
     pub fn edits_from_lsp(
         &mut self,
         buffer: &Entity<Buffer>,
-        lsp_edits: impl 'static + Send + IntoIterator<Item = lsp::TextEdit>,
+        lsp_edits: impl 'static + Send + IntoIterator<Item = language::lsp::TextEdit>,
         server_id: LanguageServerId,
         version: Option<i32>,
         cx: &mut Context<LspStore>,
@@ -3788,7 +3788,7 @@ impl LocalLspStore {
 
     pub(crate) async fn deserialize_workspace_edit(
         this: Entity<LspStore>,
-        edit: lsp::WorkspaceEdit,
+        edit: language::lsp::WorkspaceEdit,
         push_to_history: bool,
         language_server: Arc<LanguageServer>,
         cx: &mut AsyncApp,
@@ -3798,15 +3798,15 @@ impl LocalLspStore {
         let mut operations = Vec::new();
         if let Some(document_changes) = edit.document_changes {
             match document_changes {
-                lsp::DocumentChanges::Edits(edits) => {
-                    operations.extend(edits.into_iter().map(lsp::DocumentChangeOperation::Edit))
+                language::lsp::DocumentChanges::Edits(edits) => {
+                    operations.extend(edits.into_iter().map(language::lsp::DocumentChangeOperation::Edit))
                 }
-                lsp::DocumentChanges::Operations(ops) => operations = ops,
+                language::lsp::DocumentChanges::Operations(ops) => operations = ops,
             }
         } else if let Some(changes) = edit.changes {
             operations.extend(changes.into_iter().map(|(uri, edits)| {
-                lsp::DocumentChangeOperation::Edit(lsp::TextDocumentEdit {
-                    text_document: lsp::OptionalVersionedTextDocumentIdentifier {
+                language::lsp::DocumentChangeOperation::Edit(language::lsp::TextDocumentEdit {
+                    text_document: language::lsp::OptionalVersionedTextDocumentIdentifier {
                         uri,
                         version: None,
                     },
@@ -3818,7 +3818,7 @@ impl LocalLspStore {
         let mut project_transaction = ProjectTransaction::default();
         for operation in operations {
             match operation {
-                lsp::DocumentChangeOperation::Op(lsp::ResourceOp::Create(op)) => {
+                language::lsp::DocumentChangeOperation::Op(language::lsp::ResourceOp::Create(op)) => {
                     let abs_path = op
                         .uri
                         .to_file_path()
@@ -3843,7 +3843,7 @@ impl LocalLspStore {
                     }
                 }
 
-                lsp::DocumentChangeOperation::Op(lsp::ResourceOp::Rename(op)) => {
+                language::lsp::DocumentChangeOperation::Op(language::lsp::ResourceOp::Rename(op)) => {
                     let source_abs_path = op
                         .old_uri
                         .to_file_path()
@@ -3919,7 +3919,7 @@ impl LocalLspStore {
                     }
                 }
 
-                lsp::DocumentChangeOperation::Op(lsp::ResourceOp::Delete(op)) => {
+                language::lsp::DocumentChangeOperation::Op(language::lsp::ResourceOp::Delete(op)) => {
                     let abs_path = op
                         .uri
                         .to_file_path()
@@ -3938,7 +3938,7 @@ impl LocalLspStore {
                     }
                 }
 
-                lsp::DocumentChangeOperation::Edit(op) => {
+                language::lsp::DocumentChangeOperation::Edit(op) => {
                     let buffer_to_edit = this
                         .update(cx, |this, cx| {
                             this.open_local_buffer_via_lsp(
@@ -4063,10 +4063,10 @@ impl LocalLspStore {
 
     async fn on_lsp_workspace_edit(
         this: WeakEntity<LspStore>,
-        params: lsp::ApplyWorkspaceEditParams,
+        params: language::lsp::ApplyWorkspaceEditParams,
         server_id: LanguageServerId,
         cx: &mut AsyncApp,
-    ) -> Result<lsp::ApplyWorkspaceEditResponse> {
+    ) -> Result<language::lsp::ApplyWorkspaceEditResponse> {
         let this = this.upgrade().context("project project closed")?;
         let language_server = this
             .read_with(cx, |this, _| this.language_server_for_id(server_id))
@@ -4090,7 +4090,7 @@ impl LocalLspStore {
                     .insert(server_id, transaction);
             }
         });
-        Ok(lsp::ApplyWorkspaceEditResponse {
+        Ok(language::lsp::ApplyWorkspaceEditResponse {
             applied: true,
             failed_change: None,
             failure_reason: None,
@@ -4181,7 +4181,7 @@ impl LocalLspStore {
         }
 
         let (path, pattern) = match &watcher.glob_pattern {
-            lsp::GlobPattern::String(s) => {
+            language::lsp::GlobPattern::String(s) => {
                 let watcher_path = SanitizedPath::new(s);
                 let path = glob_literal_prefix(watcher_path.as_path());
                 let pattern = watcher_path
@@ -4199,10 +4199,10 @@ impl LocalLspStore {
                     });
                 (path, pattern)
             }
-            lsp::GlobPattern::Relative(rp) => {
+            language::lsp::GlobPattern::Relative(rp) => {
                 let Ok(mut base_uri) = match &rp.base_uri {
-                    lsp::OneOf::Left(workspace_folder) => &workspace_folder.uri,
-                    lsp::OneOf::Right(base_uri) => base_uri,
+                    language::lsp::OneOf::Left(workspace_folder) => &workspace_folder.uri,
+                    language::lsp::OneOf::Right(base_uri) => base_uri,
                 }
                 .to_file_path() else {
                     return;
@@ -4270,7 +4270,7 @@ impl LocalLspStore {
             let worktree_root_path = tree.abs_path();
             let path_style = tree.path_style();
             match &watcher.glob_pattern {
-                lsp::GlobPattern::String(s) => {
+                language::lsp::GlobPattern::String(s) => {
                     let watcher_path = SanitizedPath::new(s);
                     let relative = watcher_path
                         .as_path()
@@ -4283,10 +4283,10 @@ impl LocalLspStore {
                         relative.to_string_lossy().into_owned(),
                     ))
                 }
-                lsp::GlobPattern::Relative(rp) => {
+                language::lsp::GlobPattern::Relative(rp) => {
                     let base_uri = match &rp.base_uri {
-                        lsp::OneOf::Left(workspace_folder) => &workspace_folder.uri,
-                        lsp::OneOf::Right(base_uri) => base_uri,
+                        language::lsp::OneOf::Left(workspace_folder) => &workspace_folder.uri,
+                        language::lsp::OneOf::Right(base_uri) => base_uri,
                     }
                     .to_file_path()
                     .ok()?;
@@ -4572,13 +4572,13 @@ enum ChunkFetch {
 #[derive(serde::Serialize, serde::Deserialize)]
 struct SyncedServerCapabilities {
     #[serde(flatten)]
-    server_capabilities: lsp::ServerCapabilities,
+    server_capabilities: language::lsp::ServerCapabilities,
     #[serde(
         rename = "zedInitialServerCapabilities",
         default,
         skip_serializing_if = "Option::is_none"
     )]
-    initial_server_capabilities: Option<lsp::ServerCapabilities>,
+    initial_server_capabilities: Option<language::lsp::ServerCapabilities>,
     #[serde(
         rename = "zedTextDocumentRegistrations",
         default,
@@ -4625,8 +4625,8 @@ pub struct LspStore {
     _maintain_buffer_languages: Task<()>,
     diagnostic_summaries:
         HashMap<WorktreeId, HashMap<Arc<RelPath>, HashMap<LanguageServerId, DiagnosticSummary>>>,
-    pub lsp_server_capabilities: HashMap<LanguageServerId, lsp::ServerCapabilities>,
-    lsp_server_initial_capabilities: HashMap<LanguageServerId, lsp::ServerCapabilities>,
+    pub lsp_server_capabilities: HashMap<LanguageServerId, language::lsp::ServerCapabilities>,
+    lsp_server_initial_capabilities: HashMap<LanguageServerId, language::lsp::ServerCapabilities>,
     lsp_server_text_document_registrations:
         HashMap<LanguageServerId, dynamic_registration::TextDocumentRegistrations>,
     semantic_token_config: SemanticTokenConfig,
@@ -4769,7 +4769,7 @@ pub enum LspStoreEvent {
     },
     SnippetEdit {
         buffer_id: BufferId,
-        edits: Vec<(lsp::Range, Snippet)>,
+        edits: Vec<(language::lsp::Range, Snippet)>,
         most_recent_edit: text::clock::Lamport,
     },
     WorkspaceEditApplied(ProjectTransaction),
@@ -4830,13 +4830,13 @@ fn should_log_lsp_request_failure(message: &str) -> bool {
 
 fn should_log_lsp_response_error(error: &anyhow::Error) -> bool {
     error
-        .downcast_ref::<lsp::ResponseError>()
+        .downcast_ref::<language::lsp::ResponseError>()
         .is_none_or(|response_error| !response_error.is_request_denied())
 }
 
 fn lsp_pull_cancelled_with_retrigger(error: &anyhow::Error) -> bool {
     error
-        .downcast_ref::<lsp::ResponseError>()
+        .downcast_ref::<language::lsp::ResponseError>()
         .is_some_and(|response_error| response_error.should_retrigger())
 }
 
@@ -5166,13 +5166,13 @@ impl LspStore {
                     return;
                 }
                 cx.subscribe(worktree, |this, worktree, event, cx| match event {
-                    worktree::Event::UpdatedEntries(changes) => {
+                    crate::worktree::Event::UpdatedEntries(changes) => {
                         this.update_local_worktree_language_servers(&worktree, changes, cx);
                     }
-                    worktree::Event::UpdatedGitRepositories(_)
-                    | worktree::Event::DeletedEntry(_)
-                    | worktree::Event::Deleted
-                    | worktree::Event::UpdatedRootRepoCommonDir { .. } => {}
+                    crate::worktree::Event::UpdatedGitRepositories(_)
+                    | crate::worktree::Event::DeletedEntry(_)
+                    | crate::worktree::Event::Deleted
+                    | crate::worktree::Event::UpdatedRootRepoCommonDir { .. } => {}
                 })
                 .detach()
             }
@@ -5858,7 +5858,7 @@ impl LspStore {
     {
         self.check_if_any_relevant_text_document_server_matches(
             buffer,
-            <R::LspRequest as lsp::request::Request>::METHOD,
+            <R::LspRequest as language::lsp::request::Request>::METHOD,
             |_, capabilities| request.check_capabilities(capabilities),
             cx,
         )
@@ -6121,7 +6121,7 @@ impl LspStore {
         cx: &App,
     ) -> bool
     where
-        F: FnMut(&lsp::LanguageServerName, AdapterServerCapabilities<'_>) -> bool,
+        F: FnMut(&language::lsp::LanguageServerName, AdapterServerCapabilities<'_>) -> bool,
     {
         if let Some(local) = self.as_local() {
             let buffer = buffer.read(cx);
@@ -6223,9 +6223,9 @@ impl LspStore {
         method: &str,
         mut check: F,
         cx: &App,
-    ) -> Vec<(lsp::LanguageServerId, lsp::LanguageServerName)>
+    ) -> Vec<(language::lsp::LanguageServerId, language::lsp::LanguageServerName)>
     where
-        F: FnMut(&lsp::LanguageServerName, AdapterServerCapabilities<'_>) -> bool,
+        F: FnMut(&language::lsp::LanguageServerName, AdapterServerCapabilities<'_>) -> bool,
     {
         self.relevant_server_ids_for_capability_check(buffer, cx)
             .into_iter()
@@ -6257,8 +6257,8 @@ impl LspStore {
     ) -> Task<Result<R::Response>>
     where
         R: LspCommand,
-        <R::LspRequest as lsp::request::Request>::Result: Send,
-        <R::LspRequest as lsp::request::Request>::Params: Send,
+        <R::LspRequest as language::lsp::request::Request>::Result: Send,
+        <R::LspRequest as language::lsp::request::Request>::Params: Send,
     {
         if let Some((upstream_client, upstream_project_id)) = self.upstream_client() {
             return self.send_lsp_proto_request(
@@ -6723,11 +6723,11 @@ impl LspStore {
                 })?;
 
                 let _result = lang_server
-                    .request::<lsp::request::ExecuteCommand>(
-                        lsp::ExecuteCommandParams {
+                    .request::<language::lsp::request::ExecuteCommand>(
+                        language::lsp::ExecuteCommandParams {
                             command: command.command.clone(),
                             arguments: command.arguments.clone().unwrap_or_default(),
-                            ..lsp::ExecuteCommandParams::default()
+                            ..language::lsp::ExecuteCommandParams::default()
                         },
                         request_timeout,
                     )
@@ -6793,11 +6793,11 @@ impl LspStore {
                 .get_request_timeout();
             cx.background_spawn(async move {
                 server
-                    .request::<lsp::request::ExecuteCommand>(
-                        lsp::ExecuteCommandParams {
+                    .request::<language::lsp::request::ExecuteCommand>(
+                        language::lsp::ExecuteCommandParams {
                             command,
                             arguments,
-                            ..lsp::ExecuteCommandParams::default()
+                            ..language::lsp::ExecuteCommandParams::default()
                         },
                         request_timeout,
                     )
@@ -7298,8 +7298,8 @@ impl LspStore {
         C::ProtoRequest: proto::LspRequestMessage,
         <C::ProtoRequest as proto::LspRequestMessage>::Response:
             Into<<C::ProtoRequest as proto::RequestMessage>::Response>,
-        <C::LspRequest as lsp::request::Request>::Result: Send,
-        <C::LspRequest as lsp::request::Request>::Params: Send,
+        <C::LspRequest as language::lsp::request::Request>::Result: Send,
+        <C::LspRequest as language::lsp::request::Request>::Params: Send,
     {
         if let Some((upstream_client, project_id)) = self.upstream_client() {
             if !self.is_capable_for_proto_request(buffer, &request, cx) {
@@ -8282,7 +8282,7 @@ impl LspStore {
     }
 
     async fn resolve_completion_local(
-        server: Arc<lsp::LanguageServer>,
+        server: Arc<language::lsp::LanguageServer>,
         completions: Rc<RefCell<Box<[Completion]>>>,
         completion_index: usize,
         request_timeout: Duration,
@@ -8309,7 +8309,7 @@ impl LspStore {
                         server_id == *completion_server_id,
                         "server_id mismatch, querying completion resolve for {server_id} but completion server id is {completion_server_id}"
                     );
-                    server.request::<lsp::request::ResolveCompletionItem>(
+                    server.request::<language::lsp::request::ResolveCompletionItem>(
                         *lsp_completion.clone(),
                         request_timeout,
                     )
@@ -8370,8 +8370,8 @@ impl LspStore {
                 .text_edit
                 .as_ref()
                 .map(|edit| match edit {
-                    lsp::CompletionTextEdit::Edit(e) => e.new_text.clone(),
-                    lsp::CompletionTextEdit::InsertAndReplace(e) => e.new_text.clone(),
+                    language::lsp::CompletionTextEdit::Edit(e) => e.new_text.clone(),
+                    language::lsp::CompletionTextEdit::InsertAndReplace(e) => e.new_text.clone(),
                 })
                 .or_else(|| lsp_completion.insert_text.clone());
             if let Some(mut resolved_new_text) = resolved_new_text {
@@ -9239,7 +9239,7 @@ impl LspStore {
                                 .or_insert_with(Vec::new)
                                 .push(DocumentDiagnosticsUpdate {
                                     server_id,
-                                    diagnostics: lsp::PublishDiagnosticsParams {
+                                    diagnostics: language::lsp::PublishDiagnosticsParams {
                                         uri,
                                         diagnostics,
                                         version: None,
@@ -9447,7 +9447,7 @@ impl LspStore {
                 server_id: LanguageServerId,
                 lsp_adapter: Arc<CachedLspAdapter>,
                 worktree: WeakEntity<Worktree>,
-                lsp_symbols: Vec<(String, language::SymbolKind, lsp::Location, Option<String>)>,
+                lsp_symbols: Vec<(String, language::SymbolKind, language::lsp::Location, Option<String>)>,
             }
 
             let mut requests = Vec::new();
@@ -9497,8 +9497,8 @@ impl LspStore {
                 let server_id = server.server_id();
                 requests.push(
                     server
-                        .request::<lsp::request::WorkspaceSymbolRequest>(
-                            lsp::WorkspaceSymbolParams {
+                        .request::<language::lsp::request::WorkspaceSymbolRequest>(
+                            language::lsp::WorkspaceSymbolParams {
                                 query: query.to_string(),
                                 ..Default::default()
                             },
@@ -9511,7 +9511,7 @@ impl LspStore {
                                 .log_err()
                                 .flatten()
                                 .map(|symbol_response| match symbol_response {
-                                    lsp::WorkspaceSymbolResponse::Flat(flat_responses) => {
+                                    language::lsp::WorkspaceSymbolResponse::Flat(flat_responses) => {
                                         flat_responses
                                             .into_iter()
                                             .map(|lsp_symbol| {
@@ -9524,7 +9524,7 @@ impl LspStore {
                                             })
                                             .collect::<Vec<_>>()
                                     }
-                                    lsp::WorkspaceSymbolResponse::Nested(nested_responses) => {
+                                    language::lsp::WorkspaceSymbolResponse::Nested(nested_responses) => {
                                         nested_responses
                                             .into_iter()
                                             .filter_map(|lsp_symbol| {
@@ -9725,7 +9725,7 @@ impl LspStore {
         let buffer = buffer.read(cx);
         let file = File::from_dyn(buffer.file())?;
         let abs_path = file.as_local()?.abs_path(cx);
-        let uri = lsp::Uri::from_file_path(&abs_path)
+        let uri = language::lsp::Uri::from_file_path(&abs_path)
             .ok()
             .with_context(|| format!("Failed to convert path to URI: {}", abs_path.display()))
             .log_err()?;
@@ -9746,7 +9746,7 @@ impl LspStore {
             let line_ending_changed = line_ending != previous_snapshot.snapshot.line_ending();
 
             let build_full_change = || {
-                vec![lsp::TextDocumentContentChangeEvent {
+                vec![language::lsp::TextDocumentContentChangeEvent {
                     range: None,
                     range_length: None,
                     text: next_snapshot.text_with_line_endings(),
@@ -9764,8 +9764,8 @@ impl LspStore {
                         let new_text = next_snapshot
                             .text_for_range(edit.new.start.1..edit.new.end.1)
                             .collect();
-                        lsp::TextDocumentContentChangeEvent {
-                            range: Some(lsp::Range::new(
+                        language::lsp::TextDocumentContentChangeEvent {
+                            range: Some(language::lsp::Range::new(
                                 point_to_lsp(edit_start),
                                 point_to_lsp(edit_end),
                             )),
@@ -9785,8 +9785,8 @@ impl LspStore {
             };
 
             let content_changes: Vec<_> = match document_sync_kind {
-                Some(lsp::TextDocumentSyncKind::FULL) => build_full_change(),
-                Some(lsp::TextDocumentSyncKind::INCREMENTAL) => build_change(),
+                Some(language::lsp::TextDocumentSyncKind::FULL) => build_full_change(),
+                Some(language::lsp::TextDocumentSyncKind::INCREMENTAL) => build_change(),
                 _ => {
                     #[cfg(any(test, feature = "test-support"))]
                     {
@@ -9807,9 +9807,9 @@ impl LspStore {
             });
 
             language_server
-                .notify::<lsp::notification::DidChangeTextDocument>(
-                    lsp::DidChangeTextDocumentParams {
-                        text_document: lsp::VersionedTextDocumentIdentifier::new(
+                .notify::<language::lsp::notification::DidChangeTextDocument>(
+                    language::lsp::DidChangeTextDocumentParams {
+                        text_document: language::lsp::VersionedTextDocumentIdentifier::new(
                             uri.clone(),
                             next_version,
                         ),
@@ -9831,7 +9831,7 @@ impl LspStore {
         let file = File::from_dyn(buffer.read(cx).file())?;
         let worktree_id = file.worktree_id(cx);
         let abs_path = file.as_local()?.abs_path(cx);
-        let text_document = lsp::TextDocumentIdentifier {
+        let text_document = language::lsp::TextDocumentIdentifier {
             uri: file_path_to_lsp_url(&abs_path).log_err()?,
         };
         let local = self.as_local()?;
@@ -9858,7 +9858,7 @@ impl LspStore {
                 None
             };
             server
-                .notify::<lsp::notification::DidSaveTextDocument>(lsp::DidSaveTextDocumentParams {
+                .notify::<language::lsp::notification::DidSaveTextDocument>(language::lsp::DidSaveTextDocumentParams {
                     text_document: text_document.clone(),
                     text,
                 })
@@ -9927,8 +9927,8 @@ impl LspStore {
                                             .await
                                             .ok()?;
                                         server
-                                            .notify::<lsp::notification::DidChangeConfiguration>(
-                                                lsp::DidChangeConfigurationParams { settings },
+                                            .notify::<language::lsp::notification::DidChangeConfiguration>(
+                                                language::lsp::DidChangeConfigurationParams { settings },
                                             )
                                             .ok()?;
                                         Some(())
@@ -10044,7 +10044,7 @@ impl LspStore {
         self.text_document_capability_matches_for_server(
             buffer,
             server_id,
-            <R::LspRequest as lsp::request::Request>::METHOD,
+            <R::LspRequest as language::lsp::request::Request>::METHOD,
             |capabilities| request.check_capabilities(capabilities),
             cx,
         )
@@ -10304,7 +10304,7 @@ impl LspStore {
         &mut self,
         abs_path: PathBuf,
         server_ids: Vec<LanguageServerId>,
-        retain_diagnostic: impl Fn(&lsp::Uri, &Diagnostic, &App) -> bool + Clone,
+        retain_diagnostic: impl Fn(&language::lsp::Uri, &Diagnostic, &App) -> bool + Clone,
         cx: &mut Context<Self>,
     ) {
         if server_ids.is_empty() {
@@ -10332,7 +10332,7 @@ impl LspStore {
     pub fn merge_diagnostic_entries<'a>(
         &mut self,
         diagnostic_updates: Vec<DocumentDiagnosticsUpdate<'a, DocumentDiagnostics>>,
-        merge: impl Fn(&lsp::Uri, &Diagnostic, &App) -> bool + Clone,
+        merge: impl Fn(&language::lsp::Uri, &Diagnostic, &App) -> bool + Clone,
         cx: &mut Context<Self>,
     ) -> anyhow::Result<()> {
         let mut diagnostics_summary = None::<proto::UpdateDiagnosticSummary>;
@@ -10353,7 +10353,7 @@ impl LspStore {
                 path: relative_path,
             };
 
-            let document_uri = lsp::Uri::from_file_path(abs_path)
+            let document_uri = language::lsp::Uri::from_file_path(abs_path)
                 .map_err(|()| anyhow!("Failed to convert buffer path {abs_path:?} to lsp Uri"))?;
             if let Some(buffer_handle) = self.buffer_store.read(cx).get_by_path(&project_path) {
                 let snapshot = buffer_handle.read(cx).snapshot();
@@ -10574,7 +10574,7 @@ impl LspStore {
                 Ok(abs_path) => abs_path,
                 Err(err) => return Task::ready(Err(err)),
             };
-            let symbol_uri = if let Ok(uri) = lsp::Uri::from_file_path(symbol_abs_path) {
+            let symbol_uri = if let Ok(uri) = language::lsp::Uri::from_file_path(symbol_abs_path) {
                 uri
             } else {
                 return Task::ready(Err(anyhow!("invalid symbol path")));
@@ -10588,7 +10588,7 @@ impl LspStore {
 
     pub(crate) fn open_local_buffer_via_lsp(
         &mut self,
-        abs_path: lsp::Uri,
+        abs_path: language::lsp::Uri,
         language_server_id: LanguageServerId,
         cx: &mut Context<Self>,
     ) -> Task<Result<Entity<Buffer>>> {
@@ -10723,7 +10723,7 @@ impl LspStore {
                     self.remote_text_document_capability_matches(
                         buffer,
                         *server_id,
-                        <R::LspRequest as lsp::request::Request>::METHOD,
+                        <R::LspRequest as language::lsp::request::Request>::METHOD,
                         |capabilities| request.check_capabilities(capabilities),
                         cx,
                     )
@@ -10758,8 +10758,8 @@ impl LspStore {
     where
         P: ToOffset,
         R: LspCommand + Clone,
-        <R::LspRequest as lsp::request::Request>::Result: Send,
-        <R::LspRequest as lsp::request::Request>::Params: Send,
+        <R::LspRequest as language::lsp::request::Request>::Result: Send,
+        <R::LspRequest as language::lsp::request::Request>::Params: Send,
     {
         self.request_filtered_lsp_locally(buffer, position, request, None, cx)
     }
@@ -10775,8 +10775,8 @@ impl LspStore {
     where
         P: ToOffset,
         R: LspCommand + Clone,
-        <R::LspRequest as lsp::request::Request>::Result: Send,
-        <R::LspRequest as lsp::request::Request>::Params: Send,
+        <R::LspRequest as language::lsp::request::Request>::Result: Send,
+        <R::LspRequest as language::lsp::request::Request>::Params: Send,
     {
         let Some(local) = self.as_local() else {
             return Task::ready(Vec::new());
@@ -10894,8 +10894,8 @@ impl LspStore {
         cx: AsyncApp,
     ) -> Result<<T::ProtoRequest as proto::RequestMessage>::Response>
     where
-        <T::LspRequest as lsp::request::Request>::Params: Send,
-        <T::LspRequest as lsp::request::Request>::Result: Send,
+        <T::LspRequest as language::lsp::request::Request>::Params: Send,
+        <T::LspRequest as language::lsp::request::Request>::Result: Send,
     {
         Self::handle_routed_lsp_command(this, envelope, cx, |request: &T| {
             request.language_server_to_query()
@@ -10910,8 +10910,8 @@ impl LspStore {
         server_to_query: impl FnOnce(&T) -> LanguageServerToQuery,
     ) -> Result<<T::ProtoRequest as proto::RequestMessage>::Response>
     where
-        <T::LspRequest as lsp::request::Request>::Params: Send,
-        <T::LspRequest as lsp::request::Request>::Result: Send,
+        <T::LspRequest as language::lsp::request::Request>::Params: Send,
+        <T::LspRequest as language::lsp::request::Request>::Result: Send,
     {
         let sender_id = envelope.original_sender_id().unwrap_or_default();
         let buffer_id = T::buffer_id_from_proto(&envelope.payload)?;
@@ -11956,10 +11956,10 @@ impl LspStore {
         maybe!({
             let local_store = self.as_local()?;
 
-            let old_uri = lsp::Uri::from_file_path(old_path)
+            let old_uri = language::lsp::Uri::from_file_path(old_path)
                 .ok()
                 .map(|uri| uri.to_string())?;
-            let new_uri = lsp::Uri::from_file_path(new_path)
+            let new_uri = language::lsp::Uri::from_file_path(new_path)
                 .ok()
                 .map(|uri| uri.to_string())?;
 
@@ -11994,10 +11994,10 @@ impl LspStore {
         is_dir: bool,
         cx: AsyncApp,
     ) -> Task<ProjectTransaction> {
-        let old_uri = lsp::Uri::from_file_path(old_path)
+        let old_uri = language::lsp::Uri::from_file_path(old_path)
             .ok()
             .map(|uri| uri.to_string());
-        let new_uri = lsp::Uri::from_file_path(new_path)
+        let new_uri = language::lsp::Uri::from_file_path(new_path)
             .ok()
             .map(|uri| uri.to_string());
         cx.spawn(async move |cx| {
@@ -12081,13 +12081,13 @@ impl LspStore {
                 .into_iter()
                 .filter_map(|event| {
                     let typ = match event.kind? {
-                        PathEventKind::Created => lsp::FileChangeType::CREATED,
-                        PathEventKind::Removed => lsp::FileChangeType::DELETED,
+                        PathEventKind::Created => language::lsp::FileChangeType::CREATED,
+                        PathEventKind::Removed => language::lsp::FileChangeType::DELETED,
                         PathEventKind::Changed | PathEventKind::Rescan => {
-                            lsp::FileChangeType::CHANGED
+                            language::lsp::FileChangeType::CHANGED
                         }
                     };
-                    Some(lsp::FileEvent {
+                    Some(language::lsp::FileEvent {
                         uri: file_path_to_lsp_url(&event.path).log_err()?,
                         typ,
                     })
@@ -12095,8 +12095,8 @@ impl LspStore {
                 .collect::<Vec<_>>();
             if !changes.is_empty() {
                 server
-                    .notify::<lsp::notification::DidChangeWatchedFiles>(
-                        lsp::DidChangeWatchedFilesParams { changes },
+                    .notify::<language::lsp::notification::DidChangeWatchedFiles>(
+                        language::lsp::DidChangeWatchedFilesParams { changes },
                     )
                     .ok();
             }
@@ -12110,13 +12110,13 @@ impl LspStore {
 
     fn on_lsp_progress(
         &mut self,
-        progress_params: lsp::ProgressParams,
+        progress_params: language::lsp::ProgressParams,
         language_server_id: LanguageServerId,
         disk_based_diagnostics_progress_token: Option<String>,
         cx: &mut Context<Self>,
     ) {
         match progress_params.value {
-            lsp::ProgressParamsValue::WorkDone(progress) => {
+            language::lsp::ProgressParamsValue::WorkDone(progress) => {
                 self.handle_work_done_progress(
                     progress,
                     language_server_id,
@@ -12125,8 +12125,8 @@ impl LspStore {
                     cx,
                 );
             }
-            lsp::ProgressParamsValue::WorkspaceDiagnostic(report) => {
-                let lsp::NumberOrString::String(token) = progress_params.token else {
+            language::lsp::ProgressParamsValue::WorkspaceDiagnostic(report) => {
+                let language::lsp::NumberOrString::String(token) = progress_params.token else {
                     return;
                 };
                 let registration_id = token
@@ -12157,7 +12157,7 @@ impl LspStore {
 
     fn handle_work_done_progress(
         &mut self,
-        progress: lsp::WorkDoneProgress,
+        progress: language::lsp::WorkDoneProgress,
         language_server_id: LanguageServerId,
         disk_based_diagnostics_progress_token: Option<String>,
         token: ProgressToken,
@@ -12184,7 +12184,7 @@ impl LspStore {
             };
 
         match progress {
-            lsp::WorkDoneProgress::Begin(report) => {
+            language::lsp::WorkDoneProgress::Begin(report) => {
                 if is_disk_based_diagnostics_progress {
                     self.disk_based_diagnostics_started(language_server_id, cx);
                 }
@@ -12202,7 +12202,7 @@ impl LspStore {
                     cx,
                 );
             }
-            lsp::WorkDoneProgress::Report(report) => self.on_lsp_work_progress(
+            language::lsp::WorkDoneProgress::Report(report) => self.on_lsp_work_progress(
                 language_server_id,
                 token,
                 LanguageServerProgress {
@@ -12215,7 +12215,7 @@ impl LspStore {
                 },
                 cx,
             ),
-            lsp::WorkDoneProgress::End(_) => {
+            language::lsp::WorkDoneProgress::End(_) => {
                 language_server_status.progress_tokens.remove(&token);
                 self.on_lsp_work_end(language_server_id, token.clone(), cx);
                 if is_disk_based_diagnostics_progress {
@@ -12362,7 +12362,7 @@ impl LspStore {
                 anyhow::Ok(cx.background_spawn(async move {
                     if can_resolve {
                         server
-                            .request::<lsp::request::ResolveCompletionItem>(
+                            .request::<language::lsp::request::ResolveCompletionItem>(
                                 lsp_completion,
                                 request_timeout,
                             )
@@ -12379,10 +12379,10 @@ impl LspStore {
         let mut documentation_is_markdown = false;
         let lsp_completion = serde_json::to_string(&completion)?.into_bytes();
         let documentation = match completion.documentation {
-            Some(lsp::Documentation::String(text)) => text,
+            Some(language::lsp::Documentation::String(text)) => text,
 
-            Some(lsp::Documentation::MarkupContent(lsp::MarkupContent { kind, value })) => {
-                documentation_is_markdown = kind == lsp::MarkupKind::Markdown;
+            Some(language::lsp::Documentation::MarkupContent(language::lsp::MarkupContent { kind, value })) => {
+                documentation_is_markdown = kind == language::lsp::MarkupKind::Markdown;
                 value
             }
 
@@ -13402,7 +13402,7 @@ impl LspStore {
     pub fn update_diagnostics(
         &mut self,
         server_id: LanguageServerId,
-        diagnostics: lsp::PublishDiagnosticsParams,
+        diagnostics: language::lsp::PublishDiagnosticsParams,
         result_id: Option<SharedString>,
         source_kind: DiagnosticSourceKind,
         disk_based_sources: &[String],
@@ -13425,8 +13425,8 @@ impl LspStore {
     pub fn merge_lsp_diagnostics(
         &mut self,
         source_kind: DiagnosticSourceKind,
-        lsp_diagnostics: Vec<DocumentDiagnosticsUpdate<lsp::PublishDiagnosticsParams>>,
-        merge: impl Fn(&lsp::Uri, &Diagnostic, &App) -> bool + Clone,
+        lsp_diagnostics: Vec<DocumentDiagnosticsUpdate<language::lsp::PublishDiagnosticsParams>>,
+        merge: impl Fn(&language::lsp::Uri, &Diagnostic, &App) -> bool + Clone,
         cx: &mut Context<Self>,
     ) -> Result<()> {
         anyhow::ensure!(self.mode.is_local(), "called update_diagnostics on remote");
@@ -13459,7 +13459,7 @@ impl LspStore {
         document_abs_path: PathBuf,
         source_kind: DiagnosticSourceKind,
         server_id: LanguageServerId,
-        mut lsp_diagnostics: lsp::PublishDiagnosticsParams,
+        mut lsp_diagnostics: language::lsp::PublishDiagnosticsParams,
         disk_based_sources: &[String],
         registration_id: Option<SharedString>,
     ) -> DocumentDiagnostics {
@@ -13519,7 +13519,7 @@ impl LspStore {
                     .insert((source, diagnostic.code.clone(), range.clone()), group_id);
 
                 let message = match &diagnostic.message {
-                    lsp::DiagnosticMessage::String(message) => {
+                    language::lsp::DiagnosticMessage::String(message) => {
                         DiagnosticMessage::plain_with_adapter_markdown(
                             message.trim(),
                             adapter
@@ -13528,7 +13528,7 @@ impl LspStore {
                                 .map(SharedString::from),
                         )
                     }
-                    lsp::DiagnosticMessage::MarkupContent(markup) => {
+                    language::lsp::DiagnosticMessage::MarkupContent(markup) => {
                         DiagnosticMessage::from_lsp_markup(markup)
                     }
                 };
@@ -13797,7 +13797,7 @@ impl LspStore {
                 let buffer_id = buffer.remote_id();
                 if local.registered_buffers.contains_key(&buffer_id) {
                     let abs_path = file.abs_path(cx);
-                    let uri = match lsp::Uri::from_file_path(&abs_path) {
+                    let uri = match language::lsp::Uri::from_file_path(&abs_path) {
                         Ok(uri) => uri,
                         Err(()) => {
                             log::error!("failed to convert path to URI: {:?}", abs_path);
@@ -13941,7 +13941,7 @@ impl LspStore {
                     }
                     if progress.is_cancellable {
                         server
-                            .notify::<lsp::notification::WorkDoneProgressCancel>(
+                            .notify::<language::lsp::notification::WorkDoneProgressCancel>(
                                 WorkDoneProgressCancelParams {
                                     token: token.to_lsp(),
                                 },
@@ -14069,31 +14069,31 @@ impl LspStore {
                     .get_mut(server_id)
                     .and_then(|paths| paths.worktree_paths.get_mut(&worktree_id))
             {
-                let params = lsp::DidChangeWatchedFilesParams {
+                let params = language::lsp::DidChangeWatchedFilesParams {
                     changes: changes
                         .iter()
                         .filter_map(|(path, _, change)| {
                             let typ = match change {
                                 PathChange::Loaded => return None,
-                                PathChange::Added => lsp::FileChangeType::CREATED,
-                                PathChange::Removed => lsp::FileChangeType::DELETED,
-                                PathChange::Updated => lsp::FileChangeType::CHANGED,
-                                PathChange::AddedOrUpdated => lsp::FileChangeType::CHANGED,
+                                PathChange::Added => language::lsp::FileChangeType::CREATED,
+                                PathChange::Removed => language::lsp::FileChangeType::DELETED,
+                                PathChange::Updated => language::lsp::FileChangeType::CHANGED,
+                                PathChange::AddedOrUpdated => language::lsp::FileChangeType::CHANGED,
                             };
                             if !watched_paths.is_match(path.as_std_path()) {
                                 return None;
                             }
-                            let uri = lsp::Uri::from_file_path(
+                            let uri = language::lsp::Uri::from_file_path(
                                 worktree_handle.read(cx).absolutize(&path),
                             )
                             .ok()?;
-                            Some(lsp::FileEvent { uri, typ })
+                            Some(language::lsp::FileEvent { uri, typ })
                         })
                         .collect(),
                 };
                 if !params.changes.is_empty() {
                     server
-                        .notify::<lsp::notification::DidChangeWatchedFiles>(params)
+                        .notify::<language::lsp::notification::DidChangeWatchedFiles>(params)
                         .ok();
                 }
             }
@@ -14577,7 +14577,7 @@ impl LspStore {
     fn apply_workspace_diagnostic_report(
         &mut self,
         server_id: LanguageServerId,
-        report: lsp::WorkspaceDiagnosticReportResult,
+        report: language::lsp::WorkspaceDiagnosticReportResult,
         registration_id: Option<SharedString>,
         cx: &mut Context<Self>,
     ) {
@@ -14666,7 +14666,7 @@ impl LspStore {
                             .or_insert_with(Vec::new)
                             .push(DocumentDiagnosticsUpdate {
                                 server_id,
-                                diagnostics: lsp::PublishDiagnosticsParams {
+                                diagnostics: language::lsp::PublishDiagnosticsParams {
                                     uri,
                                     diagnostics,
                                     version,
@@ -15096,13 +15096,13 @@ pub(super) struct CompiledDocumentSelector {
 
 #[derive(Clone, Debug)]
 struct CompiledDocumentFilter {
-    filter: lsp::DocumentFilter,
+    filter: language::lsp::DocumentFilter,
     pattern: Option<DocumentFilterPattern>,
 }
 
 impl CompiledDocumentSelector {
     /// Rejects unusable patterns up front, so that matching never has to decide what they mean.
-    pub(super) fn new(document_selector: lsp::DocumentSelector) -> Result<Self> {
+    pub(super) fn new(document_selector: language::lsp::DocumentSelector) -> Result<Self> {
         let filters = document_selector
             .into_iter()
             .map(CompiledDocumentFilter::new)
@@ -15112,7 +15112,7 @@ impl CompiledDocumentSelector {
 }
 
 impl CompiledDocumentFilter {
-    fn new(filter: lsp::DocumentFilter) -> Result<Self> {
+    fn new(filter: language::lsp::DocumentFilter) -> Result<Self> {
         let pattern = filter
             .pattern
             .as_ref()
@@ -15142,7 +15142,7 @@ impl Serialize for CompiledDocumentSelector {
 
 impl<'de> serde::Deserialize<'de> for CompiledDocumentSelector {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let document_selector = lsp::DocumentSelector::deserialize(deserializer)?;
+        let document_selector = language::lsp::DocumentSelector::deserialize(deserializer)?;
         // Hosts only share selectors they compiled. Should a guest still fail to compile a
         // pattern, dropping its filter leaves it matching no document, while failing here would
         // discard the server's other capabilities.
@@ -15195,10 +15195,10 @@ fn document_selector_matches(
         })
 }
 
-fn document_filter_glob(pattern: &lsp::GlobPattern) -> (Option<&lsp::Uri>, &str) {
+fn document_filter_glob(pattern: &language::lsp::GlobPattern) -> (Option<&language::lsp::Uri>, &str) {
     match pattern {
-        lsp::GlobPattern::String(pattern) => (None, pattern),
-        lsp::GlobPattern::Relative(relative_pattern) => {
+        language::lsp::GlobPattern::String(pattern) => (None, pattern),
+        language::lsp::GlobPattern::Relative(relative_pattern) => {
             let base_uri = match &relative_pattern.base_uri {
                 OneOf::Left(workspace_folder) => &workspace_folder.uri,
                 OneOf::Right(base_uri) => base_uri,
@@ -15462,7 +15462,7 @@ struct RelativePatternBase {
 }
 
 impl DocumentFilterPattern {
-    fn new(pattern: &lsp::GlobPattern) -> Result<Self> {
+    fn new(pattern: &language::lsp::GlobPattern) -> Result<Self> {
         let (base_uri, glob) = document_filter_glob(pattern);
         let base = base_uri
             .map(|base_uri| {
@@ -15530,8 +15530,8 @@ impl DocumentFilterPattern {
 }
 
 fn remote_text_document_capabilities_match(
-    initial_capabilities: Option<&lsp::ServerCapabilities>,
-    merged_capabilities: Option<&lsp::ServerCapabilities>,
+    initial_capabilities: Option<&language::lsp::ServerCapabilities>,
+    merged_capabilities: Option<&language::lsp::ServerCapabilities>,
     registrations: Option<
         &collections::IndexMap<String, dynamic_registration::DynamicTextDocumentRegistration>,
     >,
@@ -15637,7 +15637,7 @@ where
 {
     text_document_capabilities_for_buffer(
         local,
-        <R::LspRequest as lsp::request::Request>::METHOD,
+        <R::LspRequest as language::lsp::request::Request>::METHOD,
         buffer,
         adapter,
         server,
@@ -15707,7 +15707,7 @@ fn completion_trigger_characters_for_buffer(
     buffer: &Buffer,
     cx: &App,
 ) -> BTreeSet<String> {
-    fn extend_triggers(triggers: &mut BTreeSet<String>, options: &lsp::CompletionOptions) {
+    fn extend_triggers(triggers: &mut BTreeSet<String>, options: &language::lsp::CompletionOptions) {
         if let Some(characters) = &options.trigger_characters {
             triggers.extend(characters.iter().cloned());
         }
@@ -15740,21 +15740,21 @@ fn completion_trigger_characters_for_buffer(
     triggers
 }
 
-fn server_capabilities_support_formatting(capabilities: &lsp::ServerCapabilities) -> bool {
+fn server_capabilities_support_formatting(capabilities: &language::lsp::ServerCapabilities) -> bool {
     matches!(
         capabilities.document_formatting_provider.as_ref(),
         Some(provider) if *provider != OneOf::Left(false)
     )
 }
 
-fn server_capabilities_support_range_formatting(capabilities: &lsp::ServerCapabilities) -> bool {
+fn server_capabilities_support_range_formatting(capabilities: &language::lsp::ServerCapabilities) -> bool {
     matches!(
         capabilities.document_range_formatting_provider.as_ref(),
         Some(provider) if *provider != OneOf::Left(false)
     )
 }
 
-fn lsp_ranges_conflict(a: &lsp::Range, b: &lsp::Range) -> bool {
+fn lsp_ranges_conflict(a: &language::lsp::Range, b: &language::lsp::Range) -> bool {
     if a.start == a.end || b.start == b.end {
         a.start <= b.end && b.start <= a.end
     } else {
@@ -15762,7 +15762,7 @@ fn lsp_ranges_conflict(a: &lsp::Range, b: &lsp::Range) -> bool {
     }
 }
 
-fn lsp_ranges_overlap(a: &lsp::Range, b: &lsp::Range) -> bool {
+fn lsp_ranges_overlap(a: &language::lsp::Range, b: &language::lsp::Range) -> bool {
     a.start < b.end && b.start < a.end
 }
 
@@ -16031,7 +16031,7 @@ fn lsp_workspace_diagnostics_refresh(
                         .into_iter()
                         .filter_map(|(abs_path, result_id)| {
                             let uri = file_path_to_lsp_url(&abs_path).ok()?;
-                            Some(lsp::PreviousResultId {
+                            Some(language::lsp::PreviousResultId {
                                 uri,
                                 value: result_id.to_string(),
                             })
@@ -16045,13 +16045,13 @@ fn lsp_workspace_diagnostics_refresh(
                 let mut refresh_requested = false;
                 let mut request = pin!(
                     server
-                        .request::<lsp::WorkspaceDiagnosticRequest>(
-                            lsp::WorkspaceDiagnosticParams {
+                        .request::<language::lsp::WorkspaceDiagnosticRequest>(
+                            language::lsp::WorkspaceDiagnosticParams {
                                 previous_result_ids,
                                 identifier: identifier.clone(),
                                 work_done_progress_params: Default::default(),
-                                partial_result_params: lsp::PartialResultParams {
-                                    partial_result_token: Some(lsp::ProgressToken::String(token)),
+                                partial_result_params: language::lsp::PartialResultParams {
+                                    partial_result_token: Some(language::lsp::ProgressToken::String(token)),
                                 },
                             },
                             Duration::MAX,
@@ -16189,10 +16189,10 @@ fn lsp_workspace_diagnostics_refresh(
 
 fn diagnostics_inter_file_dependencies(options: &DiagnosticServerCapabilities) -> bool {
     match options {
-        lsp::DiagnosticServerCapabilities::Options(diagnostic_options) => {
+        language::lsp::DiagnosticServerCapabilities::Options(diagnostic_options) => {
             diagnostic_options.inter_file_dependencies
         }
-        lsp::DiagnosticServerCapabilities::RegistrationOptions(registration_options) => {
+        language::lsp::DiagnosticServerCapabilities::RegistrationOptions(registration_options) => {
             registration_options
                 .diagnostic_options
                 .inter_file_dependencies
@@ -16202,11 +16202,11 @@ fn diagnostics_inter_file_dependencies(options: &DiagnosticServerCapabilities) -
 
 fn buffer_diagnostic_identifier(options: &DiagnosticServerCapabilities) -> Option<SharedString> {
     match &options {
-        lsp::DiagnosticServerCapabilities::Options(diagnostic_options) => diagnostic_options
+        language::lsp::DiagnosticServerCapabilities::Options(diagnostic_options) => diagnostic_options
             .identifier
             .as_deref()
             .map(SharedString::new),
-        lsp::DiagnosticServerCapabilities::RegistrationOptions(registration_options) => {
+        language::lsp::DiagnosticServerCapabilities::RegistrationOptions(registration_options) => {
             let diagnostic_options = &registration_options.diagnostic_options;
             diagnostic_options
                 .identifier
@@ -16220,13 +16220,13 @@ fn workspace_diagnostic_identifier(
     options: &DiagnosticServerCapabilities,
 ) -> Option<Option<String>> {
     match &options {
-        lsp::DiagnosticServerCapabilities::Options(diagnostic_options) => {
+        language::lsp::DiagnosticServerCapabilities::Options(diagnostic_options) => {
             if !diagnostic_options.workspace_diagnostics {
                 return None;
             }
             Some(diagnostic_options.identifier.clone())
         }
-        lsp::DiagnosticServerCapabilities::RegistrationOptions(registration_options) => {
+        language::lsp::DiagnosticServerCapabilities::RegistrationOptions(registration_options) => {
             let diagnostic_options = &registration_options.diagnostic_options;
             if !diagnostic_options.workspace_diagnostics {
                 return None;
@@ -16648,10 +16648,10 @@ impl PartialEq for LanguageServerPromptRequest {
 
 #[derive(Clone, Debug)]
 pub struct LanguageServerShowDocumentRequest {
-    pub uri: lsp::Uri,
+    pub uri: language::lsp::Uri,
     pub external: bool,
     pub take_focus: bool,
-    pub selection: Option<lsp::Range>,
+    pub selection: Option<language::lsp::Range>,
     pub(crate) response_channel: async_channel::Sender<bool>,
 }
 
@@ -16908,10 +16908,10 @@ impl CompletionDocumentation {
     }
 }
 
-impl From<lsp::Documentation> for CompletionDocumentation {
-    fn from(docs: lsp::Documentation) -> Self {
+impl From<language::lsp::Documentation> for CompletionDocumentation {
+    fn from(docs: language::lsp::Documentation) -> Self {
         match docs {
-            lsp::Documentation::String(text) => {
+            language::lsp::Documentation::String(text) => {
                 if text.lines().count() <= 1 {
                     CompletionDocumentation::SingleLine(text.trim().to_string().into())
                 } else {
@@ -16919,8 +16919,8 @@ impl From<lsp::Documentation> for CompletionDocumentation {
                 }
             }
 
-            lsp::Documentation::MarkupContent(lsp::MarkupContent { kind, value }) => match kind {
-                lsp::MarkupKind::PlainText => {
+            language::lsp::Documentation::MarkupContent(language::lsp::MarkupContent { kind, value }) => match kind {
+                language::lsp::MarkupKind::PlainText => {
                     if value.lines().count() <= 1 {
                         CompletionDocumentation::SingleLine(value.into())
                     } else {
@@ -16928,7 +16928,7 @@ impl From<lsp::Documentation> for CompletionDocumentation {
                     }
                 }
 
-                lsp::MarkupKind::Markdown => {
+                language::lsp::MarkupKind::Markdown => {
                     CompletionDocumentation::MultiLineMarkdown(value.into())
                 }
             },
@@ -17061,7 +17061,7 @@ pub fn language_server_settings_for<'a>(
 
 pub struct LocalLspAdapterDelegate {
     lsp_store: WeakEntity<LspStore>,
-    worktree: worktree::Snapshot,
+    worktree: crate::worktree::Snapshot,
     fs: Arc<dyn Fs>,
     http_client: Arc<dyn HttpClient>,
     background_executor: BackgroundExecutor,
@@ -17357,8 +17357,8 @@ pub(crate) fn collapse_newlines(text: &str, separator: &str) -> String {
 /// of the document it was published for into that document's coordinates so that they
 /// are converted and followed like the diagnostic's own range.
 fn related_information_from_lsp(
-    diagnostic: &lsp::Diagnostic,
-    document_uri: &lsp::Uri,
+    diagnostic: &language::lsp::Diagnostic,
+    document_uri: &language::lsp::Uri,
 ) -> Option<Arc<[RelatedInformation<Unclipped<PointUtf16>>]>> {
     let infos = diagnostic.related_information.as_ref()?;
     if infos.is_empty() {
@@ -17389,12 +17389,12 @@ fn did_save_include_text_for_buffer(
     cx: &App,
 ) -> Option<bool> {
     fn save_options(
-        capabilities: &lsp::ServerCapabilities,
-    ) -> Option<&lsp::TextDocumentSyncSaveOptions> {
+        capabilities: &language::lsp::ServerCapabilities,
+    ) -> Option<&language::lsp::TextDocumentSyncSaveOptions> {
         match capabilities.text_document_sync.as_ref()? {
-            lsp::TextDocumentSyncCapability::Options(options) => options.save.as_ref(),
+            language::lsp::TextDocumentSyncCapability::Options(options) => options.save.as_ref(),
             // We do not have any save info. Kind affects didChange only.
-            lsp::TextDocumentSyncCapability::Kind(_) => None,
+            language::lsp::TextDocumentSyncCapability::Kind(_) => None,
         }
     }
 
@@ -17429,11 +17429,11 @@ fn did_save_include_text_for_buffer(
     };
     match save_options {
         // Server wants didSave but didn't specify includeText.
-        lsp::TextDocumentSyncSaveOptions::Supported(true) => Some(false),
+        language::lsp::TextDocumentSyncSaveOptions::Supported(true) => Some(false),
         // Server doesn't want didSave at all.
-        lsp::TextDocumentSyncSaveOptions::Supported(false) => None,
+        language::lsp::TextDocumentSyncSaveOptions::Supported(false) => None,
         // Server provided SaveOptions.
-        lsp::TextDocumentSyncSaveOptions::SaveOptions(save_options) => {
+        language::lsp::TextDocumentSyncSaveOptions::SaveOptions(save_options) => {
             Some(save_options.include_text.unwrap_or(false))
         }
     }
@@ -17445,7 +17445,7 @@ fn text_document_sync_kind_for_buffer(
     adapter: &CachedLspAdapter,
     server: &LanguageServer,
     cx: &App,
-) -> Option<lsp::TextDocumentSyncKind> {
+) -> Option<language::lsp::TextDocumentSyncKind> {
     // Later registrations take precedence over earlier ones and the static options, so
     // searching from the latest one stops at the first registration selecting the buffer.
     text_document_capabilities_for_buffer(
@@ -17463,8 +17463,8 @@ fn text_document_sync_kind_for_buffer(
             .text_document_sync
             .as_ref()?
         {
-            lsp::TextDocumentSyncCapability::Kind(kind) => Some(*kind),
-            lsp::TextDocumentSyncCapability::Options(options) => options.change,
+            language::lsp::TextDocumentSyncCapability::Kind(kind) => Some(*kind),
+            language::lsp::TextDocumentSyncCapability::Options(options) => options.change,
         }
     })
 }
@@ -17811,21 +17811,21 @@ mod tests {
             buffer_version: snapshot.version().clone(),
         });
         for (edit, position, start) in [
-            (None, lsp::Position::new(0, 3), lsp::Position::new(0, 1)),
+            (None, language::lsp::Position::new(0, 3), language::lsp::Position::new(0, 1)),
             (
                 Some((0..0, "é")),
-                lsp::Position::new(0, 4),
-                lsp::Position::new(0, 2),
+                language::lsp::Position::new(0, 4),
+                language::lsp::Position::new(0, 2),
             ),
             (
                 Some((0..0, "\n")),
-                lsp::Position::new(1, 4),
-                lsp::Position::new(1, 2),
+                language::lsp::Position::new(1, 4),
+                language::lsp::Position::new(1, 2),
             ),
             (
                 Some((4..8, "")),
-                lsp::Position::new(1, 2),
-                lsp::Position::new(1, 2),
+                language::lsp::Position::new(1, 2),
+                language::lsp::Position::new(1, 2),
             ),
         ] {
             if let Some(edit) = edit {
@@ -17837,8 +17837,8 @@ mod tests {
             assert_eq!(converted.position, position);
             assert_eq!(
                 converted.text_edits,
-                Some(vec![lsp::TextEdit {
-                    range: lsp::Range::new(start, position),
+                Some(vec![language::lsp::TextEdit {
+                    range: language::lsp::Range::new(start, position),
                     new_text: "z".to_string(),
                 }])
             );
@@ -17866,14 +17866,14 @@ mod tests {
         let mut fake_servers = languages.register_fake_lsp(
             "Rust",
             language::FakeLspAdapter {
-                capabilities: lsp::ServerCapabilities {
-                    inlay_hint_provider: Some(lsp::OneOf::Left(true)),
-                    ..lsp::ServerCapabilities::default()
+                capabilities: language::lsp::ServerCapabilities {
+                    inlay_hint_provider: Some(language::lsp::OneOf::Left(true)),
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 initializer: Some(Box::new(move |fake_server| {
                     let request_sender = request_sender.clone();
                     let response_receiver = response_receiver.clone();
-                    fake_server.set_request_handler::<lsp::request::InlayHintRequest, _, _>(
+                    fake_server.set_request_handler::<language::lsp::request::InlayHintRequest, _, _>(
                         move |_, _| {
                             let request_sender = request_sender.clone();
                             let response_receiver = response_receiver.clone();
@@ -17882,15 +17882,15 @@ mod tests {
                                 response_receiver.recv().await?;
                                 Ok(Some(
                                     [
-                                        (0, 2, lsp::InlayHintKind::TYPE),
-                                        (0, 3, lsp::InlayHintKind::PARAMETER),
-                                        (1, 5, lsp::InlayHintKind::TYPE),
-                                        (1, 12, lsp::InlayHintKind::TYPE),
+                                        (0, 2, language::lsp::InlayHintKind::TYPE),
+                                        (0, 3, language::lsp::InlayHintKind::PARAMETER),
+                                        (1, 5, language::lsp::InlayHintKind::TYPE),
+                                        (1, 12, language::lsp::InlayHintKind::TYPE),
                                     ]
                                     .into_iter()
-                                    .map(|(row, column, kind)| lsp::InlayHint {
-                                        position: lsp::Position::new(row, column),
-                                        label: lsp::InlayHintLabel::String("hint".to_owned()),
+                                    .map(|(row, column, kind)| language::lsp::InlayHint {
+                                        position: language::lsp::Position::new(row, column),
+                                        label: language::lsp::InlayHintLabel::String("hint".to_owned()),
                                         kind: Some(kind),
                                         text_edits: None,
                                         tooltip: None,
@@ -18006,28 +18006,28 @@ mod tests {
                 collections::IndexMap::from_iter([(
                     "file-completion".to_string(),
                     dynamic_registration::DynamicTextDocumentRegistration {
-                        document_selector: Some(compiled_selector(vec![lsp::DocumentFilter {
+                        document_selector: Some(compiled_selector(vec![language::lsp::DocumentFilter {
                             language: Some("rust".to_string()),
                             scheme: Some("file".to_string()),
                             pattern: None,
                         }])),
-                        server_capabilities: lsp::ServerCapabilities {
-                            completion_provider: Some(lsp::CompletionOptions {
+                        server_capabilities: language::lsp::ServerCapabilities {
+                            completion_provider: Some(language::lsp::CompletionOptions {
                                 trigger_characters: Some(vec![".".to_string()]),
-                                ..lsp::CompletionOptions::default()
+                                ..language::lsp::CompletionOptions::default()
                             }),
-                            ..lsp::ServerCapabilities::default()
+                            ..language::lsp::ServerCapabilities::default()
                         },
                     },
                 )]),
             )]);
-        let server_capabilities = lsp::ServerCapabilities {
-            hover_provider: Some(lsp::HoverProviderCapability::Simple(true)),
-            ..lsp::ServerCapabilities::default()
+        let server_capabilities = language::lsp::ServerCapabilities {
+            hover_provider: Some(language::lsp::HoverProviderCapability::Simple(true)),
+            ..language::lsp::ServerCapabilities::default()
         };
-        let initial_server_capabilities = lsp::ServerCapabilities {
-            definition_provider: Some(lsp::OneOf::Left(true)),
-            ..lsp::ServerCapabilities::default()
+        let initial_server_capabilities = language::lsp::ServerCapabilities {
+            definition_provider: Some(language::lsp::OneOf::Left(true)),
+            ..language::lsp::ServerCapabilities::default()
         };
 
         let envelope = serde_json::to_string(&SyncedServerCapabilities {
@@ -18037,7 +18037,7 @@ mod tests {
         })
         .unwrap();
         let parsed_by_old_peer =
-            serde_json::from_str::<lsp::ServerCapabilities>(&envelope).unwrap();
+            serde_json::from_str::<language::lsp::ServerCapabilities>(&envelope).unwrap();
         assert_eq!(
             parsed_by_old_peer, server_capabilities,
             "peers without the extra field should parse the envelope as plain capabilities",
@@ -18079,7 +18079,7 @@ mod tests {
 
     #[test]
     fn remote_capability_check_skips_registrations_with_non_matching_selectors() {
-        let initial_capabilities = lsp::ServerCapabilities::default();
+        let initial_capabilities = language::lsp::ServerCapabilities::default();
         let merged_capabilities = rename_capabilities();
         let registrations = rename_registrations("python");
         let context = rust_file_context();
@@ -18097,7 +18097,7 @@ mod tests {
 
     #[test]
     fn remote_capability_check_fails_open_without_selector_context() {
-        let initial_capabilities = lsp::ServerCapabilities::default();
+        let initial_capabilities = language::lsp::ServerCapabilities::default();
         let merged_capabilities = rename_capabilities();
         let registrations = rename_registrations("python");
         assert!(
@@ -18114,7 +18114,7 @@ mod tests {
 
     #[test]
     fn remote_capability_check_rejects_when_no_registration_matches() {
-        let initial_capabilities = lsp::ServerCapabilities::default();
+        let initial_capabilities = language::lsp::ServerCapabilities::default();
         let merged_capabilities = rename_capabilities();
         let registrations = collections::IndexMap::default();
         let context = rust_file_context();
@@ -18134,10 +18134,10 @@ mod tests {
         capabilities.server_capabilities.rename_provider.is_some()
     }
 
-    fn rename_capabilities() -> lsp::ServerCapabilities {
-        lsp::ServerCapabilities {
-            rename_provider: Some(lsp::OneOf::Left(true)),
-            ..lsp::ServerCapabilities::default()
+    fn rename_capabilities() -> language::lsp::ServerCapabilities {
+        language::lsp::ServerCapabilities {
+            rename_provider: Some(language::lsp::OneOf::Left(true)),
+            ..language::lsp::ServerCapabilities::default()
         }
     }
 
@@ -18157,15 +18157,15 @@ mod tests {
         }
     }
 
-    fn compiled_selector(document_selector: lsp::DocumentSelector) -> CompiledDocumentSelector {
+    fn compiled_selector(document_selector: language::lsp::DocumentSelector) -> CompiledDocumentSelector {
         CompiledDocumentSelector::new(document_selector).expect("valid document selector")
     }
 
     fn pattern_selector(
         language: Option<&str>,
-        pattern: lsp::GlobPattern,
+        pattern: language::lsp::GlobPattern,
     ) -> Option<CompiledDocumentSelector> {
-        Some(compiled_selector(vec![lsp::DocumentFilter {
+        Some(compiled_selector(vec![language::lsp::DocumentFilter {
             language: language.map(str::to_string),
             scheme: None,
             pattern: Some(pattern),
@@ -18176,7 +18176,7 @@ mod tests {
     fn document_selector_pattern_matches_document_path() {
         let selector = pattern_selector(
             Some("toml"),
-            lsp::GlobPattern::String("**/Project.toml".to_string()),
+            language::lsp::GlobPattern::String("**/Project.toml".to_string()),
         );
         let present = |path: &str| DocumentSelectorPath::present(path, PathStyle::local());
 
@@ -18214,7 +18214,7 @@ mod tests {
     #[test]
     fn document_selector_pattern_wildcard_does_not_cross_separators() {
         let selector =
-            pattern_selector(None, lsp::GlobPattern::String("**/root/*.toml".to_string()));
+            pattern_selector(None, language::lsp::GlobPattern::String("**/root/*.toml".to_string()));
         let context =
             |path: &str| toml_file_context(DocumentSelectorPath::present(path, PathStyle::local()));
 
@@ -18232,8 +18232,8 @@ mod tests {
     fn document_selector_relative_pattern_matches_below_base() {
         let selector = pattern_selector(
             None,
-            lsp::GlobPattern::Relative(lsp::RelativePattern {
-                base_uri: OneOf::Right(lsp::Uri::from_file_path(util::path!("/root")).unwrap()),
+            language::lsp::GlobPattern::Relative(language::lsp::RelativePattern {
+                base_uri: OneOf::Right(language::lsp::Uri::from_file_path(util::path!("/root")).unwrap()),
                 pattern: "sub/*.toml".to_string(),
             }),
         );
@@ -18296,7 +18296,7 @@ mod tests {
         ] {
             let selector = pattern_selector(
                 None,
-                lsp::GlobPattern::Relative(lsp::RelativePattern {
+                language::lsp::GlobPattern::Relative(language::lsp::RelativePattern {
                     base_uri: OneOf::Right(base_uri.parse()?),
                     pattern: pattern.to_string(),
                 }),
@@ -18364,7 +18364,7 @@ mod tests {
                 ("d:/repo/**/Project.toml", false),
             ] {
                 let selector =
-                    pattern_selector(Some("toml"), lsp::GlobPattern::String(pattern.to_string()));
+                    pattern_selector(Some("toml"), language::lsp::GlobPattern::String(pattern.to_string()));
                 assert_eq!(
                     document_selector_matches(selector.as_ref(), &context),
                     expected,
@@ -18378,7 +18378,7 @@ mod tests {
             ] {
                 let selector = pattern_selector(
                     Some("toml"),
-                    lsp::GlobPattern::Relative(lsp::RelativePattern {
+                    language::lsp::GlobPattern::Relative(language::lsp::RelativePattern {
                         base_uri: OneOf::Right(base_uri.parse().expect("valid Windows file URI")),
                         pattern: "sub/*.toml".to_string(),
                     }),
@@ -18399,7 +18399,7 @@ mod tests {
             |path: &str| toml_file_context(DocumentSelectorPath::present(path, PathStyle::Windows));
         let absolute_selector = pattern_selector(
             None,
-            lsp::GlobPattern::String("C:/repo/**/Project.toml".to_string()),
+            language::lsp::GlobPattern::String("C:/repo/**/Project.toml".to_string()),
         );
         assert!(document_selector_matches(
             absolute_selector.as_ref(),
@@ -18412,7 +18412,7 @@ mod tests {
 
         let relative_selector = pattern_selector(
             None,
-            lsp::GlobPattern::Relative(lsp::RelativePattern {
+            language::lsp::GlobPattern::Relative(language::lsp::RelativePattern {
                 base_uri: OneOf::Right("file:///c%3A/repo".parse().unwrap()),
                 pattern: "sub/*.toml".to_string(),
             }),
@@ -18435,7 +18435,7 @@ mod tests {
         ));
         assert!(
             !document_selector_matches(
-                pattern_selector(None, lsp::GlobPattern::String("**/sub/*.toml".to_string()))
+                pattern_selector(None, language::lsp::GlobPattern::String("**/sub/*.toml".to_string()))
                     .as_ref(),
                 &unix_context,
             ),
@@ -18463,7 +18463,7 @@ mod tests {
             ("c:/Équipe/a.rs", r"C:\équipe\a.rs", false),
             ("//server/Share/a.rs", r"\\server\share\a.rs", false),
         ] {
-            let selector = pattern_selector(None, lsp::GlobPattern::String(pattern.to_string()));
+            let selector = pattern_selector(None, language::lsp::GlobPattern::String(pattern.to_string()));
             let context =
                 toml_file_context(DocumentSelectorPath::present(path, PathStyle::Windows));
             assert_eq!(
@@ -18507,7 +18507,7 @@ mod tests {
         ] {
             let selector = pattern_selector(
                 None,
-                lsp::GlobPattern::Relative(lsp::RelativePattern {
+                language::lsp::GlobPattern::Relative(language::lsp::RelativePattern {
                     base_uri: OneOf::Right(base_uri.parse()?),
                     pattern: pattern.to_string(),
                 }),
@@ -18526,7 +18526,7 @@ mod tests {
     #[test]
     fn document_selector_patterns_preserve_unix_case() -> Result<()> {
         for pattern in ["/C:/repo/a.rs", "/Équipe/a.rs"] {
-            let selector = pattern_selector(None, lsp::GlobPattern::String(pattern.to_string()));
+            let selector = pattern_selector(None, language::lsp::GlobPattern::String(pattern.to_string()));
             let context = toml_file_context(DocumentSelectorPath::present(
                 &pattern.to_lowercase(),
                 PathStyle::Unix,
@@ -18542,7 +18542,7 @@ mod tests {
         ] {
             let selector = pattern_selector(
                 None,
-                lsp::GlobPattern::Relative(lsp::RelativePattern {
+                language::lsp::GlobPattern::Relative(language::lsp::RelativePattern {
                     base_uri: OneOf::Right(base_uri.parse()?),
                     pattern: "a.rs".to_string(),
                 }),
@@ -18736,7 +18736,7 @@ mod tests {
     #[test]
     fn document_filter_pattern_matches_characters() {
         let matches = |pattern: &str, path: &str| {
-            DocumentFilterPattern::new(&lsp::GlobPattern::String(pattern.to_string()))
+            DocumentFilterPattern::new(&language::lsp::GlobPattern::String(pattern.to_string()))
                 .expect("valid pattern")
                 .matches(path, PathStyle::Unix)
         };
@@ -18781,7 +18781,7 @@ mod tests {
             "**/[0--].rs",
         ] {
             assert!(
-                DocumentFilterPattern::new(&lsp::GlobPattern::String(invalid_pattern.to_string()))
+                DocumentFilterPattern::new(&language::lsp::GlobPattern::String(invalid_pattern.to_string()))
                     .is_err(),
                 "expected {invalid_pattern:?} to be rejected",
             );
@@ -18794,7 +18794,7 @@ mod tests {
         collections::IndexMap::from_iter([(
             "rename-registration".to_string(),
             dynamic_registration::DynamicTextDocumentRegistration {
-                document_selector: Some(compiled_selector(vec![lsp::DocumentFilter {
+                document_selector: Some(compiled_selector(vec![language::lsp::DocumentFilter {
                     language: Some(language.to_string()),
                     scheme: Some("file".to_string()),
                     pattern: None,
@@ -18819,7 +18819,7 @@ mod tests {
             &server_cancellation(None).context("pulling diagnostics")
         ));
         assert!(!lsp_pull_cancelled_with_retrigger(&anyhow::Error::new(
-            lsp::ResponseError::new(lsp::ResponseErrorCode::RequestFailed, "request failed")
+            language::lsp::ResponseError::new(language::lsp::ResponseErrorCode::RequestFailed, "request failed")
         )));
         assert!(!lsp_pull_cancelled_with_retrigger(&anyhow::anyhow!(
             "server cancelled the request"
@@ -18830,13 +18830,13 @@ mod tests {
     fn should_log_lsp_response_error_suppresses_denied_requests() {
         assert!(!should_log_lsp_response_error(&server_cancellation(None)));
         assert!(!should_log_lsp_response_error(&anyhow::Error::new(
-            lsp::ResponseError::new(
-                lsp::ResponseErrorCode::ContentModified,
+            language::lsp::ResponseError::new(
+                language::lsp::ResponseErrorCode::ContentModified,
                 "content changed meanwhile",
             )
         )));
         assert!(should_log_lsp_response_error(&anyhow::Error::new(
-            lsp::ResponseError::new(lsp::ResponseErrorCode::RequestFailed, "request failed")
+            language::lsp::ResponseError::new(language::lsp::ResponseErrorCode::RequestFailed, "request failed")
         )));
         assert!(should_log_lsp_response_error(&anyhow::anyhow!(
             "something else entirely"
@@ -18844,7 +18844,7 @@ mod tests {
     }
 
     fn server_cancellation(data: Option<serde_json::Value>) -> anyhow::Error {
-        let mut response_error = lsp::ResponseError::server_cancelled();
+        let mut response_error = language::lsp::ResponseError::server_cancelled();
         response_error.data = data;
         anyhow::Error::new(response_error)
     }

@@ -9,7 +9,7 @@ use futures::future::{Shared, join_all};
 use gpui::{AppContext as _, AsyncApp, Context, Entity, SharedString, Task};
 use itertools::Itertools;
 use language::Buffer;
-use lsp::LanguageServerId;
+use language::lsp::LanguageServerId;
 use rpc::{TypedEnvelope, proto};
 use settings::Settings as _;
 use text::Anchor;

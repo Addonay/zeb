@@ -1,1 +1,1 @@
-pub use syntax_theme::SyntaxTheme;
+pub use crate::syntax_theme::SyntaxTheme;

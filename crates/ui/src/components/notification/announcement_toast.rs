@@ -1,5 +1,5 @@
 use crate::{ListBulletItem, prelude::*};
-use component::{Component, ComponentScope, example_group, single_example};
+use crate::component::{Component, ComponentScope, example_group, single_example};
 use gpui::{AnyElement, ClickEvent, IntoElement, ParentElement, SharedString};
 use smallvec::SmallVec;
 

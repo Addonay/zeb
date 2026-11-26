@@ -95,16 +95,16 @@ fn main() {
 #[cfg(target_os = "macos")]
 use {
     anyhow::{Context as _, Result},
-    assets::Assets,
-    editor::display_map::DisplayRow,
-    git_ui::project_diff::ProjectDiff,
+    ui::assets::Assets,
+    workspace::editor::display_map::DisplayRow,
+    workspace::git_ui::project_diff::ProjectDiff,
     gpui::{
         App, AppContext as _, Bounds, Entity, KeyBinding, Modifiers, VisualTestAppContext,
         WindowBounds, WindowHandle, WindowOptions, point, px, size,
     },
     image::RgbaImage,
     project::Project,
-    project_panel::ProjectPanel,
+    workspace::project_panel::ProjectPanel,
     settings::Settings as _,
     std::{
         any::Any,
@@ -114,7 +114,7 @@ use {
     },
     util::ResultExt as _,
     workspace::{AppState, MultiWorkspace, Workspace},
-    zed_actions::OpenSettingsAt,
+    language::zed_actions::OpenSettingsAt,
 };
 
 // All macOS-specific constants grouped together
@@ -170,35 +170,35 @@ fn run_visual_tests(project_path: PathBuf, update_baseline: bool) -> Result<()> 
     // Initialize all Zed subsystems
     cx.update(|cx| {
         gpui::gpui_tokio::init(cx);
-        theme_settings::init(theme::LoadThemes::JustBase, cx);
+        theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         workspace::init(app_state.clone(), cx);
         paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
-        picker::command_palette::init(cx);
-        editor::init(cx);
-        project_panel::title_bar::init(cx);
-        project_panel::init(cx);
-        project_panel::outline_panel::init(cx);
-        project_panel::terminal_view::init(cx);
+        workspace::picker::command_palette::init(cx);
+        workspace::editor::init(cx);
+        workspace::project_panel::title_bar::init(cx);
+        workspace::project_panel::init(cx);
+        workspace::project_panel::outline_panel::init(cx);
+        workspace::project_panel::terminal_view::init(cx);
         crate::image_viewer::init(cx);
-        picker::search::init(cx);
+        workspace::picker::search::init(cx);
         crate::lsp_locations::init(cx);
         cx.set_global(workspace::PaneSearchBarCallbacks {
             setup_search_bar: |languages, toolbar, window, cx| {
-                let search_bar = cx.new(|cx| picker::search::BufferSearchBar::new(languages, window, cx));
+                let search_bar = cx.new(|cx| workspace::picker::search::BufferSearchBar::new(languages, window, cx));
                 toolbar.update(cx, |toolbar, cx| {
                     toolbar.add_item(search_bar, window, cx);
                 });
             },
-            wrap_div_with_search_actions: picker::search::buffer_search::register_pane_search_actions,
+            wrap_div_with_search_actions: workspace::picker::search::buffer_search::register_pane_search_actions,
         });
-        git_ui::init(cx);
-        project_panel::settings_ui::init(cx);
+        workspace::git_ui::init(cx);
+        workspace::project_panel::settings_ui::init(cx);
 
         // Load default keymaps so tooltips can show keybindings like "f9" for ToggleBreakpoint
         // We load a minimal set of editor keybindings needed for visual tests
         cx.bind_keys([KeyBinding::new(
             "f9",
-            editor::actions::ToggleBreakpoint,
+            workspace::editor::actions::ToggleBreakpoint,
             Some("Editor"),
         )]);
     });
@@ -797,8 +797,8 @@ cargo run
 #[cfg(target_os = "macos")]
 fn init_app_state(cx: &mut App) -> Arc<AppState> {
     use fs::Fs;
-    use node_runtime::NodeRuntime;
-    use session::Session;
+    use project::node_runtime::NodeRuntime;
+    use workspace::session::Session;
     use settings::SettingsStore;
 
     if !cx.has_global::<SettingsStore>() {
@@ -815,12 +815,12 @@ fn init_app_state(cx: &mut App) -> Arc<AppState> {
     ));
     let clock = Arc::new(text::clock::FakeSystemClock::new());
     let http_client = http_client::FakeHttpClient::with_404_response();
-    let client = client::Client::new(clock, http_client, cx);
-    let session = cx.new(|cx| session::AppSession::new(Session::test(), cx));
-    let user_store = cx.new(|cx| client::UserStore::new(client.clone(), cx));
+    let client = project::client::Client::new(clock, http_client, cx);
+    let session = cx.new(|cx| workspace::session::AppSession::new(Session::test(), cx));
+    let user_store = cx.new(|cx| project::client::UserStore::new(client.clone(), cx));
     let workspace_store = cx.new(|cx| workspace::WorkspaceStore::new(client.clone(), cx));
 
-    theme_settings::init(theme::LoadThemes::JustBase, cx);
+    theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
 
     let app_state = Arc::new(AppState {
         client,
@@ -1360,7 +1360,7 @@ import { AiPaneTabContext } from 'context';
     regular_window
         .update(cx, |workspace, window, cx| {
             // Get the first editor from the workspace
-            let editors: Vec<_> = workspace.items_of_type::<editor::Editor>(cx).collect();
+            let editors: Vec<_> = workspace.items_of_type::<workspace::editor::Editor>(cx).collect();
             if let Some(editor) = editors.into_iter().next() {
                 editor.update(cx, |editor, cx| {
                     editor.show_diff_review_overlay(DisplayRow(1)..DisplayRow(1), window, cx);
@@ -1394,12 +1394,12 @@ import { AiPaneTabContext } from 'context';
     // First, get the prompt editor from the overlay and type some text
     regular_window
         .update(cx, |workspace, window, cx| {
-            let editors: Vec<_> = workspace.items_of_type::<editor::Editor>(cx).collect();
+            let editors: Vec<_> = workspace.items_of_type::<workspace::editor::Editor>(cx).collect();
             if let Some(editor) = editors.into_iter().next() {
                 editor.update(cx, |editor, cx| {
                     // Get the prompt editor from the overlay and insert text
                     if let Some(prompt_editor) = editor.diff_review_prompt_editor().cloned() {
-                        prompt_editor.update(cx, |prompt_editor: &mut editor::Editor, cx| {
+                        prompt_editor.update(cx, |prompt_editor: &mut workspace::editor::Editor, cx| {
                             prompt_editor.insert(
                                 "This change needs better error handling",
                                 window,
@@ -1436,7 +1436,7 @@ import { AiPaneTabContext } from 'context';
     // Test 6: Submit a comment to store it locally
     regular_window
         .update(cx, |workspace, window, cx| {
-            let editors: Vec<_> = workspace.items_of_type::<editor::Editor>(cx).collect();
+            let editors: Vec<_> = workspace.items_of_type::<workspace::editor::Editor>(cx).collect();
             if let Some(editor) = editors.into_iter().next() {
                 editor.update(cx, |editor, cx| {
                     // Submit the comment that was typed in test 5
@@ -1470,7 +1470,7 @@ import { AiPaneTabContext } from 'context';
     // Test 7: Add more comments to show multiple comments expanded
     regular_window
         .update(cx, |workspace, window, cx| {
-            let editors: Vec<_> = workspace.items_of_type::<editor::Editor>(cx).collect();
+            let editors: Vec<_> = workspace.items_of_type::<workspace::editor::Editor>(cx).collect();
             if let Some(editor) = editors.into_iter().next() {
                 editor.update(cx, |editor, cx| {
                     // Add second comment
@@ -1517,7 +1517,7 @@ import { AiPaneTabContext } from 'context';
     // Test 8: Collapse the comments section
     regular_window
         .update(cx, |workspace, _window, cx| {
-            let editors: Vec<_> = workspace.items_of_type::<editor::Editor>(cx).collect();
+            let editors: Vec<_> = workspace.items_of_type::<workspace::editor::Editor>(cx).collect();
             if let Some(editor) = editors.into_iter().next() {
                 editor.update(cx, |editor, cx| {
                     // Toggle collapse using the public method

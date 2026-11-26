@@ -6,7 +6,7 @@ use serde_json::json;
 use settings::SettingsLocation;
 use std::path::Path;
 use std::sync::Arc;
-use task::{ResolvedTask, TaskId};
+use language::task::{ResolvedTask, TaskId};
 use util::rel_path::rel_path;
 
 use project::task_store::{TaskSettingsLocation, TaskStore};
@@ -17,8 +17,8 @@ use test_inventory::*;
 mod test_inventory {
     use gpui::{AppContext as _, Entity, Task, TestAppContext};
     use itertools::Itertools;
-    use task::TaskContext;
-    use worktree::WorktreeId;
+    use language::task::TaskContext;
+    use crate::worktree::WorktreeId;
 
     use crate::Inventory;
 

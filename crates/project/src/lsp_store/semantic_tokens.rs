@@ -10,7 +10,7 @@ use futures::{
 };
 use gpui::{App, AppContext, AsyncApp, Context, Entity, ReadGlobal as _, SharedString, Task};
 use language::{Buffer, LanguageName, language_settings::all_language_settings};
-use lsp::LanguageServerId;
+use language::lsp::LanguageServerId;
 use rpc::{TypedEnvelope, proto};
 use settings::{
     DefaultSemanticTokenRules, SemanticTokenRule, SemanticTokenRules, Settings as _, SettingsStore,
@@ -36,7 +36,7 @@ use crate::{
 type StylizerKey = (LanguageServerId, Option<LanguageName>);
 
 pub(super) struct SemanticTokenConfig {
-    stylizers: HashMap<StylizerKey, (lsp::SemanticTokensLegend, SemanticTokenStylizer)>,
+    stylizers: HashMap<StylizerKey, (language::lsp::SemanticTokensLegend, SemanticTokenStylizer)>,
     rules: SemanticTokenRules,
     global_mode: settings::SemanticTokens,
 }
@@ -539,7 +539,7 @@ impl LspStore {
         &self,
         server_id: LanguageServerId,
         language: Option<&LanguageName>,
-    ) -> Option<&lsp::SemanticTokensLegend> {
+    ) -> Option<&language::lsp::SemanticTokensLegend> {
         if let Some(local) = self.as_local()
             && let Some(language) = language
             && let Some(LanguageServerState::Running { adapter, .. }) =
@@ -622,11 +622,11 @@ impl LspStore {
 }
 
 fn semantic_tokens_provider_legend(
-    provider: &lsp::SemanticTokensServerCapabilities,
-) -> &lsp::SemanticTokensLegend {
+    provider: &language::lsp::SemanticTokensServerCapabilities,
+) -> &language::lsp::SemanticTokensLegend {
     match provider {
-        lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(options) => &options.legend,
-        lsp::SemanticTokensServerCapabilities::SemanticTokensRegistrationOptions(options) => {
+        language::lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(options) => &options.legend,
+        language::lsp::SemanticTokensServerCapabilities::SemanticTokensRegistrationOptions(options) => {
             &options.semantic_tokens_options.legend
         }
     }
@@ -663,7 +663,7 @@ pub struct SemanticTokenStylizer {
 impl SemanticTokenStylizer {
     pub fn new(
         server_id: LanguageServerId,
-        legend: &lsp::SemanticTokensLegend,
+        legend: &language::lsp::SemanticTokensLegend,
         language_rules: Option<&SemanticTokenRules>,
         cx: &App,
     ) -> Self {
@@ -851,7 +851,7 @@ impl SemanticTokensData {
 /// Semantic tokens later in the list will override earlier ones in case of overlap.
 #[derive(Default, Debug, Clone)]
 pub(super) struct RawSemanticTokens {
-    pub servers: HashMap<lsp::LanguageServerId, Arc<ServerSemanticTokens>>,
+    pub servers: HashMap<language::lsp::LanguageServerId, Arc<ServerSemanticTokens>>,
 }
 
 /// All the semantic tokens for a buffer, from a single language server.
@@ -956,7 +956,7 @@ impl Iterator for SemanticTokensIter<'_> {
 mod tests {
     use super::*;
     use crate::lsp_command::SemanticTokensEdit;
-    use lsp::SEMANTIC_TOKEN_MODIFIERS;
+    use language::lsp::SEMANTIC_TOKEN_MODIFIERS;
 
     fn modifier_names(bits: u32) -> String {
         if bits == 0 {

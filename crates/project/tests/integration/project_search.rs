@@ -10,7 +10,7 @@ use util::{
     paths::{PathMatcher, PathStyle},
     rel_path::RelPath,
 };
-use worktree::{Entry, EntryKind, WorktreeSettings};
+use crate::worktree::{Entry, EntryKind, WorktreeSettings};
 
 #[gpui::test]
 async fn test_path_inclusion_matcher(cx: &mut gpui::TestAppContext) {

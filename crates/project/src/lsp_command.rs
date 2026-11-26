@@ -10,7 +10,7 @@ use crate::{
 };
 use anyhow::{Context as _, Result};
 use async_trait::async_trait;
-use client::proto::{self, PeerId};
+use crate::client::proto::{self, PeerId};
 use text::clock::Global;
 use collections::HashMap;
 use gpui::{App, AsyncApp, Entity, SharedString, Task, TaskExt, prelude::FluentBuilder};
@@ -25,7 +25,7 @@ use language::{
     },
     range_from_lsp, range_to_lsp, symbol_kind_to_lsp,
 };
-use lsp::{
+use language::lsp::{
     AdapterServerCapabilities, CodeActionKind, CodeActionOptions, CodeDescription,
     CompletionContext, CompletionListItemDefaultsEditRange, CompletionTriggerKind,
     DocumentHighlightKind, LanguageServer, LanguageServerId, LinkedEditingRangeServerCapabilities,
@@ -41,7 +41,7 @@ use util::{ResultExt as _, debug_panic};
 
 pub use signature_help::SignatureHelp;
 
-fn code_action_kind_matches(requested: &lsp::CodeActionKind, actual: &lsp::CodeActionKind) -> bool {
+fn code_action_kind_matches(requested: &language::lsp::CodeActionKind, actual: &language::lsp::CodeActionKind) -> bool {
     let requested_str = requested.as_str();
     let actual_str = actual.as_str();
 
@@ -52,26 +52,26 @@ fn code_action_kind_matches(requested: &lsp::CodeActionKind, actual: &lsp::CodeA
             .is_some_and(|suffix| suffix.starts_with('.'))
 }
 
-pub fn lsp_formatting_options(settings: &LanguageSettings) -> lsp::FormattingOptions {
-    lsp::FormattingOptions {
+pub fn lsp_formatting_options(settings: &LanguageSettings) -> language::lsp::FormattingOptions {
+    language::lsp::FormattingOptions {
         tab_size: settings.tab_size.into(),
         insert_spaces: !settings.hard_tabs,
         trim_trailing_whitespace: Some(settings.remove_trailing_whitespace_on_save),
         trim_final_newlines: Some(settings.ensure_final_newline_on_save),
         insert_final_newline: Some(settings.ensure_final_newline_on_save),
-        ..lsp::FormattingOptions::default()
+        ..language::lsp::FormattingOptions::default()
     }
 }
 
-pub fn file_path_to_lsp_url(path: &Path) -> Result<lsp::Uri> {
-    match lsp::Uri::from_file_path(path) {
+pub fn file_path_to_lsp_url(path: &Path) -> Result<language::lsp::Uri> {
+    match language::lsp::Uri::from_file_path(path) {
         Ok(url) => Ok(url),
         Err(()) => anyhow::bail!("Invalid file path provided to LSP request: {path:?}"),
     }
 }
 
-pub(crate) fn make_text_document_identifier(path: &Path) -> Result<lsp::TextDocumentIdentifier> {
-    Ok(lsp::TextDocumentIdentifier {
+pub(crate) fn make_text_document_identifier(path: &Path) -> Result<language::lsp::TextDocumentIdentifier> {
+    Ok(language::lsp::TextDocumentIdentifier {
         uri: file_path_to_lsp_url(path)?,
     })
 }
@@ -79,8 +79,8 @@ pub(crate) fn make_text_document_identifier(path: &Path) -> Result<lsp::TextDocu
 pub(crate) fn make_lsp_text_document_position(
     path: &Path,
     position: PointUtf16,
-) -> Result<lsp::TextDocumentPositionParams> {
-    Ok(lsp::TextDocumentPositionParams {
+) -> Result<language::lsp::TextDocumentPositionParams> {
+    Ok(language::lsp::TextDocumentPositionParams {
         text_document: make_text_document_identifier(path)?,
         position: point_to_lsp(position),
     })
@@ -89,7 +89,7 @@ pub(crate) fn make_lsp_text_document_position(
 #[async_trait(?Send)]
 pub trait LspCommand: 'static + Sized + Send + std::fmt::Debug {
     type Response: 'static + Default + Send + std::fmt::Debug;
-    type LspRequest: 'static + Send + lsp::request::Request;
+    type LspRequest: 'static + Send + language::lsp::request::Request;
     type ProtoRequest: 'static + Send + proto::RequestMessage;
 
     fn display_name(&self) -> &str;
@@ -118,11 +118,11 @@ pub trait LspCommand: 'static + Sized + Send + std::fmt::Debug {
         buffer: &Buffer,
         language_server: &Arc<LanguageServer>,
         cx: &App,
-    ) -> Result<<Self::LspRequest as lsp::request::Request>::Params>;
+    ) -> Result<<Self::LspRequest as language::lsp::request::Request>::Params>;
 
     async fn response_from_lsp(
         self,
-        message: <Self::LspRequest as lsp::request::Request>::Result,
+        message: <Self::LspRequest as language::lsp::request::Request>::Result,
         lsp_store: Entity<LspStore>,
         buffer: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -233,20 +233,20 @@ pub(crate) struct GetHover {
 pub(crate) struct GetCompletions {
     pub position: Anchor,
     pub context: CompletionContext,
-    pub server_id: Option<lsp::LanguageServerId>,
+    pub server_id: Option<language::lsp::LanguageServerId>,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) struct GetCodeActions {
     pub range: Range<Anchor>,
-    pub kinds: Option<Vec<lsp::CodeActionKind>>,
+    pub kinds: Option<Vec<language::lsp::CodeActionKind>>,
 }
 
 #[derive(Debug)]
 pub(crate) struct OnTypeFormatting {
     pub position: PointUtf16,
     pub trigger: String,
-    pub options: lsp::FormattingOptions,
+    pub options: language::lsp::FormattingOptions,
     pub push_to_history: bool,
 }
 
@@ -334,7 +334,7 @@ pub struct CallHierarchyItem {
     pub buffer: Entity<Buffer>,
     pub server_id: LanguageServerId,
     pub name: String,
-    pub kind: lsp::SymbolKind,
+    pub kind: language::lsp::SymbolKind,
     pub detail: Option<String>,
     pub range: Range<Anchor>,
     pub selection_range: Range<Anchor>,
@@ -347,7 +347,7 @@ pub struct PrepareCallHierarchy {
 }
 
 async fn call_hierarchy_item_from_lsp(
-    item: lsp::CallHierarchyItem,
+    item: language::lsp::CallHierarchyItem,
     server_id: LanguageServerId,
     lsp_store: &Entity<LspStore>,
     cx: &mut AsyncApp,
@@ -375,7 +375,7 @@ async fn call_hierarchy_item_from_lsp(
     })
 }
 
-fn anchor_range_from_lsp(range: lsp::Range, buffer: &Buffer) -> Range<Anchor> {
+fn anchor_range_from_lsp(range: language::lsp::Range, buffer: &Buffer) -> Range<Anchor> {
     let range = range_from_lsp(range);
     let start = buffer.clip_point_utf16(range.start, Bias::Left);
     let end = buffer.clip_point_utf16(range.end, Bias::Left);
@@ -386,8 +386,8 @@ fn call_hierarchy_item_to_lsp(
     item: &CallHierarchyItem,
     path: &Path,
     buffer: &Buffer,
-) -> Result<lsp::CallHierarchyItem> {
-    Ok(lsp::CallHierarchyItem {
+) -> Result<language::lsp::CallHierarchyItem> {
+    Ok(language::lsp::CallHierarchyItem {
         name: item.name.clone(),
         kind: item.kind,
         tags: None,
@@ -490,7 +490,7 @@ async fn call_hierarchy_item_from_proto(
 #[async_trait(?Send)]
 impl LspCommand for PrepareCallHierarchy {
     type Response = Vec<CallHierarchyItem>;
-    type LspRequest = lsp::request::CallHierarchyPrepare;
+    type LspRequest = language::lsp::request::CallHierarchyPrepare;
     type ProtoRequest = proto::PrepareCallHierarchy;
 
     fn display_name(&self) -> &str {
@@ -503,8 +503,8 @@ impl LspCommand for PrepareCallHierarchy {
             .call_hierarchy_provider
             .as_ref()
             .is_some_and(|capability| match capability {
-                lsp::CallHierarchyServerCapability::Simple(supported) => *supported,
-                lsp::CallHierarchyServerCapability::Options(_) => true,
+                language::lsp::CallHierarchyServerCapability::Simple(supported) => *supported,
+                language::lsp::CallHierarchyServerCapability::Options(_) => true,
             })
     }
 
@@ -514,16 +514,16 @@ impl LspCommand for PrepareCallHierarchy {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::CallHierarchyPrepareParams> {
-        Ok(lsp::CallHierarchyPrepareParams {
+    ) -> Result<language::lsp::CallHierarchyPrepareParams> {
+        Ok(language::lsp::CallHierarchyPrepareParams {
             text_document_position_params: make_lsp_text_document_position(path, self.position)?,
-            work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+            work_done_progress_params: language::lsp::WorkDoneProgressParams::default(),
         })
     }
 
     async fn response_from_lsp(
         self,
-        message: Option<Vec<lsp::CallHierarchyItem>>,
+        message: Option<Vec<language::lsp::CallHierarchyItem>>,
         lsp_store: Entity<LspStore>,
         _buffer: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -666,7 +666,7 @@ async fn location_from_proto(
 #[async_trait(?Send)]
 impl LspCommand for GetIncomingCalls {
     type Response = Vec<IncomingCall>;
-    type LspRequest = lsp::request::CallHierarchyIncomingCalls;
+    type LspRequest = language::lsp::request::CallHierarchyIncomingCalls;
     type ProtoRequest = proto::GetIncomingCalls;
 
     fn display_name(&self) -> &str {
@@ -685,17 +685,17 @@ impl LspCommand for GetIncomingCalls {
         buffer: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::CallHierarchyIncomingCallsParams> {
-        Ok(lsp::CallHierarchyIncomingCallsParams {
+    ) -> Result<language::lsp::CallHierarchyIncomingCallsParams> {
+        Ok(language::lsp::CallHierarchyIncomingCallsParams {
             item: call_hierarchy_item_to_lsp(&self.item, path, buffer)?,
-            work_done_progress_params: lsp::WorkDoneProgressParams::default(),
-            partial_result_params: lsp::PartialResultParams::default(),
+            work_done_progress_params: language::lsp::WorkDoneProgressParams::default(),
+            partial_result_params: language::lsp::PartialResultParams::default(),
         })
     }
 
     async fn response_from_lsp(
         self,
-        message: Option<Vec<lsp::CallHierarchyIncomingCall>>,
+        message: Option<Vec<language::lsp::CallHierarchyIncomingCall>>,
         lsp_store: Entity<LspStore>,
         _buffer: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -808,7 +808,7 @@ pub struct GetOutgoingCalls {
 #[async_trait(?Send)]
 impl LspCommand for GetOutgoingCalls {
     type Response = Vec<OutgoingCall>;
-    type LspRequest = lsp::request::CallHierarchyOutgoingCalls;
+    type LspRequest = language::lsp::request::CallHierarchyOutgoingCalls;
     type ProtoRequest = proto::GetOutgoingCalls;
 
     fn display_name(&self) -> &str {
@@ -827,17 +827,17 @@ impl LspCommand for GetOutgoingCalls {
         buffer: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::CallHierarchyOutgoingCallsParams> {
-        Ok(lsp::CallHierarchyOutgoingCallsParams {
+    ) -> Result<language::lsp::CallHierarchyOutgoingCallsParams> {
+        Ok(language::lsp::CallHierarchyOutgoingCallsParams {
             item: call_hierarchy_item_to_lsp(&self.item, path, buffer)?,
-            work_done_progress_params: lsp::WorkDoneProgressParams::default(),
-            partial_result_params: lsp::PartialResultParams::default(),
+            work_done_progress_params: language::lsp::WorkDoneProgressParams::default(),
+            partial_result_params: language::lsp::PartialResultParams::default(),
         })
     }
 
     async fn response_from_lsp(
         self,
-        message: Option<Vec<lsp::CallHierarchyOutgoingCall>>,
+        message: Option<Vec<language::lsp::CallHierarchyOutgoingCall>>,
         lsp_store: Entity<LspStore>,
         buffer: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -941,7 +941,7 @@ impl LspCommand for GetOutgoingCalls {
 #[async_trait(?Send)]
 impl LspCommand for PrepareRename {
     type Response = PrepareRenameResponse;
-    type LspRequest = lsp::request::PrepareRenameRequest;
+    type LspRequest = language::lsp::request::PrepareRenameRequest;
     type ProtoRequest = proto::PrepareRename;
 
     fn display_name(&self) -> &str {
@@ -969,7 +969,7 @@ impl LspCommand for PrepareRename {
         (!applicable_capabilities.any(|capabilities| {
             matches!(
                 capabilities.server_capabilities.rename_provider.as_ref(),
-                Some(lsp::OneOf::Right(RenameOptions {
+                Some(language::lsp::OneOf::Right(RenameOptions {
                     prepare_provider: Some(true),
                     ..
                 }))
@@ -984,21 +984,21 @@ impl LspCommand for PrepareRename {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::TextDocumentPositionParams> {
+    ) -> Result<language::lsp::TextDocumentPositionParams> {
         make_lsp_text_document_position(path, self.position)
     }
 
     async fn response_from_lsp(
         self,
-        message: Option<lsp::PrepareRenameResponse>,
+        message: Option<language::lsp::PrepareRenameResponse>,
         _: Entity<LspStore>,
         buffer: Entity<Buffer>,
         server_id: LanguageServerId,
         cx: AsyncApp,
     ) -> Result<PrepareRenameResponse> {
         buffer.read_with(&cx, |buffer, _| match message {
-            Some(lsp::PrepareRenameResponse::Range(range))
-            | Some(lsp::PrepareRenameResponse::RangeWithPlaceholder { range, .. }) => {
+            Some(language::lsp::PrepareRenameResponse::Range(range))
+            | Some(language::lsp::PrepareRenameResponse::RangeWithPlaceholder { range, .. }) => {
                 let Range { start, end } = range_from_lsp(range);
                 if buffer.clip_point_utf16(start, Bias::Left) == start.0
                     && buffer.clip_point_utf16(end, Bias::Left) == end.0
@@ -1011,7 +1011,7 @@ impl LspCommand for PrepareRename {
                     Ok(PrepareRenameResponse::InvalidPosition)
                 }
             }
-            Some(lsp::PrepareRenameResponse::DefaultBehavior { .. }) => {
+            Some(language::lsp::PrepareRenameResponse::DefaultBehavior { .. }) => {
                 let snapshot = buffer.snapshot();
                 let (range, _) = snapshot.surrounding_word(self.position, None);
                 let range = snapshot.anchor_after(range.start)..snapshot.anchor_before(range.end);
@@ -1137,7 +1137,7 @@ impl LspCommand for PrepareRename {
 #[async_trait(?Send)]
 impl LspCommand for PerformRename {
     type Response = ProjectTransaction;
-    type LspRequest = lsp::request::Rename;
+    type LspRequest = language::lsp::request::Rename;
     type ProtoRequest = proto::PerformRename;
 
     fn display_name(&self) -> &str {
@@ -1161,8 +1161,8 @@ impl LspCommand for PerformRename {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::RenameParams> {
-        Ok(lsp::RenameParams {
+    ) -> Result<language::lsp::RenameParams> {
+        Ok(language::lsp::RenameParams {
             text_document_position: make_lsp_text_document_position(path, self.position)?,
             new_name: self.new_name.clone(),
             work_done_progress_params: Default::default(),
@@ -1171,7 +1171,7 @@ impl LspCommand for PerformRename {
 
     async fn response_from_lsp(
         self,
-        message: Option<lsp::WorkspaceEdit>,
+        message: Option<language::lsp::WorkspaceEdit>,
         lsp_store: Entity<LspStore>,
         buffer: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -1282,7 +1282,7 @@ impl LspCommand for PerformRename {
 #[async_trait(?Send)]
 impl LspCommand for GetDefinitions {
     type Response = Vec<LocationLink>;
-    type LspRequest = lsp::request::GotoDefinition;
+    type LspRequest = language::lsp::request::GotoDefinition;
     type ProtoRequest = proto::GetDefinition;
 
     fn display_name(&self) -> &str {
@@ -1306,8 +1306,8 @@ impl LspCommand for GetDefinitions {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::GotoDefinitionParams> {
-        Ok(lsp::GotoDefinitionParams {
+    ) -> Result<language::lsp::GotoDefinitionParams> {
+        Ok(language::lsp::GotoDefinitionParams {
             text_document_position_params: make_lsp_text_document_position(path, self.position)?,
             work_done_progress_params: Default::default(),
             partial_result_params: Default::default(),
@@ -1316,7 +1316,7 @@ impl LspCommand for GetDefinitions {
 
     async fn response_from_lsp(
         self,
-        message: Option<lsp::GotoDefinitionResponse>,
+        message: Option<language::lsp::GotoDefinitionResponse>,
         lsp_store: Entity<LspStore>,
         buffer: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -1385,7 +1385,7 @@ impl LspCommand for GetDefinitions {
 #[async_trait(?Send)]
 impl LspCommand for GetEditPredictionDefinitions {
     type Response = Vec<EditPredictionDefinition>;
-    type LspRequest = lsp::request::GotoDefinition;
+    type LspRequest = language::lsp::request::GotoDefinition;
     type ProtoRequest = proto::GetEditPredictionDefinition;
 
     fn display_name(&self) -> &str {
@@ -1409,8 +1409,8 @@ impl LspCommand for GetEditPredictionDefinitions {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::GotoDefinitionParams> {
-        Ok(lsp::GotoDefinitionParams {
+    ) -> Result<language::lsp::GotoDefinitionParams> {
+        Ok(language::lsp::GotoDefinitionParams {
             text_document_position_params: make_lsp_text_document_position(path, self.position)?,
             work_done_progress_params: Default::default(),
             partial_result_params: Default::default(),
@@ -1419,7 +1419,7 @@ impl LspCommand for GetEditPredictionDefinitions {
 
     async fn response_from_lsp(
         self,
-        message: Option<lsp::GotoDefinitionResponse>,
+        message: Option<language::lsp::GotoDefinitionResponse>,
         lsp_store: Entity<LspStore>,
         _: Entity<Buffer>,
         _: LanguageServerId,
@@ -1486,7 +1486,7 @@ impl LspCommand for GetEditPredictionDefinitions {
 #[async_trait(?Send)]
 impl LspCommand for GetDeclarations {
     type Response = Vec<LocationLink>;
-    type LspRequest = lsp::request::GotoDeclaration;
+    type LspRequest = language::lsp::request::GotoDeclaration;
     type ProtoRequest = proto::GetDeclaration;
 
     fn display_name(&self) -> &str {
@@ -1499,9 +1499,9 @@ impl LspCommand for GetDeclarations {
             .declaration_provider
             .as_ref()
             .is_some_and(|capability| match capability {
-                lsp::DeclarationCapability::Simple(supported) => *supported,
-                lsp::DeclarationCapability::RegistrationOptions(..) => true,
-                lsp::DeclarationCapability::Options(..) => true,
+                language::lsp::DeclarationCapability::Simple(supported) => *supported,
+                language::lsp::DeclarationCapability::RegistrationOptions(..) => true,
+                language::lsp::DeclarationCapability::Options(..) => true,
             })
     }
 
@@ -1511,8 +1511,8 @@ impl LspCommand for GetDeclarations {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::GotoDeclarationParams> {
-        Ok(lsp::GotoDeclarationParams {
+    ) -> Result<language::lsp::GotoDeclarationParams> {
+        Ok(language::lsp::GotoDeclarationParams {
             text_document_position_params: make_lsp_text_document_position(path, self.position)?,
             work_done_progress_params: Default::default(),
             partial_result_params: Default::default(),
@@ -1521,7 +1521,7 @@ impl LspCommand for GetDeclarations {
 
     async fn response_from_lsp(
         self,
-        message: Option<lsp::GotoDeclarationResponse>,
+        message: Option<language::lsp::GotoDeclarationResponse>,
         lsp_store: Entity<LspStore>,
         buffer: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -1590,7 +1590,7 @@ impl LspCommand for GetDeclarations {
 #[async_trait(?Send)]
 impl LspCommand for GetImplementations {
     type Response = Vec<LocationLink>;
-    type LspRequest = lsp::request::GotoImplementation;
+    type LspRequest = language::lsp::request::GotoImplementation;
     type ProtoRequest = proto::GetImplementation;
 
     fn display_name(&self) -> &str {
@@ -1603,8 +1603,8 @@ impl LspCommand for GetImplementations {
             .implementation_provider
             .as_ref()
             .is_some_and(|capability| match capability {
-                lsp::ImplementationProviderCapability::Simple(enabled) => *enabled,
-                lsp::ImplementationProviderCapability::Options(_options) => true,
+                language::lsp::ImplementationProviderCapability::Simple(enabled) => *enabled,
+                language::lsp::ImplementationProviderCapability::Options(_options) => true,
             })
     }
 
@@ -1614,8 +1614,8 @@ impl LspCommand for GetImplementations {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::GotoImplementationParams> {
-        Ok(lsp::GotoImplementationParams {
+    ) -> Result<language::lsp::GotoImplementationParams> {
+        Ok(language::lsp::GotoImplementationParams {
             text_document_position_params: make_lsp_text_document_position(path, self.position)?,
             work_done_progress_params: Default::default(),
             partial_result_params: Default::default(),
@@ -1624,7 +1624,7 @@ impl LspCommand for GetImplementations {
 
     async fn response_from_lsp(
         self,
-        message: Option<lsp::GotoImplementationResponse>,
+        message: Option<language::lsp::GotoImplementationResponse>,
         lsp_store: Entity<LspStore>,
         buffer: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -1693,7 +1693,7 @@ impl LspCommand for GetImplementations {
 #[async_trait(?Send)]
 impl LspCommand for GetTypeDefinitions {
     type Response = Vec<LocationLink>;
-    type LspRequest = lsp::request::GotoTypeDefinition;
+    type LspRequest = language::lsp::request::GotoTypeDefinition;
     type ProtoRequest = proto::GetTypeDefinition;
 
     fn display_name(&self) -> &str {
@@ -1703,7 +1703,7 @@ impl LspCommand for GetTypeDefinitions {
     fn check_capabilities(&self, capabilities: AdapterServerCapabilities<'_>) -> bool {
         !matches!(
             &capabilities.server_capabilities.type_definition_provider,
-            None | Some(lsp::TypeDefinitionProviderCapability::Simple(false))
+            None | Some(language::lsp::TypeDefinitionProviderCapability::Simple(false))
         )
     }
 
@@ -1713,8 +1713,8 @@ impl LspCommand for GetTypeDefinitions {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::GotoTypeDefinitionParams> {
-        Ok(lsp::GotoTypeDefinitionParams {
+    ) -> Result<language::lsp::GotoTypeDefinitionParams> {
+        Ok(language::lsp::GotoTypeDefinitionParams {
             text_document_position_params: make_lsp_text_document_position(path, self.position)?,
             work_done_progress_params: Default::default(),
             partial_result_params: Default::default(),
@@ -1723,7 +1723,7 @@ impl LspCommand for GetTypeDefinitions {
 
     async fn response_from_lsp(
         self,
-        message: Option<lsp::GotoTypeDefinitionResponse>,
+        message: Option<language::lsp::GotoTypeDefinitionResponse>,
         project: Entity<LspStore>,
         buffer: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -1792,7 +1792,7 @@ impl LspCommand for GetTypeDefinitions {
 #[async_trait(?Send)]
 impl LspCommand for GetEditPredictionTypeDefinitions {
     type Response = Vec<EditPredictionDefinition>;
-    type LspRequest = lsp::request::GotoTypeDefinition;
+    type LspRequest = language::lsp::request::GotoTypeDefinition;
     type ProtoRequest = proto::GetEditPredictionTypeDefinition;
 
     fn display_name(&self) -> &str {
@@ -1802,7 +1802,7 @@ impl LspCommand for GetEditPredictionTypeDefinitions {
     fn check_capabilities(&self, capabilities: AdapterServerCapabilities<'_>) -> bool {
         !matches!(
             &capabilities.server_capabilities.type_definition_provider,
-            None | Some(lsp::TypeDefinitionProviderCapability::Simple(false))
+            None | Some(language::lsp::TypeDefinitionProviderCapability::Simple(false))
         )
     }
 
@@ -1812,8 +1812,8 @@ impl LspCommand for GetEditPredictionTypeDefinitions {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::GotoTypeDefinitionParams> {
-        Ok(lsp::GotoTypeDefinitionParams {
+    ) -> Result<language::lsp::GotoTypeDefinitionParams> {
+        Ok(language::lsp::GotoTypeDefinitionParams {
             text_document_position_params: make_lsp_text_document_position(path, self.position)?,
             work_done_progress_params: Default::default(),
             partial_result_params: Default::default(),
@@ -1822,7 +1822,7 @@ impl LspCommand for GetEditPredictionTypeDefinitions {
 
     async fn response_from_lsp(
         self,
-        message: Option<lsp::GotoDefinitionResponse>,
+        message: Option<language::lsp::GotoDefinitionResponse>,
         lsp_store: Entity<LspStore>,
         _: Entity<Buffer>,
         _: LanguageServerId,
@@ -1977,7 +1977,7 @@ pub fn location_link_from_proto(
 }
 
 pub async fn location_links_from_lsp(
-    message: Option<lsp::GotoDefinitionResponse>,
+    message: Option<language::lsp::GotoDefinitionResponse>,
     lsp_store: Entity<LspStore>,
     buffer: Entity<Buffer>,
     server_id: LanguageServerId,
@@ -2027,19 +2027,19 @@ pub async fn location_links_from_lsp(
 }
 
 fn definition_locations_from_lsp(
-    message: Option<lsp::GotoDefinitionResponse>,
-) -> Vec<(Option<lsp::Range>, lsp::Uri, lsp::Range)> {
+    message: Option<language::lsp::GotoDefinitionResponse>,
+) -> Vec<(Option<language::lsp::Range>, language::lsp::Uri, language::lsp::Range)> {
     let Some(message) = message else {
         return Vec::new();
     };
 
     let mut locations = Vec::new();
     match message {
-        lsp::GotoDefinitionResponse::Scalar(location) => {
+        language::lsp::GotoDefinitionResponse::Scalar(location) => {
             locations.push((None, location.uri, location.range));
         }
 
-        lsp::GotoDefinitionResponse::Array(locations_from_lsp) => {
+        language::lsp::GotoDefinitionResponse::Array(locations_from_lsp) => {
             locations.extend(
                 locations_from_lsp
                     .into_iter()
@@ -2047,7 +2047,7 @@ fn definition_locations_from_lsp(
             );
         }
 
-        lsp::GotoDefinitionResponse::Link(links) => {
+        language::lsp::GotoDefinitionResponse::Link(links) => {
             locations.extend(links.into_iter().map(|link| {
                 (
                     link.origin_selection_range,
@@ -2061,7 +2061,7 @@ fn definition_locations_from_lsp(
 }
 
 fn edit_prediction_definitions_from_lsp(
-    message: Option<lsp::GotoDefinitionResponse>,
+    message: Option<language::lsp::GotoDefinitionResponse>,
     lsp_store: Entity<LspStore>,
     mut cx: AsyncApp,
 ) -> Result<Vec<EditPredictionDefinition>> {
@@ -2115,7 +2115,7 @@ async fn edit_prediction_position_from_proto(
 }
 
 pub async fn location_link_from_lsp(
-    link: lsp::LocationLink,
+    link: language::lsp::LocationLink,
     lsp_store: &Entity<LspStore>,
     buffer: &Entity<Buffer>,
     server_id: LanguageServerId,
@@ -2249,7 +2249,7 @@ fn edit_prediction_definitions_from_proto(
             let end = definition.end.context("missing definition end")?;
             Ok(EditPredictionDefinition {
                 path: ProjectPath {
-                    worktree_id: worktree::WorktreeId::from_proto(definition.worktree_id),
+                    worktree_id: crate::worktree::WorktreeId::from_proto(definition.worktree_id),
                     path: RelPath::from_unix_str(&definition.path)
                         .context("invalid path")?
                         .into(),
@@ -2264,7 +2264,7 @@ fn edit_prediction_definitions_from_proto(
 #[async_trait(?Send)]
 impl LspCommand for GetReferences {
     type Response = Vec<Location>;
-    type LspRequest = lsp::request::References;
+    type LspRequest = language::lsp::request::References;
     type ProtoRequest = proto::GetReferences;
 
     fn display_name(&self) -> &str {
@@ -2289,12 +2289,12 @@ impl LspCommand for GetReferences {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::ReferenceParams> {
-        Ok(lsp::ReferenceParams {
+    ) -> Result<language::lsp::ReferenceParams> {
+        Ok(language::lsp::ReferenceParams {
             text_document_position: make_lsp_text_document_position(path, self.position)?,
             work_done_progress_params: Default::default(),
             partial_result_params: Default::default(),
-            context: lsp::ReferenceContext {
+            context: language::lsp::ReferenceContext {
                 include_declaration: true,
             },
         })
@@ -2302,7 +2302,7 @@ impl LspCommand for GetReferences {
 
     async fn response_from_lsp(
         self,
-        locations: Option<Vec<lsp::Location>>,
+        locations: Option<Vec<language::lsp::Location>>,
         lsp_store: Entity<LspStore>,
         buffer: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -2442,7 +2442,7 @@ impl LspCommand for GetReferences {
 #[async_trait(?Send)]
 impl LspCommand for GetDocumentHighlights {
     type Response = Vec<DocumentHighlight>;
-    type LspRequest = lsp::request::DocumentHighlightRequest;
+    type LspRequest = language::lsp::request::DocumentHighlightRequest;
     type ProtoRequest = proto::GetDocumentHighlights;
 
     fn display_name(&self) -> &str {
@@ -2466,8 +2466,8 @@ impl LspCommand for GetDocumentHighlights {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::DocumentHighlightParams> {
-        Ok(lsp::DocumentHighlightParams {
+    ) -> Result<language::lsp::DocumentHighlightParams> {
+        Ok(language::lsp::DocumentHighlightParams {
             text_document_position_params: make_lsp_text_document_position(path, self.position)?,
             work_done_progress_params: Default::default(),
             partial_result_params: Default::default(),
@@ -2476,7 +2476,7 @@ impl LspCommand for GetDocumentHighlights {
 
     async fn response_from_lsp(
         self,
-        lsp_highlights: Option<Vec<lsp::DocumentHighlight>>,
+        lsp_highlights: Option<Vec<language::lsp::DocumentHighlight>>,
         _: Entity<LspStore>,
         buffer: Entity<Buffer>,
         _: LanguageServerId,
@@ -2495,7 +2495,7 @@ impl LspCommand for GetDocumentHighlights {
                         range: buffer.anchor_after(start)..buffer.anchor_before(end),
                         kind: lsp_highlight
                             .kind
-                            .unwrap_or(lsp::DocumentHighlightKind::READ),
+                            .unwrap_or(language::lsp::DocumentHighlightKind::READ),
                     }
                 })
                 .collect()
@@ -2598,7 +2598,7 @@ impl LspCommand for GetDocumentHighlights {
 #[async_trait(?Send)]
 impl LspCommand for GetDocumentSymbols {
     type Response = Vec<DocumentSymbol>;
-    type LspRequest = lsp::request::DocumentSymbolRequest;
+    type LspRequest = language::lsp::request::DocumentSymbolRequest;
     type ProtoRequest = proto::GetDocumentSymbols;
 
     fn display_name(&self) -> &str {
@@ -2622,8 +2622,8 @@ impl LspCommand for GetDocumentSymbols {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::DocumentSymbolParams> {
-        Ok(lsp::DocumentSymbolParams {
+    ) -> Result<language::lsp::DocumentSymbolParams> {
+        Ok(language::lsp::DocumentSymbolParams {
             text_document: make_text_document_identifier(path)?,
             work_done_progress_params: Default::default(),
             partial_result_params: Default::default(),
@@ -2632,7 +2632,7 @@ impl LspCommand for GetDocumentSymbols {
 
     async fn response_from_lsp(
         self,
-        lsp_symbols: Option<lsp::DocumentSymbolResponse>,
+        lsp_symbols: Option<language::lsp::DocumentSymbolResponse>,
         _: Entity<LspStore>,
         _: Entity<Buffer>,
         _: LanguageServerId,
@@ -2643,7 +2643,7 @@ impl LspCommand for GetDocumentSymbols {
         };
 
         let symbols = match lsp_symbols {
-            lsp::DocumentSymbolResponse::Flat(symbol_information) => symbol_information
+            language::lsp::DocumentSymbolResponse::Flat(symbol_information) => symbol_information
                 .into_iter()
                 .map(|lsp_symbol| DocumentSymbol {
                     name: lsp_symbol.name,
@@ -2653,8 +2653,8 @@ impl LspCommand for GetDocumentSymbols {
                     children: Vec::new(),
                 })
                 .collect(),
-            lsp::DocumentSymbolResponse::Nested(nested_responses) => {
-                fn convert_symbol(lsp_symbol: lsp::DocumentSymbol) -> DocumentSymbol {
+            language::lsp::DocumentSymbolResponse::Nested(nested_responses) => {
+                fn convert_symbol(lsp_symbol: language::lsp::DocumentSymbol) -> DocumentSymbol {
                     DocumentSymbol {
                         name: lsp_symbol.name,
                         kind: lsp_to_symbol_kind(lsp_symbol.kind),
@@ -2796,7 +2796,7 @@ impl LspCommand for GetDocumentSymbols {
 #[async_trait(?Send)]
 impl LspCommand for GetSignatureHelp {
     type Response = Option<SignatureHelp>;
-    type LspRequest = lsp::SignatureHelpRequest;
+    type LspRequest = language::lsp::SignatureHelpRequest;
     type ProtoRequest = proto::GetSignatureHelp;
 
     fn display_name(&self) -> &str {
@@ -2816,8 +2816,8 @@ impl LspCommand for GetSignatureHelp {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _cx: &App,
-    ) -> Result<lsp::SignatureHelpParams> {
-        Ok(lsp::SignatureHelpParams {
+    ) -> Result<language::lsp::SignatureHelpParams> {
+        Ok(language::lsp::SignatureHelpParams {
             text_document_position_params: make_lsp_text_document_position(path, self.position)?,
             context: None,
             work_done_progress_params: Default::default(),
@@ -2826,7 +2826,7 @@ impl LspCommand for GetSignatureHelp {
 
     async fn response_from_lsp(
         self,
-        message: Option<lsp::SignatureHelp>,
+        message: Option<language::lsp::SignatureHelp>,
         lsp_store: Entity<LspStore>,
         _: Entity<Buffer>,
         id: LanguageServerId,
@@ -2920,7 +2920,7 @@ impl LspCommand for GetSignatureHelp {
 #[async_trait(?Send)]
 impl LspCommand for GetHover {
     type Response = Option<Hover>;
-    type LspRequest = lsp::request::HoverRequest;
+    type LspRequest = language::lsp::request::HoverRequest;
     type ProtoRequest = proto::GetHover;
 
     fn display_name(&self) -> &str {
@@ -2929,8 +2929,8 @@ impl LspCommand for GetHover {
 
     fn check_capabilities(&self, capabilities: AdapterServerCapabilities<'_>) -> bool {
         match capabilities.server_capabilities.hover_provider.as_ref() {
-            Some(lsp::HoverProviderCapability::Simple(enabled)) => *enabled,
-            Some(lsp::HoverProviderCapability::Options(_)) => true,
+            Some(language::lsp::HoverProviderCapability::Simple(enabled)) => *enabled,
+            Some(language::lsp::HoverProviderCapability::Options(_)) => true,
             None => false,
         }
     }
@@ -2941,8 +2941,8 @@ impl LspCommand for GetHover {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::HoverParams> {
-        Ok(lsp::HoverParams {
+    ) -> Result<language::lsp::HoverParams> {
+        Ok(language::lsp::HoverParams {
             text_document_position_params: make_lsp_text_document_position(path, self.position)?,
             work_done_progress_params: Default::default(),
         })
@@ -2950,7 +2950,7 @@ impl LspCommand for GetHover {
 
     async fn response_from_lsp(
         self,
-        message: Option<lsp::Hover>,
+        message: Option<language::lsp::Hover>,
         _: Entity<LspStore>,
         buffer: Entity<Buffer>,
         _: LanguageServerId,
@@ -2972,13 +2972,13 @@ impl LspCommand for GetHover {
             )
         });
 
-        fn hover_blocks_from_marked_string(marked_string: lsp::MarkedString) -> Option<HoverBlock> {
+        fn hover_blocks_from_marked_string(marked_string: language::lsp::MarkedString) -> Option<HoverBlock> {
             let block = match marked_string {
-                lsp::MarkedString::String(content) => HoverBlock {
+                language::lsp::MarkedString::String(content) => HoverBlock {
                     text: content,
                     kind: HoverBlockKind::Markdown,
                 },
-                lsp::MarkedString::LanguageString(lsp::LanguageString { language, value }) => {
+                language::lsp::MarkedString::LanguageString(language::lsp::LanguageString { language, value }) => {
                     HoverBlock {
                         text: value,
                         kind: HoverBlockKind::Code { language },
@@ -2993,18 +2993,18 @@ impl LspCommand for GetHover {
         }
 
         let contents = match hover.contents {
-            lsp::HoverContents::Scalar(marked_string) => {
+            language::lsp::HoverContents::Scalar(marked_string) => {
                 hover_blocks_from_marked_string(marked_string)
                     .into_iter()
                     .collect()
             }
-            lsp::HoverContents::Array(marked_strings) => marked_strings
+            language::lsp::HoverContents::Array(marked_strings) => marked_strings
                 .into_iter()
                 .filter_map(hover_blocks_from_marked_string)
                 .collect(),
-            lsp::HoverContents::Markup(markup_content) => vec![HoverBlock {
+            language::lsp::HoverContents::Markup(markup_content) => vec![HoverBlock {
                 text: markup_content.value,
-                kind: if markup_content.kind == lsp::MarkupKind::Markdown {
+                kind: if markup_content.kind == language::lsp::MarkupKind::Markdown {
                     HoverBlockKind::Markdown
                 } else {
                     HoverBlockKind::PlainText
@@ -3148,7 +3148,7 @@ impl LspCommand for GetHover {
 }
 
 impl GetCompletions {
-    pub fn can_resolve_completions(capabilities: &lsp::ServerCapabilities) -> bool {
+    pub fn can_resolve_completions(capabilities: &language::lsp::ServerCapabilities) -> bool {
         capabilities
             .completion_provider
             .as_ref()
@@ -3246,7 +3246,7 @@ impl RequestedCompletionToken {
 #[async_trait(?Send)]
 impl LspCommand for GetCompletions {
     type Response = CoreCompletionResponse;
-    type LspRequest = lsp::request::Completion;
+    type LspRequest = language::lsp::request::Completion;
     type ProtoRequest = proto::GetCompletions;
 
     fn display_name(&self) -> &str {
@@ -3266,9 +3266,9 @@ impl LspCommand for GetCompletions {
         buffer: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::CompletionParams> {
+    ) -> Result<language::lsp::CompletionParams> {
         let position = self.position.to_point_utf16(&buffer.snapshot());
-        Ok(lsp::CompletionParams {
+        Ok(language::lsp::CompletionParams {
             text_document_position: make_lsp_text_document_position(path, position)?,
             context: Some(self.context.clone()),
             work_done_progress_params: Default::default(),
@@ -3278,7 +3278,7 @@ impl LspCommand for GetCompletions {
 
     async fn response_from_lsp(
         self,
-        completions: Option<lsp::CompletionResponse>,
+        completions: Option<language::lsp::CompletionResponse>,
         lsp_store: Entity<LspStore>,
         buffer: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -3287,8 +3287,8 @@ impl LspCommand for GetCompletions {
         let mut response_list = None;
         let (mut completions, mut is_incomplete) = if let Some(completions) = completions {
             match completions {
-                lsp::CompletionResponse::Array(completions) => (completions, false),
-                lsp::CompletionResponse::List(mut list) => {
+                language::lsp::CompletionResponse::Array(completions) => (completions, false),
+                language::lsp::CompletionResponse::List(mut list) => {
                     let is_incomplete = list.is_incomplete;
                     let items = std::mem::take(&mut list.items);
                     response_list = Some(list);
@@ -3452,7 +3452,7 @@ impl LspCommand for GetCompletions {
             },
             server_id: message
                 .server_id
-                .map(|id| lsp::LanguageServerId::from_proto(id)),
+                .map(|id| language::lsp::LanguageServerId::from_proto(id)),
         })
     }
 
@@ -3511,12 +3511,12 @@ pub struct ParsedCompletionEdit {
 }
 
 pub(crate) fn parse_completion_text_edit(
-    edit: &lsp::CompletionTextEdit,
+    edit: &language::lsp::CompletionTextEdit,
     snapshot: &BufferSnapshot,
 ) -> Option<ParsedCompletionEdit> {
     let (replace_range, insert_range, new_text) = match edit {
-        lsp::CompletionTextEdit::Edit(edit) => (edit.range, None, &edit.new_text),
-        lsp::CompletionTextEdit::InsertAndReplace(edit) => {
+        language::lsp::CompletionTextEdit::Edit(edit) => (edit.range, None, &edit.new_text),
+        language::lsp::CompletionTextEdit::InsertAndReplace(edit) => {
             (edit.replace, Some(edit.insert), &edit.new_text)
         }
     };
@@ -3556,9 +3556,9 @@ pub(crate) fn parse_completion_text_edit(
 }
 
 fn completion_text_edit(
-    lsp_completion: &lsp::CompletionItem,
-    lsp_defaults: Option<&lsp::CompletionListItemDefaults>,
-) -> Option<lsp::CompletionTextEdit> {
+    lsp_completion: &language::lsp::CompletionItem,
+    lsp_defaults: Option<&language::lsp::CompletionListItemDefaults>,
+) -> Option<language::lsp::CompletionTextEdit> {
     lsp_completion.text_edit.clone().or_else(|| {
         let default_text_edit = lsp_defaults?.edit_range.as_ref()?;
         let new_text = lsp_completion
@@ -3568,13 +3568,13 @@ fn completion_text_edit(
             .clone();
         match default_text_edit {
             CompletionListItemDefaultsEditRange::Range(range) => {
-                Some(lsp::CompletionTextEdit::Edit(lsp::TextEdit {
+                Some(language::lsp::CompletionTextEdit::Edit(language::lsp::TextEdit {
                     range: *range,
                     new_text,
                 }))
             }
             CompletionListItemDefaultsEditRange::InsertAndReplace { insert, replace } => Some(
-                lsp::CompletionTextEdit::InsertAndReplace(lsp::InsertReplaceEdit {
+                language::lsp::CompletionTextEdit::InsertAndReplace(language::lsp::InsertReplaceEdit {
                     new_text,
                     insert: *insert,
                     replace: *replace,
@@ -3596,7 +3596,7 @@ fn completion_token_range(snapshot: &BufferSnapshot, offset: usize) -> Range<usi
 #[async_trait(?Send)]
 impl LspCommand for GetCodeActions {
     type Response = Vec<CodeAction>;
-    type LspRequest = lsp::request::CodeActionRequest;
+    type LspRequest = language::lsp::request::CodeActionRequest;
     type ProtoRequest = proto::GetCodeActions;
 
     fn display_name(&self) -> &str {
@@ -3606,7 +3606,7 @@ impl LspCommand for GetCodeActions {
     fn check_capabilities(&self, capabilities: AdapterServerCapabilities<'_>) -> bool {
         match &capabilities.server_capabilities.code_action_provider {
             None => false,
-            Some(lsp::CodeActionProviderCapability::Simple(false)) => false,
+            Some(language::lsp::CodeActionProviderCapability::Simple(false)) => false,
             _ => {
                 // If we do know that we want specific code actions AND we know that
                 // the server only supports specific code actions, then we want to filter
@@ -3634,7 +3634,7 @@ impl LspCommand for GetCodeActions {
         buffer: &Buffer,
         language_server: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::CodeActionParams> {
+    ) -> Result<language::lsp::CodeActionParams> {
         let text_document = make_text_document_identifier(path)?;
         let snapshot = buffer.snapshot();
         let mut relevant_diagnostics = Vec::new();
@@ -3650,27 +3650,27 @@ impl LspCommand for GetCodeActions {
             let mut diagnostic = entry.to_lsp_diagnostic_stub(&text_document.uri)?;
             if downgrade_markup {
                 diagnostic.message =
-                    lsp::DiagnosticMessage::from(entry.diagnostic.message.as_str());
+                    language::lsp::DiagnosticMessage::from(entry.diagnostic.message.as_str());
             }
             relevant_diagnostics.push(diagnostic);
         }
 
-        Ok(lsp::CodeActionParams {
+        Ok(language::lsp::CodeActionParams {
             text_document: make_text_document_identifier(path)?,
             range: range_to_lsp(self.range.to_point_utf16(buffer))?,
             work_done_progress_params: Default::default(),
             partial_result_params: Default::default(),
-            context: lsp::CodeActionContext {
+            context: language::lsp::CodeActionContext {
                 diagnostics: relevant_diagnostics,
                 only: self.kinds.clone(),
-                ..lsp::CodeActionContext::default()
+                ..language::lsp::CodeActionContext::default()
             },
         })
     }
 
     async fn response_from_lsp(
         self,
-        actions: Option<lsp::CodeActionResponse>,
+        actions: Option<language::lsp::CodeActionResponse>,
         lsp_store: Entity<LspStore>,
         _: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -3698,7 +3698,7 @@ impl LspCommand for GetCodeActions {
             .into_iter()
             .filter_map(|entry| {
                 let (lsp_action, resolved) = match entry {
-                    lsp::CodeActionOrCommand::CodeAction(lsp_action) => {
+                    language::lsp::CodeActionOrCommand::CodeAction(lsp_action) => {
                         if let Some(command) = lsp_action.command.as_ref()
                             && !available_commands.contains(&command.command)
                         {
@@ -3706,7 +3706,7 @@ impl LspCommand for GetCodeActions {
                         }
                         (LspAction::Action(Box::new(lsp_action)), false)
                     }
-                    lsp::CodeActionOrCommand::Command(command) => {
+                    language::lsp::CodeActionOrCommand::Command(command) => {
                         if available_commands.contains(&command.command) {
                             (LspAction::Command(command), true)
                         } else {
@@ -3818,7 +3818,7 @@ impl GetCodeActions {
             .code_action_provider
             .as_ref()
         {
-            Some(lsp::CodeActionProviderCapability::Options(CodeActionOptions {
+            Some(language::lsp::CodeActionProviderCapability::Options(CodeActionOptions {
                 code_action_kinds: Some(supported_action_kinds),
                 ..
             })) => Some(supported_action_kinds),
@@ -3831,8 +3831,8 @@ impl GetCodeActions {
             .code_action_provider
             .as_ref()
             .and_then(|options| match options {
-                lsp::CodeActionProviderCapability::Simple(_is_supported) => None,
-                lsp::CodeActionProviderCapability::Options(options) => options.resolve_provider,
+                language::lsp::CodeActionProviderCapability::Simple(_is_supported) => None,
+                language::lsp::CodeActionProviderCapability::Options(options) => options.resolve_provider,
             })
             .unwrap_or(false)
     }
@@ -3858,7 +3858,7 @@ impl OnTypeFormatting {
 #[async_trait(?Send)]
 impl LspCommand for OnTypeFormatting {
     type Response = Option<Transaction>;
-    type LspRequest = lsp::request::OnTypeFormatting;
+    type LspRequest = language::lsp::request::OnTypeFormatting;
     type ProtoRequest = proto::OnTypeFormatting;
 
     fn display_name(&self) -> &str {
@@ -3875,8 +3875,8 @@ impl LspCommand for OnTypeFormatting {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::DocumentOnTypeFormattingParams> {
-        Ok(lsp::DocumentOnTypeFormattingParams {
+    ) -> Result<language::lsp::DocumentOnTypeFormattingParams> {
+        Ok(language::lsp::DocumentOnTypeFormattingParams {
             text_document_position: make_lsp_text_document_position(path, self.position)?,
             ch: self.trigger.clone(),
             options: self.options.clone(),
@@ -3885,7 +3885,7 @@ impl LspCommand for OnTypeFormatting {
 
     async fn response_from_lsp(
         self,
-        message: Option<Vec<lsp::TextEdit>>,
+        message: Option<Vec<language::lsp::TextEdit>>,
         lsp_store: Entity<LspStore>,
         buffer: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -3981,17 +3981,17 @@ impl LspCommand for OnTypeFormatting {
 }
 
 impl InlayHints {
-    fn project_hint_kind(kind: Option<lsp::InlayHintKind>) -> Option<InlayHintKind> {
+    fn project_hint_kind(kind: Option<language::lsp::InlayHintKind>) -> Option<InlayHintKind> {
         kind.and_then(|kind| match kind {
-            lsp::InlayHintKind::TYPE => Some(InlayHintKind::Type),
-            lsp::InlayHintKind::PARAMETER => Some(InlayHintKind::Parameter),
+            language::lsp::InlayHintKind::TYPE => Some(InlayHintKind::Type),
+            language::lsp::InlayHintKind::PARAMETER => Some(InlayHintKind::Parameter),
             _ => None,
         })
     }
 
     /// Returns the clipped position and the bias to use for this hint in isolation.
     fn hint_position_and_bias(
-        lsp_hint: &lsp::InlayHint,
+        lsp_hint: &language::lsp::InlayHint,
         snapshot: &BufferSnapshot,
     ) -> (PointUtf16, Bias) {
         let position = snapshot.clip_point_utf16(point_from_lsp(lsp_hint.position), Bias::Left);
@@ -4028,7 +4028,7 @@ impl InlayHints {
     }
 
     pub fn lsp_to_project_hint(
-        lsp_hint: lsp::InlayHint,
+        lsp_hint: language::lsp::InlayHint,
         position: Anchor,
         snapshot: &BufferSnapshot,
         server_id: LanguageServerId,
@@ -4036,8 +4036,8 @@ impl InlayHints {
         force_no_type_left_padding: bool,
     ) -> anyhow::Result<InlayHint> {
         let kind = lsp_hint.kind.and_then(|kind| match kind {
-            lsp::InlayHintKind::TYPE => Some(InlayHintKind::Type),
-            lsp::InlayHintKind::PARAMETER => Some(InlayHintKind::Parameter),
+            language::lsp::InlayHintKind::TYPE => Some(InlayHintKind::Type),
+            language::lsp::InlayHintKind::PARAMETER => Some(InlayHintKind::Parameter),
             _ => None,
         });
 
@@ -4107,12 +4107,12 @@ impl InlayHints {
             label,
             kind,
             tooltip: lsp_hint.tooltip.map(|tooltip| match tooltip {
-                lsp::InlayHintTooltip::String(s) => InlayHintTooltip::String(s),
-                lsp::InlayHintTooltip::MarkupContent(markup_content) => {
+                language::lsp::InlayHintTooltip::String(s) => InlayHintTooltip::String(s),
+                language::lsp::InlayHintTooltip::MarkupContent(markup_content) => {
                     InlayHintTooltip::MarkupContent(MarkupContent {
                         kind: match markup_content.kind {
-                            lsp::MarkupKind::PlainText => HoverBlockKind::PlainText,
-                            lsp::MarkupKind::Markdown => HoverBlockKind::Markdown,
+                            language::lsp::MarkupKind::PlainText => HoverBlockKind::PlainText,
+                            language::lsp::MarkupKind::Markdown => HoverBlockKind::Markdown,
                         },
                         value: markup_content.value,
                     })
@@ -4141,25 +4141,25 @@ impl InlayHints {
     }
 
     fn lsp_inlay_label_to_project(
-        lsp_label: lsp::InlayHintLabel,
+        lsp_label: language::lsp::InlayHintLabel,
         server_id: LanguageServerId,
     ) -> InlayHintLabel {
         let label = match lsp_label {
-            lsp::InlayHintLabel::String(s) => InlayHintLabel::String(s),
-            lsp::InlayHintLabel::LabelParts(lsp_parts) => {
+            language::lsp::InlayHintLabel::String(s) => InlayHintLabel::String(s),
+            language::lsp::InlayHintLabel::LabelParts(lsp_parts) => {
                 let mut parts = Vec::with_capacity(lsp_parts.len());
                 for lsp_part in lsp_parts {
                     parts.push(InlayHintLabelPart {
                         value: lsp_part.value,
                         tooltip: lsp_part.tooltip.map(|tooltip| match tooltip {
-                            lsp::InlayHintLabelPartTooltip::String(s) => {
+                            language::lsp::InlayHintLabelPartTooltip::String(s) => {
                                 InlayHintLabelPartTooltip::String(s)
                             }
-                            lsp::InlayHintLabelPartTooltip::MarkupContent(markup_content) => {
+                            language::lsp::InlayHintLabelPartTooltip::MarkupContent(markup_content) => {
                                 InlayHintLabelPartTooltip::MarkupContent(MarkupContent {
                                     kind: match markup_content.kind {
-                                        lsp::MarkupKind::PlainText => HoverBlockKind::PlainText,
-                                        lsp::MarkupKind::Markdown => HoverBlockKind::Markdown,
+                                        language::lsp::MarkupKind::PlainText => HoverBlockKind::PlainText,
+                                        language::lsp::MarkupKind::Markdown => HoverBlockKind::Markdown,
                                     },
                                     value: markup_content.value,
                                 })
@@ -4270,7 +4270,7 @@ impl InlayHints {
             .lsp_resolve_state.as_ref()
             .map(|lsp_resolve_state| {
                 let value = lsp_resolve_state.value.as_deref().map(|value| {
-                    serde_json::from_str::<Option<lsp::LSPAny>>(value)
+                    serde_json::from_str::<Option<language::lsp::LSPAny>>(value)
                         .with_context(|| format!("incorrect proto inlay hint message: non-json resolve state {lsp_resolve_state:?}"))
                 }).transpose()?.flatten();
                 anyhow::Ok((LanguageServerId(lsp_resolve_state.server_id as usize), value))
@@ -4357,11 +4357,11 @@ impl InlayHints {
                                 {
                                     Some(((uri, range), server_id)) => Some((
                                         LanguageServerId(server_id as usize),
-                                        lsp::Location {
-                                            uri: lsp::Uri::from_str(&uri).with_context(|| {
+                                        language::lsp::Location {
+                                            uri: language::lsp::Uri::from_str(&uri).with_context(|| {
                                                 format!("invalid uri in hint part {uri:?}")
                                             })?,
-                                            range: lsp::Range::new(
+                                            range: language::lsp::Range::new(
                                                 point_to_lsp(PointUtf16::new(
                                                     range.start.row,
                                                     range.start.column,
@@ -4427,16 +4427,16 @@ impl InlayHints {
     pub fn project_to_lsp_hint(
         hint: InlayHint,
         snapshot: &BufferSnapshot,
-    ) -> Result<lsp::InlayHint> {
+    ) -> Result<language::lsp::InlayHint> {
         anyhow::ensure!(
             snapshot.can_resolve(&hint.position),
             "invalid inlay hint position anchor"
         );
-        Ok(lsp::InlayHint {
+        Ok(language::lsp::InlayHint {
             position: point_to_lsp(hint.position.to_point_utf16(snapshot)),
             kind: hint.kind.map(|kind| match kind {
-                InlayHintKind::Type => lsp::InlayHintKind::TYPE,
-                InlayHintKind::Parameter => lsp::InlayHintKind::PARAMETER,
+                InlayHintKind::Type => language::lsp::InlayHintKind::TYPE,
+                InlayHintKind::Parameter => language::lsp::InlayHintKind::PARAMETER,
             }),
             text_edits: hint
                 .text_edits
@@ -4456,8 +4456,8 @@ impl InlayHints {
                             let start = range.start.to_point_utf16(snapshot);
                             let end = range.end.to_point_utf16(snapshot);
                             anyhow::ensure!(start <= end, "reversed inlay hint text edit range");
-                            Ok(lsp::TextEdit {
-                                range: lsp::Range::new(point_to_lsp(start), point_to_lsp(end)),
+                            Ok(language::lsp::TextEdit {
+                                range: language::lsp::Range::new(point_to_lsp(start), point_to_lsp(end)),
                                 new_text,
                             })
                         })
@@ -4466,12 +4466,12 @@ impl InlayHints {
                 .transpose()?,
             tooltip: hint.tooltip.and_then(|tooltip| {
                 Some(match tooltip {
-                    InlayHintTooltip::String(s) => lsp::InlayHintTooltip::String(s),
+                    InlayHintTooltip::String(s) => language::lsp::InlayHintTooltip::String(s),
                     InlayHintTooltip::MarkupContent(markup_content) => {
-                        lsp::InlayHintTooltip::MarkupContent(lsp::MarkupContent {
+                        language::lsp::InlayHintTooltip::MarkupContent(language::lsp::MarkupContent {
                             kind: match markup_content.kind {
-                                HoverBlockKind::PlainText => lsp::MarkupKind::PlainText,
-                                HoverBlockKind::Markdown => lsp::MarkupKind::Markdown,
+                                HoverBlockKind::PlainText => language::lsp::MarkupKind::PlainText,
+                                HoverBlockKind::Markdown => language::lsp::MarkupKind::Markdown,
                                 HoverBlockKind::Code { .. } => return None,
                             },
                             value: markup_content.value,
@@ -4480,26 +4480,26 @@ impl InlayHints {
                 })
             }),
             label: match hint.label {
-                InlayHintLabel::String(s) => lsp::InlayHintLabel::String(s),
-                InlayHintLabel::LabelParts(label_parts) => lsp::InlayHintLabel::LabelParts(
+                InlayHintLabel::String(s) => language::lsp::InlayHintLabel::String(s),
+                InlayHintLabel::LabelParts(label_parts) => language::lsp::InlayHintLabel::LabelParts(
                     label_parts
                         .into_iter()
-                        .map(|part| lsp::InlayHintLabelPart {
+                        .map(|part| language::lsp::InlayHintLabelPart {
                             value: part.value,
                             tooltip: part.tooltip.and_then(|tooltip| {
                                 Some(match tooltip {
                                     InlayHintLabelPartTooltip::String(s) => {
-                                        lsp::InlayHintLabelPartTooltip::String(s)
+                                        language::lsp::InlayHintLabelPartTooltip::String(s)
                                     }
                                     InlayHintLabelPartTooltip::MarkupContent(markup_content) => {
-                                        lsp::InlayHintLabelPartTooltip::MarkupContent(
-                                            lsp::MarkupContent {
+                                        language::lsp::InlayHintLabelPartTooltip::MarkupContent(
+                                            language::lsp::MarkupContent {
                                                 kind: match markup_content.kind {
                                                     HoverBlockKind::PlainText => {
-                                                        lsp::MarkupKind::PlainText
+                                                        language::lsp::MarkupKind::PlainText
                                                     }
                                                     HoverBlockKind::Markdown => {
-                                                        lsp::MarkupKind::Markdown
+                                                        language::lsp::MarkupKind::Markdown
                                                     }
                                                     HoverBlockKind::Code { .. } => return None,
                                                 },
@@ -4531,8 +4531,8 @@ impl InlayHints {
             .and_then(|options| match options {
                 OneOf::Left(_is_supported) => None,
                 OneOf::Right(capabilities) => match capabilities {
-                    lsp::InlayHintServerCapabilities::Options(o) => o.resolve_provider,
-                    lsp::InlayHintServerCapabilities::RegistrationOptions(o) => {
+                    language::lsp::InlayHintServerCapabilities::Options(o) => o.resolve_provider,
+                    language::lsp::InlayHintServerCapabilities::RegistrationOptions(o) => {
                         o.inlay_hint_options.resolve_provider
                     }
                 },
@@ -4545,8 +4545,8 @@ impl InlayHints {
             .inlay_hint_provider
             .as_ref()
             .is_some_and(|inlay_hint_provider| match inlay_hint_provider {
-                lsp::OneOf::Left(enabled) => *enabled,
-                lsp::OneOf::Right(_) => true,
+                language::lsp::OneOf::Left(enabled) => *enabled,
+                language::lsp::OneOf::Right(_) => true,
             })
     }
 }
@@ -4554,7 +4554,7 @@ impl InlayHints {
 #[async_trait(?Send)]
 impl LspCommand for InlayHints {
     type Response = Vec<InlayHint>;
-    type LspRequest = lsp::InlayHintRequest;
+    type LspRequest = language::lsp::InlayHintRequest;
     type ProtoRequest = proto::InlayHints;
 
     fn display_name(&self) -> &str {
@@ -4571,9 +4571,9 @@ impl LspCommand for InlayHints {
         buffer: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::InlayHintParams> {
-        Ok(lsp::InlayHintParams {
-            text_document: lsp::TextDocumentIdentifier {
+    ) -> Result<language::lsp::InlayHintParams> {
+        Ok(language::lsp::InlayHintParams {
+            text_document: language::lsp::TextDocumentIdentifier {
                 uri: file_path_to_lsp_url(path)?,
             },
             range: range_to_lsp(self.range.to_point_utf16(buffer))?,
@@ -4583,7 +4583,7 @@ impl LspCommand for InlayHints {
 
     async fn response_from_lsp(
         self,
-        message: Option<Vec<lsp::InlayHint>>,
+        message: Option<Vec<language::lsp::InlayHint>>,
         lsp_store: Entity<LspStore>,
         buffer: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -4712,7 +4712,7 @@ impl LspCommand for InlayHints {
 #[async_trait(?Send)]
 impl LspCommand for SemanticTokensFull {
     type Response = SemanticTokensResponse;
-    type LspRequest = lsp::SemanticTokensFullRequest;
+    type LspRequest = language::lsp::SemanticTokensFullRequest;
     type ProtoRequest = proto::SemanticTokens;
 
     fn display_name(&self) -> &str {
@@ -4726,15 +4726,15 @@ impl LspCommand for SemanticTokensFull {
             .as_ref()
             .is_some_and(|semantic_tokens_provider| {
                 let options = match semantic_tokens_provider {
-                    lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(opts) => opts,
-                    lsp::SemanticTokensServerCapabilities::SemanticTokensRegistrationOptions(
+                    language::lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(opts) => opts,
+                    language::lsp::SemanticTokensServerCapabilities::SemanticTokensRegistrationOptions(
                         opts,
                     ) => &opts.semantic_tokens_options,
                 };
 
                 match options.full {
-                    Some(lsp::SemanticTokensFullOptions::Bool(is_supported)) => is_supported,
-                    Some(lsp::SemanticTokensFullOptions::Delta { .. }) => true,
+                    Some(language::lsp::SemanticTokensFullOptions::Bool(is_supported)) => is_supported,
+                    Some(language::lsp::SemanticTokensFullOptions::Delta { .. }) => true,
                     None => false,
                 }
             })
@@ -4746,9 +4746,9 @@ impl LspCommand for SemanticTokensFull {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::SemanticTokensParams> {
-        Ok(lsp::SemanticTokensParams {
-            text_document: lsp::TextDocumentIdentifier {
+    ) -> Result<language::lsp::SemanticTokensParams> {
+        Ok(language::lsp::SemanticTokensParams {
+            text_document: language::lsp::TextDocumentIdentifier {
                 uri: file_path_to_lsp_url(path)?,
             },
             partial_result_params: Default::default(),
@@ -4758,18 +4758,18 @@ impl LspCommand for SemanticTokensFull {
 
     async fn response_from_lsp(
         self,
-        message: Option<lsp::SemanticTokensResult>,
+        message: Option<language::lsp::SemanticTokensResult>,
         _: Entity<LspStore>,
         _: Entity<Buffer>,
         _: LanguageServerId,
         _: AsyncApp,
     ) -> anyhow::Result<SemanticTokensResponse> {
         match message {
-            Some(lsp::SemanticTokensResult::Tokens(tokens)) => Ok(SemanticTokensResponse::Full {
+            Some(language::lsp::SemanticTokensResult::Tokens(tokens)) => Ok(SemanticTokensResponse::Full {
                 data: tokens.data,
                 result_id: tokens.result_id.map(SharedString::new),
             }),
-            Some(lsp::SemanticTokensResult::Partial(_)) => {
+            Some(language::lsp::SemanticTokensResult::Partial(_)) => {
                 anyhow::bail!(
                     "Unexpected semantic tokens response with partial result for inlay hints"
                 )
@@ -4863,7 +4863,7 @@ impl LspCommand for SemanticTokensFull {
 #[async_trait(?Send)]
 impl LspCommand for SemanticTokensDelta {
     type Response = SemanticTokensResponse;
-    type LspRequest = lsp::SemanticTokensFullDeltaRequest;
+    type LspRequest = language::lsp::SemanticTokensFullDeltaRequest;
     type ProtoRequest = proto::SemanticTokens;
 
     fn display_name(&self) -> &str {
@@ -4877,14 +4877,14 @@ impl LspCommand for SemanticTokensDelta {
             .as_ref()
             .is_some_and(|semantic_tokens_provider| {
                 let options = match semantic_tokens_provider {
-                    lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(opts) => opts,
-                    lsp::SemanticTokensServerCapabilities::SemanticTokensRegistrationOptions(
+                    language::lsp::SemanticTokensServerCapabilities::SemanticTokensOptions(opts) => opts,
+                    language::lsp::SemanticTokensServerCapabilities::SemanticTokensRegistrationOptions(
                         opts,
                     ) => &opts.semantic_tokens_options,
                 };
 
                 match options.full {
-                    Some(lsp::SemanticTokensFullOptions::Delta { delta }) => delta.unwrap_or(false),
+                    Some(language::lsp::SemanticTokensFullOptions::Delta { delta }) => delta.unwrap_or(false),
                     // `full: true` (instead of `full: { delta: true }`) means no support for delta.
                     _ => false,
                 }
@@ -4897,9 +4897,9 @@ impl LspCommand for SemanticTokensDelta {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::SemanticTokensDeltaParams> {
-        Ok(lsp::SemanticTokensDeltaParams {
-            text_document: lsp::TextDocumentIdentifier {
+    ) -> Result<language::lsp::SemanticTokensDeltaParams> {
+        Ok(language::lsp::SemanticTokensDeltaParams {
+            text_document: language::lsp::TextDocumentIdentifier {
                 uri: file_path_to_lsp_url(path)?,
             },
             previous_result_id: self.previous_result_id.clone().map(|s| s.to_string()),
@@ -4910,20 +4910,20 @@ impl LspCommand for SemanticTokensDelta {
 
     async fn response_from_lsp(
         self,
-        message: Option<lsp::SemanticTokensFullDeltaResult>,
+        message: Option<language::lsp::SemanticTokensFullDeltaResult>,
         _: Entity<LspStore>,
         _: Entity<Buffer>,
         _: LanguageServerId,
         _: AsyncApp,
     ) -> anyhow::Result<SemanticTokensResponse> {
         match message {
-            Some(lsp::SemanticTokensFullDeltaResult::Tokens(tokens)) => {
+            Some(language::lsp::SemanticTokensFullDeltaResult::Tokens(tokens)) => {
                 Ok(SemanticTokensResponse::Full {
                     data: tokens.data,
                     result_id: tokens.result_id.map(SharedString::new),
                 })
             }
-            Some(lsp::SemanticTokensFullDeltaResult::TokensDelta(delta)) => {
+            Some(language::lsp::SemanticTokensFullDeltaResult::TokensDelta(delta)) => {
                 Ok(SemanticTokensResponse::Delta {
                     edits: delta
                         .edits
@@ -4937,7 +4937,7 @@ impl LspCommand for SemanticTokensDelta {
                     result_id: delta.result_id.map(SharedString::new),
                 })
             }
-            Some(lsp::SemanticTokensFullDeltaResult::PartialTokensDelta { .. }) => {
+            Some(language::lsp::SemanticTokensFullDeltaResult::PartialTokensDelta { .. }) => {
                 anyhow::bail!(
                     "Unexpected semantic tokens response with partial result for inlay hints"
                 )
@@ -5016,7 +5016,7 @@ impl LspCommand for SemanticTokensDelta {
 #[async_trait(?Send)]
 impl LspCommand for GetCodeLens {
     type Response = Vec<CodeAction>;
-    type LspRequest = lsp::CodeLensRequest;
+    type LspRequest = language::lsp::CodeLensRequest;
     type ProtoRequest = proto::GetCodeLens;
 
     fn display_name(&self) -> &str {
@@ -5036,19 +5036,19 @@ impl LspCommand for GetCodeLens {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::CodeLensParams> {
-        Ok(lsp::CodeLensParams {
-            text_document: lsp::TextDocumentIdentifier {
+    ) -> Result<language::lsp::CodeLensParams> {
+        Ok(language::lsp::CodeLensParams {
+            text_document: language::lsp::TextDocumentIdentifier {
                 uri: file_path_to_lsp_url(path)?,
             },
-            work_done_progress_params: lsp::WorkDoneProgressParams::default(),
-            partial_result_params: lsp::PartialResultParams::default(),
+            work_done_progress_params: language::lsp::WorkDoneProgressParams::default(),
+            partial_result_params: language::lsp::PartialResultParams::default(),
         })
     }
 
     async fn response_from_lsp(
         self,
-        message: Option<Vec<lsp::CodeLens>>,
+        message: Option<Vec<language::lsp::CodeLens>>,
         _lsp_store: Entity<LspStore>,
         buffer: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -5154,7 +5154,7 @@ impl LinkedEditingRange {
 #[async_trait(?Send)]
 impl LspCommand for LinkedEditingRange {
     type Response = Vec<Range<Anchor>>;
-    type LspRequest = lsp::request::LinkedEditingRange;
+    type LspRequest = language::lsp::request::LinkedEditingRange;
     type ProtoRequest = proto::LinkedEditingRange;
 
     fn display_name(&self) -> &str {
@@ -5171,9 +5171,9 @@ impl LspCommand for LinkedEditingRange {
         buffer: &Buffer,
         _server: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::LinkedEditingRangeParams> {
+    ) -> Result<language::lsp::LinkedEditingRangeParams> {
         let position = self.position.to_point_utf16(&buffer.snapshot());
-        Ok(lsp::LinkedEditingRangeParams {
+        Ok(language::lsp::LinkedEditingRangeParams {
             text_document_position_params: make_lsp_text_document_position(path, position)?,
             work_done_progress_params: Default::default(),
         })
@@ -5181,13 +5181,13 @@ impl LspCommand for LinkedEditingRange {
 
     async fn response_from_lsp(
         self,
-        message: Option<lsp::LinkedEditingRanges>,
+        message: Option<language::lsp::LinkedEditingRanges>,
         _: Entity<LspStore>,
         buffer: Entity<Buffer>,
         _server_id: LanguageServerId,
         cx: AsyncApp,
     ) -> Result<Vec<Range<Anchor>>> {
-        if let Some(lsp::LinkedEditingRanges { mut ranges, .. }) = message {
+        if let Some(language::lsp::LinkedEditingRanges { mut ranges, .. }) = message {
             ranges.sort_by_key(|range| range.start);
 
             Ok(buffer.read_with(&cx, |buffer, _| {
@@ -5300,7 +5300,7 @@ impl GetDocumentDiagnostics {
                 Some(LspPullDiagnostics::Response {
                     registration_id: diagnostics.registration_id.map(SharedString::from),
                     server_id: LanguageServerId::from_proto(diagnostics.server_id),
-                    uri: lsp::Uri::from_str(diagnostics.uri.as_str()).log_err()?,
+                    uri: language::lsp::Uri::from_str(diagnostics.uri.as_str()).log_err()?,
                     diagnostics: if diagnostics.changed {
                         PulledDiagnostics::Unchanged {
                             result_id: SharedString::new(diagnostics.result_id?),
@@ -5324,7 +5324,7 @@ impl GetDocumentDiagnostics {
             .collect()
     }
 
-    pub fn deserialize_lsp_diagnostic(diagnostic: proto::LspDiagnostic) -> Result<lsp::Diagnostic> {
+    pub fn deserialize_lsp_diagnostic(diagnostic: proto::LspDiagnostic) -> Result<language::lsp::Diagnostic> {
         let start = diagnostic.start.context("invalid start range")?;
         let end = diagnostic.end.context("invalid end range")?;
 
@@ -5340,7 +5340,7 @@ impl GetDocumentDiagnostics {
         };
 
         let data = diagnostic.data.and_then(|data| Value::from_str(&data).ok());
-        let code = diagnostic.code.map(lsp::NumberOrString::String);
+        let code = diagnostic.code.map(language::lsp::NumberOrString::String);
 
         let related_information = diagnostic
             .related_information
@@ -5349,13 +5349,13 @@ impl GetDocumentDiagnostics {
                 let start = info.location_range_start.unwrap();
                 let end = info.location_range_end.unwrap();
 
-                lsp::DiagnosticRelatedInformation {
-                    location: lsp::Location {
-                        range: lsp::Range {
+                language::lsp::DiagnosticRelatedInformation {
+                    location: language::lsp::Location {
+                        range: language::lsp::Range {
                             start: point_to_lsp(PointUtf16::new(start.row, start.column)),
                             end: point_to_lsp(PointUtf16::new(end.row, end.column)),
                         },
-                        uri: lsp::Uri::from_str(&info.location_url.unwrap()).unwrap(),
+                        uri: language::lsp::Uri::from_str(&info.location_url.unwrap()).unwrap(),
                     },
                     message: info.message,
                 }
@@ -5366,8 +5366,8 @@ impl GetDocumentDiagnostics {
             .tags
             .into_iter()
             .filter_map(|tag| match proto::LspDiagnosticTag::try_from(tag).ok() {
-                Some(proto::LspDiagnosticTag::Unnecessary) => Some(lsp::DiagnosticTag::UNNECESSARY),
-                Some(proto::LspDiagnosticTag::Deprecated) => Some(lsp::DiagnosticTag::DEPRECATED),
+                Some(proto::LspDiagnosticTag::Unnecessary) => Some(language::lsp::DiagnosticTag::UNNECESSARY),
+                Some(proto::LspDiagnosticTag::Deprecated) => Some(language::lsp::DiagnosticTag::DEPRECATED),
                 _ => None,
             })
             .collect::<Vec<_>>();
@@ -5376,32 +5376,32 @@ impl GetDocumentDiagnostics {
             .markup_message_kind
             .and_then(deserialize_markup_kind)
         {
-            Some(kind) => lsp::DiagnosticMessage::MarkupContent(lsp::MarkupContent {
+            Some(kind) => language::lsp::DiagnosticMessage::MarkupContent(language::lsp::MarkupContent {
                 kind,
                 value: diagnostic.message,
             }),
-            None => lsp::DiagnosticMessage::from(diagnostic.message),
+            None => language::lsp::DiagnosticMessage::from(diagnostic.message),
         };
 
-        Ok(lsp::Diagnostic {
+        Ok(language::lsp::Diagnostic {
             range: language::range_to_lsp(range)?,
             severity: match proto::lsp_diagnostic::Severity::try_from(diagnostic.severity)
                 .ok()
                 .unwrap()
             {
-                proto::lsp_diagnostic::Severity::Error => Some(lsp::DiagnosticSeverity::ERROR),
-                proto::lsp_diagnostic::Severity::Warning => Some(lsp::DiagnosticSeverity::WARNING),
+                proto::lsp_diagnostic::Severity::Error => Some(language::lsp::DiagnosticSeverity::ERROR),
+                proto::lsp_diagnostic::Severity::Warning => Some(language::lsp::DiagnosticSeverity::WARNING),
                 proto::lsp_diagnostic::Severity::Information => {
-                    Some(lsp::DiagnosticSeverity::INFORMATION)
+                    Some(language::lsp::DiagnosticSeverity::INFORMATION)
                 }
-                proto::lsp_diagnostic::Severity::Hint => Some(lsp::DiagnosticSeverity::HINT),
+                proto::lsp_diagnostic::Severity::Hint => Some(language::lsp::DiagnosticSeverity::HINT),
                 _ => None,
             },
             code,
             code_description: diagnostic
                 .code_description
                 .map(|code_description| CodeDescription {
-                    href: Some(lsp::Uri::from_str(&code_description).unwrap()),
+                    href: Some(language::lsp::Uri::from_str(&code_description).unwrap()),
                 }),
             related_information: Some(related_information),
             tags: Some(tags),
@@ -5411,11 +5411,11 @@ impl GetDocumentDiagnostics {
         })
     }
 
-    pub fn serialize_lsp_diagnostic(diagnostic: lsp::Diagnostic) -> Result<proto::LspDiagnostic> {
+    pub fn serialize_lsp_diagnostic(diagnostic: language::lsp::Diagnostic) -> Result<proto::LspDiagnostic> {
         let range = language::range_from_lsp(diagnostic.range);
         let (message, markup_message_kind) = match diagnostic.message {
-            lsp::DiagnosticMessage::String(message) => (message, None),
-            lsp::DiagnosticMessage::MarkupContent(lsp::MarkupContent { kind, value }) => {
+            language::lsp::DiagnosticMessage::String(message) => (message, None),
+            language::lsp::DiagnosticMessage::MarkupContent(language::lsp::MarkupContent { kind, value }) => {
                 (value, Some(serialize_markup_kind(&kind) as i32))
             }
         };
@@ -5448,8 +5448,8 @@ impl GetDocumentDiagnostics {
             .unwrap_or_default()
             .into_iter()
             .map(|tag| match tag {
-                lsp::DiagnosticTag::UNNECESSARY => proto::LspDiagnosticTag::Unnecessary,
-                lsp::DiagnosticTag::DEPRECATED => proto::LspDiagnosticTag::Deprecated,
+                language::lsp::DiagnosticTag::UNNECESSARY => proto::LspDiagnosticTag::Unnecessary,
+                language::lsp::DiagnosticTag::DEPRECATED => proto::LspDiagnosticTag::Deprecated,
                 _ => proto::LspDiagnosticTag::None,
             } as i32)
             .collect();
@@ -5464,17 +5464,17 @@ impl GetDocumentDiagnostics {
                 column: range.end.0.column,
             }),
             severity: match diagnostic.severity {
-                Some(lsp::DiagnosticSeverity::ERROR) => proto::lsp_diagnostic::Severity::Error,
-                Some(lsp::DiagnosticSeverity::WARNING) => proto::lsp_diagnostic::Severity::Warning,
-                Some(lsp::DiagnosticSeverity::INFORMATION) => {
+                Some(language::lsp::DiagnosticSeverity::ERROR) => proto::lsp_diagnostic::Severity::Error,
+                Some(language::lsp::DiagnosticSeverity::WARNING) => proto::lsp_diagnostic::Severity::Warning,
+                Some(language::lsp::DiagnosticSeverity::INFORMATION) => {
                     proto::lsp_diagnostic::Severity::Information
                 }
-                Some(lsp::DiagnosticSeverity::HINT) => proto::lsp_diagnostic::Severity::Hint,
+                Some(language::lsp::DiagnosticSeverity::HINT) => proto::lsp_diagnostic::Severity::Hint,
                 _ => proto::lsp_diagnostic::Severity::None,
             } as i32,
             code: diagnostic.code.as_ref().map(|code| match code {
-                lsp::NumberOrString::Number(code) => code.to_string(),
-                lsp::NumberOrString::String(code) => code.clone(),
+                language::lsp::NumberOrString::Number(code) => code.to_string(),
+                language::lsp::NumberOrString::String(code) => code.clone(),
             }),
             source: diagnostic.source.clone(),
             related_information,
@@ -5489,16 +5489,16 @@ impl GetDocumentDiagnostics {
     }
 
     pub fn deserialize_workspace_diagnostics_report(
-        report: lsp::WorkspaceDiagnosticReportResult,
+        report: language::lsp::WorkspaceDiagnosticReportResult,
         server_id: LanguageServerId,
         registration_id: Option<SharedString>,
     ) -> Vec<WorkspaceLspPullDiagnostics> {
         let mut pulled_diagnostics = HashMap::default();
         match report {
-            lsp::WorkspaceDiagnosticReportResult::Report(workspace_diagnostic_report) => {
+            language::lsp::WorkspaceDiagnosticReportResult::Report(workspace_diagnostic_report) => {
                 for report in workspace_diagnostic_report.items {
                     match report {
-                        lsp::WorkspaceDocumentDiagnosticReport::Full(report) => {
+                        language::lsp::WorkspaceDocumentDiagnosticReport::Full(report) => {
                             process_full_workspace_diagnostics_report(
                                 &mut pulled_diagnostics,
                                 server_id,
@@ -5506,7 +5506,7 @@ impl GetDocumentDiagnostics {
                                 registration_id.clone(),
                             )
                         }
-                        lsp::WorkspaceDocumentDiagnosticReport::Unchanged(report) => {
+                        language::lsp::WorkspaceDocumentDiagnosticReport::Unchanged(report) => {
                             process_unchanged_workspace_diagnostics_report(
                                 &mut pulled_diagnostics,
                                 server_id,
@@ -5517,12 +5517,12 @@ impl GetDocumentDiagnostics {
                     }
                 }
             }
-            lsp::WorkspaceDiagnosticReportResult::Partial(
+            language::lsp::WorkspaceDiagnosticReportResult::Partial(
                 workspace_diagnostic_report_partial_result,
             ) => {
                 for report in workspace_diagnostic_report_partial_result.items {
                     match report {
-                        lsp::WorkspaceDocumentDiagnosticReport::Full(report) => {
+                        language::lsp::WorkspaceDocumentDiagnosticReport::Full(report) => {
                             process_full_workspace_diagnostics_report(
                                 &mut pulled_diagnostics,
                                 server_id,
@@ -5530,7 +5530,7 @@ impl GetDocumentDiagnostics {
                                 registration_id.clone(),
                             )
                         }
-                        lsp::WorkspaceDocumentDiagnosticReport::Unchanged(report) => {
+                        language::lsp::WorkspaceDocumentDiagnosticReport::Unchanged(report) => {
                             process_unchanged_workspace_diagnostics_report(
                                 &mut pulled_diagnostics,
                                 server_id,
@@ -5553,9 +5553,9 @@ pub struct WorkspaceLspPullDiagnostics {
 }
 
 fn process_full_workspace_diagnostics_report(
-    diagnostics: &mut HashMap<lsp::Uri, WorkspaceLspPullDiagnostics>,
+    diagnostics: &mut HashMap<language::lsp::Uri, WorkspaceLspPullDiagnostics>,
     server_id: LanguageServerId,
-    report: lsp::WorkspaceFullDocumentDiagnosticReport,
+    report: language::lsp::WorkspaceFullDocumentDiagnosticReport,
     registration_id: Option<SharedString>,
 ) {
     let mut new_diagnostics = HashMap::default();
@@ -5578,9 +5578,9 @@ fn process_full_workspace_diagnostics_report(
 }
 
 fn process_unchanged_workspace_diagnostics_report(
-    diagnostics: &mut HashMap<lsp::Uri, WorkspaceLspPullDiagnostics>,
+    diagnostics: &mut HashMap<language::lsp::Uri, WorkspaceLspPullDiagnostics>,
     server_id: LanguageServerId,
-    report: lsp::WorkspaceUnchangedDocumentDiagnosticReport,
+    report: language::lsp::WorkspaceUnchangedDocumentDiagnosticReport,
     registration_id: Option<SharedString>,
 ) {
     let mut new_diagnostics = HashMap::default();
@@ -5605,7 +5605,7 @@ fn process_unchanged_workspace_diagnostics_report(
 #[async_trait(?Send)]
 impl LspCommand for GetDocumentDiagnostics {
     type Response = Vec<LspPullDiagnostics>;
-    type LspRequest = lsp::request::DocumentDiagnosticRequest;
+    type LspRequest = language::lsp::request::DocumentDiagnosticRequest;
     type ProtoRequest = proto::GetDocumentDiagnostics;
 
     fn display_name(&self) -> &str {
@@ -5625,9 +5625,9 @@ impl LspCommand for GetDocumentDiagnostics {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::DocumentDiagnosticParams> {
-        Ok(lsp::DocumentDiagnosticParams {
-            text_document: lsp::TextDocumentIdentifier {
+    ) -> Result<language::lsp::DocumentDiagnosticParams> {
+        Ok(language::lsp::DocumentDiagnosticParams {
+            text_document: language::lsp::TextDocumentIdentifier {
                 uri: file_path_to_lsp_url(path)?,
             },
             identifier: self.identifier.as_ref().map(ToString::to_string),
@@ -5639,7 +5639,7 @@ impl LspCommand for GetDocumentDiagnostics {
 
     async fn response_from_lsp(
         self,
-        message: lsp::DocumentDiagnosticReportResult,
+        message: language::lsp::DocumentDiagnosticReportResult,
         _: Entity<LspStore>,
         buffer: Entity<Buffer>,
         server_id: LanguageServerId,
@@ -5659,8 +5659,8 @@ impl LspCommand for GetDocumentDiagnostics {
 
         let mut pulled_diagnostics = HashMap::default();
         match message {
-            lsp::DocumentDiagnosticReportResult::Report(report) => match report {
-                lsp::DocumentDiagnosticReport::Full(report) => {
+            language::lsp::DocumentDiagnosticReportResult::Report(report) => match report {
+                language::lsp::DocumentDiagnosticReport::Full(report) => {
                     if let Some(related_documents) = report.related_documents {
                         process_related_documents(
                             &mut pulled_diagnostics,
@@ -5677,7 +5677,7 @@ impl LspCommand for GetDocumentDiagnostics {
                         self.registration_id,
                     );
                 }
-                lsp::DocumentDiagnosticReport::Unchanged(report) => {
+                language::lsp::DocumentDiagnosticReport::Unchanged(report) => {
                     if let Some(related_documents) = report.related_documents {
                         process_related_documents(
                             &mut pulled_diagnostics,
@@ -5695,7 +5695,7 @@ impl LspCommand for GetDocumentDiagnostics {
                     );
                 }
             },
-            lsp::DocumentDiagnosticReportResult::Partial(report) => {
+            language::lsp::DocumentDiagnosticReportResult::Partial(report) => {
                 if let Some(related_documents) = report.related_documents {
                     process_related_documents(
                         &mut pulled_diagnostics,
@@ -5797,7 +5797,7 @@ impl LspCommand for GetDocumentDiagnostics {
 #[async_trait(?Send)]
 impl LspCommand for GetDocumentColor {
     type Response = Vec<DocumentColor>;
-    type LspRequest = lsp::request::DocumentColor;
+    type LspRequest = language::lsp::request::DocumentColor;
     type ProtoRequest = proto::GetDocumentColor;
 
     fn display_name(&self) -> &str {
@@ -5810,9 +5810,9 @@ impl LspCommand for GetDocumentColor {
             .color_provider
             .as_ref()
             .is_some_and(|capability| match capability {
-                lsp::ColorProviderCapability::Simple(supported) => *supported,
-                lsp::ColorProviderCapability::ColorProvider(..) => true,
-                lsp::ColorProviderCapability::Options(..) => true,
+                language::lsp::ColorProviderCapability::Simple(supported) => *supported,
+                language::lsp::ColorProviderCapability::ColorProvider(..) => true,
+                language::lsp::ColorProviderCapability::Options(..) => true,
             })
     }
 
@@ -5822,8 +5822,8 @@ impl LspCommand for GetDocumentColor {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::DocumentColorParams> {
-        Ok(lsp::DocumentColorParams {
+    ) -> Result<language::lsp::DocumentColorParams> {
+        Ok(language::lsp::DocumentColorParams {
             text_document: make_text_document_identifier(path)?,
             work_done_progress_params: Default::default(),
             partial_result_params: Default::default(),
@@ -5832,7 +5832,7 @@ impl LspCommand for GetDocumentColor {
 
     async fn response_from_lsp(
         self,
-        message: Vec<lsp::ColorInformation>,
+        message: Vec<language::lsp::ColorInformation>,
         _: Entity<LspStore>,
         _: Entity<Buffer>,
         _: LanguageServerId,
@@ -5917,11 +5917,11 @@ impl LspCommand for GetDocumentColor {
                 Some(DocumentColor {
                     resolved: false,
                     color_presentations: Vec::new(),
-                    lsp_range: lsp::Range {
+                    lsp_range: language::lsp::Range {
                         start: point_to_lsp(start),
                         end: point_to_lsp(end),
                     },
-                    color: lsp::Color {
+                    color: language::lsp::Color {
                         red: color.red,
                         green: color.green,
                         blue: color.blue,
@@ -5940,7 +5940,7 @@ impl LspCommand for GetDocumentColor {
 #[async_trait(?Send)]
 impl LspCommand for GetFoldingRanges {
     type Response = Vec<LspFoldingRange>;
-    type LspRequest = lsp::request::FoldingRangeRequest;
+    type LspRequest = language::lsp::request::FoldingRangeRequest;
     type ProtoRequest = proto::GetFoldingRanges;
 
     fn display_name(&self) -> &str {
@@ -5953,9 +5953,9 @@ impl LspCommand for GetFoldingRanges {
             .folding_range_provider
             .as_ref()
             .is_some_and(|capability| match capability {
-                lsp::FoldingRangeProviderCapability::Simple(supported) => *supported,
-                lsp::FoldingRangeProviderCapability::FoldingProvider(..)
-                | lsp::FoldingRangeProviderCapability::Options(..) => true,
+                language::lsp::FoldingRangeProviderCapability::Simple(supported) => *supported,
+                language::lsp::FoldingRangeProviderCapability::FoldingProvider(..)
+                | language::lsp::FoldingRangeProviderCapability::Options(..) => true,
             })
     }
 
@@ -5965,8 +5965,8 @@ impl LspCommand for GetFoldingRanges {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::FoldingRangeParams> {
-        Ok(lsp::FoldingRangeParams {
+    ) -> Result<language::lsp::FoldingRangeParams> {
+        Ok(language::lsp::FoldingRangeParams {
             text_document: make_text_document_identifier(path)?,
             work_done_progress_params: Default::default(),
             partial_result_params: Default::default(),
@@ -5975,7 +5975,7 @@ impl LspCommand for GetFoldingRanges {
 
     async fn response_from_lsp(
         self,
-        message: Option<Vec<lsp::FoldingRange>>,
+        message: Option<Vec<language::lsp::FoldingRange>>,
         _: Entity<LspStore>,
         buffer: Entity<Buffer>,
         _: LanguageServerId,
@@ -6096,7 +6096,7 @@ impl LspCommand for GetFoldingRanges {
 #[async_trait(?Send)]
 impl LspCommand for GetDocumentLinks {
     type Response = Vec<LspDocumentLink>;
-    type LspRequest = lsp::request::DocumentLinkRequest;
+    type LspRequest = language::lsp::request::DocumentLinkRequest;
     type ProtoRequest = proto::GetDocumentLinks;
 
     fn display_name(&self) -> &str {
@@ -6116,17 +6116,17 @@ impl LspCommand for GetDocumentLinks {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::DocumentLinkParams> {
-        Ok(lsp::DocumentLinkParams {
+    ) -> Result<language::lsp::DocumentLinkParams> {
+        Ok(language::lsp::DocumentLinkParams {
             text_document: make_text_document_identifier(path)?,
-            work_done_progress_params: lsp::WorkDoneProgressParams::default(),
-            partial_result_params: lsp::PartialResultParams::default(),
+            work_done_progress_params: language::lsp::WorkDoneProgressParams::default(),
+            partial_result_params: language::lsp::PartialResultParams::default(),
         })
     }
 
     async fn response_from_lsp(
         self,
-        message: Option<Vec<lsp::DocumentLink>>,
+        message: Option<Vec<language::lsp::DocumentLink>>,
         _: Entity<LspStore>,
         buffer: Entity<Buffer>,
         _: LanguageServerId,
@@ -6235,21 +6235,21 @@ impl LspCommand for GetDocumentLinks {
 }
 
 fn process_related_documents(
-    diagnostics: &mut HashMap<lsp::Uri, LspPullDiagnostics>,
+    diagnostics: &mut HashMap<language::lsp::Uri, LspPullDiagnostics>,
     server_id: LanguageServerId,
-    documents: impl IntoIterator<Item = (lsp::Uri, lsp::DocumentDiagnosticReportKind)>,
+    documents: impl IntoIterator<Item = (language::lsp::Uri, language::lsp::DocumentDiagnosticReportKind)>,
     registration_id: Option<SharedString>,
 ) {
     for (url, report_kind) in documents {
         match report_kind {
-            lsp::DocumentDiagnosticReportKind::Full(report) => process_full_diagnostics_report(
+            language::lsp::DocumentDiagnosticReportKind::Full(report) => process_full_diagnostics_report(
                 diagnostics,
                 server_id,
                 url,
                 report,
                 registration_id.clone(),
             ),
-            lsp::DocumentDiagnosticReportKind::Unchanged(report) => {
+            language::lsp::DocumentDiagnosticReportKind::Unchanged(report) => {
                 process_unchanged_diagnostics_report(
                     diagnostics,
                     server_id,
@@ -6263,10 +6263,10 @@ fn process_related_documents(
 }
 
 fn process_unchanged_diagnostics_report(
-    diagnostics: &mut HashMap<lsp::Uri, LspPullDiagnostics>,
+    diagnostics: &mut HashMap<language::lsp::Uri, LspPullDiagnostics>,
     server_id: LanguageServerId,
-    uri: lsp::Uri,
-    report: lsp::UnchangedDocumentDiagnosticReport,
+    uri: language::lsp::Uri,
+    report: language::lsp::UnchangedDocumentDiagnosticReport,
     registration_id: Option<SharedString>,
 ) {
     let result_id = SharedString::new(report.result_id);
@@ -6311,10 +6311,10 @@ fn process_unchanged_diagnostics_report(
 }
 
 fn process_full_diagnostics_report(
-    diagnostics: &mut HashMap<lsp::Uri, LspPullDiagnostics>,
+    diagnostics: &mut HashMap<language::lsp::Uri, LspPullDiagnostics>,
     server_id: LanguageServerId,
-    uri: lsp::Uri,
-    report: lsp::FullDocumentDiagnosticReport,
+    uri: language::lsp::Uri,
+    report: language::lsp::FullDocumentDiagnosticReport,
     registration_id: Option<SharedString>,
 ) {
     let result_id = report.result_id.map(SharedString::new);

@@ -3,12 +3,12 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use collections::HashMap;
-use editor::actions::{
+use workspace::editor::actions::{
     FindAllReferences, GoToDeclaration, GoToDefinition, GoToImplementation, GoToTypeDefinition,
 };
-use editor::hover_links::{HoverLink, OpenDefinitionLocations};
-use editor::{Editor, EditorSettings, GotoDefinitionKind, OpenResultsIn};
-use file_icons::FileIcons;
+use workspace::editor::hover_links::{HoverLink, OpenDefinitionLocations};
+use workspace::editor::{Editor, EditorSettings, GotoDefinitionKind, OpenResultsIn};
+use icons::file_icons::FileIcons;
 use fuzzy::StringMatchCandidate;
 use gpui::{
     AnyElement, App, AppContext, AsyncWindowContext, Context, DismissEvent, DispatchPhase, Entity,
@@ -16,11 +16,11 @@ use gpui::{
     TextStyle, WeakEntity, prelude::*,
 };
 use language::{Buffer, HighlightId, LanguageAwareStyling};
-use picker::{Picker, PickerDelegate};
+use workspace::picker::{Picker, PickerDelegate};
 use project::{Location, LocationLink, Project, ProjectPath};
 use settings::{GoToDefinitionFallback, Settings as _};
 use text::{Anchor, Point};
-use theme_settings::ThemeSettings;
+use theme::theme_settings::ThemeSettings;
 use ui::{Divider, FluentBuilder};
 use ui::{ListItem, ListItemSpacing, prelude::*};
 use util::ResultExt as _;
@@ -432,7 +432,7 @@ impl LspLocationsPicker {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let preview = picker::picker_preview::editor_preview(project.clone(), window, cx);
+        let preview = workspace::picker::picker_preview::editor_preview(project.clone(), window, cx);
         let delegate = LspLocationsDelegate::new(kind, matches, project, editor, origin);
         let picker = cx.new(|cx| Picker::list_with_preview(delegate, preview, window, cx));
         let subscription = cx.subscribe(&picker, |_, _, _: &DismissEvent, cx| {
@@ -765,11 +765,11 @@ impl PickerDelegate for LspLocationsDelegate {
         cx.emit(DismissEvent);
     }
 
-    fn try_get_preview_data_for_match(&self, _cx: &App) -> Option<picker::PreviewUpdate> {
+    fn try_get_preview_data_for_match(&self, _cx: &App) -> Option<workspace::picker::PreviewUpdate> {
         let location_match = self.selected_location_match()?;
-        Some(picker::PreviewUpdate::from_buffer(
+        Some(workspace::picker::PreviewUpdate::from_buffer(
             location_match.buffer.clone(),
-            picker::MatchLocation {
+            workspace::picker::MatchLocation {
                 anchor_range: location_match.anchor_range.clone(),
                 range: location_match.range.clone(),
             },
@@ -915,7 +915,7 @@ fn render_matched_line(location_match: &LocationMatch, cx: &App) -> StyledText {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use editor::test::editor_lsp_test_context::EditorLspTestContext;
+    use workspace::editor::test::editor_lsp_test_context::EditorLspTestContext;
     use gpui::{Modifiers, TestAppContext};
     use indoc::indoc;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -924,7 +924,7 @@ mod tests {
     use workspace::Item as _;
 
     async fn rust_cx(
-        capabilities: lsp::ServerCapabilities,
+        capabilities: language::lsp::ServerCapabilities,
         cx: &mut TestAppContext,
     ) -> EditorLspTestContext {
         EditorLspTestContext::new_rust(capabilities, cx).await
@@ -946,14 +946,14 @@ mod tests {
         cx.update(|_window, cx| workspace.read(cx).active_modal::<LspLocationsPicker>(cx))
     }
 
-    fn references(uri: lsp::Uri, ranges: &[(u32, u32, u32)]) -> Vec<lsp::Location> {
+    fn references(uri: language::lsp::Uri, ranges: &[(u32, u32, u32)]) -> Vec<language::lsp::Location> {
         ranges
             .iter()
-            .map(|&(row, start, end)| lsp::Location {
+            .map(|&(row, start, end)| language::lsp::Location {
                 uri: uri.clone(),
-                range: lsp::Range::new(
-                    lsp::Position::new(row, start),
-                    lsp::Position::new(row, end),
+                range: language::lsp::Range::new(
+                    language::lsp::Position::new(row, start),
+                    language::lsp::Position::new(row, end),
                 ),
             })
             .collect()
@@ -969,8 +969,8 @@ mod tests {
     #[gpui::test]
     async fn test_multiple_references_open_picker(cx: &mut TestAppContext) {
         let mut cx = rust_cx(
-            lsp::ServerCapabilities {
-                references_provider: Some(lsp::OneOf::Left(true)),
+            language::lsp::ServerCapabilities {
+                references_provider: Some(language::lsp::OneOf::Left(true)),
                 ..Default::default()
             },
             cx,
@@ -978,7 +978,7 @@ mod tests {
         .await;
         cx.set_state(SOURCE);
         cx.lsp
-            .set_request_handler::<lsp::request::References, _, _>(async move |params, _| {
+            .set_request_handler::<language::lsp::request::References, _, _>(async move |params, _| {
                 let uri = params.text_document_position.text_document.uri;
                 Ok(Some(references(uri, &[(1, 8, 11), (2, 14, 17)])))
             });
@@ -994,8 +994,8 @@ mod tests {
     #[gpui::test]
     async fn test_single_result_jumps_without_picker(cx: &mut TestAppContext) {
         let mut cx = rust_cx(
-            lsp::ServerCapabilities {
-                references_provider: Some(lsp::OneOf::Left(true)),
+            language::lsp::ServerCapabilities {
+                references_provider: Some(language::lsp::OneOf::Left(true)),
                 ..Default::default()
             },
             cx,
@@ -1003,7 +1003,7 @@ mod tests {
         .await;
         cx.set_state(SOURCE);
         cx.lsp
-            .set_request_handler::<lsp::request::References, _, _>(async move |params, _| {
+            .set_request_handler::<language::lsp::request::References, _, _>(async move |params, _| {
                 let uri = params.text_document_position.text_document.uri;
                 Ok(Some(references(uri, &[(2, 14, 17)])))
             });
@@ -1027,8 +1027,8 @@ mod tests {
     #[gpui::test]
     async fn test_no_results_does_not_open_picker(cx: &mut TestAppContext) {
         let mut cx = rust_cx(
-            lsp::ServerCapabilities {
-                references_provider: Some(lsp::OneOf::Left(true)),
+            language::lsp::ServerCapabilities {
+                references_provider: Some(language::lsp::OneOf::Left(true)),
                 ..Default::default()
             },
             cx,
@@ -1036,7 +1036,7 @@ mod tests {
         .await;
         cx.set_state(SOURCE);
         cx.lsp
-            .set_request_handler::<lsp::request::References, _, _>(async move |_params, _| {
+            .set_request_handler::<language::lsp::request::References, _, _>(async move |_params, _| {
                 Ok(Some(Vec::new()))
             });
 
@@ -1051,9 +1051,9 @@ mod tests {
     #[gpui::test]
     async fn test_definition_falls_back_to_references_picker(cx: &mut TestAppContext) {
         let mut cx = rust_cx(
-            lsp::ServerCapabilities {
-                definition_provider: Some(lsp::OneOf::Left(true)),
-                references_provider: Some(lsp::OneOf::Left(true)),
+            language::lsp::ServerCapabilities {
+                definition_provider: Some(language::lsp::OneOf::Left(true)),
+                references_provider: Some(language::lsp::OneOf::Left(true)),
                 ..Default::default()
             },
             cx,
@@ -1061,11 +1061,11 @@ mod tests {
         .await;
         cx.set_state(SOURCE);
         cx.lsp
-            .set_request_handler::<lsp::request::GotoDefinition, _, _>(async move |_params, _| {
+            .set_request_handler::<language::lsp::request::GotoDefinition, _, _>(async move |_params, _| {
                 Ok(None)
             });
         cx.lsp
-            .set_request_handler::<lsp::request::References, _, _>(async move |params, _| {
+            .set_request_handler::<language::lsp::request::References, _, _>(async move |params, _| {
                 let uri = params.text_document_position.text_document.uri;
                 Ok(Some(references(uri, &[(1, 8, 11), (2, 14, 17)])))
             });
@@ -1081,8 +1081,8 @@ mod tests {
     #[gpui::test]
     async fn test_fuzzy_filter_matches_subsequence(cx: &mut TestAppContext) {
         let mut cx = rust_cx(
-            lsp::ServerCapabilities {
-                references_provider: Some(lsp::OneOf::Left(true)),
+            language::lsp::ServerCapabilities {
+                references_provider: Some(language::lsp::OneOf::Left(true)),
                 ..Default::default()
             },
             cx,
@@ -1090,7 +1090,7 @@ mod tests {
         .await;
         cx.set_state(SOURCE);
         cx.lsp
-            .set_request_handler::<lsp::request::References, _, _>(async move |params, _| {
+            .set_request_handler::<language::lsp::request::References, _, _>(async move |params, _| {
                 let uri = params.text_document_position.text_document.uri;
                 Ok(Some(references(uri, &[(1, 8, 11), (2, 14, 17)])))
             });
@@ -1118,9 +1118,9 @@ mod tests {
     async fn test_cmd_click_fallback_honors_lsp_results_location(cx: &mut TestAppContext) {
         cx.update(crate::lsp_locations::init);
         let mut cx = rust_cx(
-            lsp::ServerCapabilities {
-                definition_provider: Some(lsp::OneOf::Left(true)),
-                references_provider: Some(lsp::OneOf::Left(true)),
+            language::lsp::ServerCapabilities {
+                definition_provider: Some(language::lsp::OneOf::Left(true)),
+                references_provider: Some(language::lsp::OneOf::Left(true)),
                 ..Default::default()
             },
             cx,
@@ -1135,11 +1135,11 @@ mod tests {
         });
         cx.set_state(SOURCE);
         cx.lsp
-            .set_request_handler::<lsp::request::GotoDefinition, _, _>(async move |_params, _| {
+            .set_request_handler::<language::lsp::request::GotoDefinition, _, _>(async move |_params, _| {
                 Ok(None)
             });
         cx.lsp
-            .set_request_handler::<lsp::request::References, _, _>(async move |params, _| {
+            .set_request_handler::<language::lsp::request::References, _, _>(async move |params, _| {
                 let uri = params.text_document_position.text_document.uri;
                 Ok(Some(references(uri, &[(1, 8, 11), (2, 14, 17)])))
             });
@@ -1266,8 +1266,8 @@ mod tests {
     async fn test_type_definition_honors_lsp_results_location(cx: &mut TestAppContext) {
         cx.update(crate::lsp_locations::init);
         let mut cx = rust_cx(
-            lsp::ServerCapabilities {
-                type_definition_provider: Some(lsp::TypeDefinitionProviderCapability::Simple(true)),
+            language::lsp::ServerCapabilities {
+                type_definition_provider: Some(language::lsp::TypeDefinitionProviderCapability::Simple(true)),
                 ..Default::default()
             },
             cx,
@@ -1288,10 +1288,10 @@ mod tests {
             }
         "#});
         cx.lsp
-            .set_request_handler::<lsp::request::GotoTypeDefinition, _, _>(
+            .set_request_handler::<language::lsp::request::GotoTypeDefinition, _, _>(
                 async move |params, _| {
                     let uri = params.text_document_position_params.text_document.uri;
-                    Ok(Some(lsp::GotoDefinitionResponse::Array(references(
+                    Ok(Some(language::lsp::GotoDefinitionResponse::Array(references(
                         uri,
                         &[(1, 11, 14), (2, 11, 14)],
                     ))))
@@ -1310,8 +1310,8 @@ mod tests {
     async fn test_declaration_honors_lsp_results_location(cx: &mut TestAppContext) {
         cx.update(crate::lsp_locations::init);
         let mut cx = rust_cx(
-            lsp::ServerCapabilities {
-                declaration_provider: Some(lsp::DeclarationCapability::Simple(true)),
+            language::lsp::ServerCapabilities {
+                declaration_provider: Some(language::lsp::DeclarationCapability::Simple(true)),
                 ..Default::default()
             },
             cx,
@@ -1332,9 +1332,9 @@ mod tests {
             }
         "#});
         cx.lsp
-            .set_request_handler::<lsp::request::GotoDeclaration, _, _>(async move |params, _| {
+            .set_request_handler::<language::lsp::request::GotoDeclaration, _, _>(async move |params, _| {
                 let uri = params.text_document_position_params.text_document.uri;
-                Ok(Some(lsp::GotoDefinitionResponse::Array(references(
+                Ok(Some(language::lsp::GotoDefinitionResponse::Array(references(
                     uri,
                     &[(1, 8, 11), (2, 8, 11)],
                 ))))
@@ -1358,10 +1358,10 @@ mod tests {
         disabled: bool,
     ) {
         let mut cx = rust_cx(
-            lsp::ServerCapabilities {
-                definition_provider: Some(lsp::OneOf::Left(true)),
-                type_definition_provider: Some(lsp::TypeDefinitionProviderCapability::Simple(true)),
-                ..lsp::ServerCapabilities::default()
+            language::lsp::ServerCapabilities {
+                definition_provider: Some(language::lsp::OneOf::Left(true)),
+                type_definition_provider: Some(language::lsp::TypeDefinitionProviderCapability::Simple(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             cx,
         )
@@ -1387,7 +1387,7 @@ mod tests {
         cx.set_state(&source);
         if disabled {
             cx.update_editor(|editor, _, _| {
-                editor.set_mode(editor::EditorMode::AutoHeight {
+                editor.set_mode(workspace::editor::EditorMode::AutoHeight {
                     min_lines: 1,
                     max_lines: None,
                 })
@@ -1405,7 +1405,7 @@ mod tests {
         for kind in [false, true] {
             let requests = requests.clone();
             let completed = completed.clone();
-            let handler = move |params: lsp::GotoDefinitionParams, app: gpui::AsyncApp| {
+            let handler = move |params: language::lsp::GotoDefinitionParams, app: gpui::AsyncApp| {
                 let requests = requests.clone();
                 let completed = completed.clone();
                 async move {
@@ -1416,7 +1416,7 @@ mod tests {
                     }
                     completed.fetch_add(1, Ordering::SeqCst);
                     let (start, end) = if kind { (14, 16) } else { (8, 11) };
-                    Ok(Some(lsp::GotoDefinitionResponse::Array(references(
+                    Ok(Some(language::lsp::GotoDefinitionResponse::Array(references(
                         params.text_document.uri,
                         &[(1, start, end), (3, start, end)],
                     ))))
@@ -1424,10 +1424,10 @@ mod tests {
             };
             if kind {
                 cx.lsp
-                    .set_request_handler::<lsp::request::GotoTypeDefinition, _, _>(handler);
+                    .set_request_handler::<language::lsp::request::GotoTypeDefinition, _, _>(handler);
             } else {
                 cx.lsp
-                    .set_request_handler::<lsp::request::GotoDefinition, _, _>(handler);
+                    .set_request_handler::<language::lsp::request::GotoDefinition, _, _>(handler);
             }
         }
         let modifiers = Modifiers {
@@ -1436,9 +1436,9 @@ mod tests {
             ..cx.read(Modifiers::secondary_key)
         };
         let mut expected_requests = Vec::new();
-        let query = lsp::TextDocumentPositionParams {
-            text_document: lsp::TextDocumentIdentifier::new(cx.buffer_lsp_url.clone()),
-            position: lsp::Position::new(9, 15),
+        let query = language::lsp::TextDocumentPositionParams {
+            text_document: language::lsp::TextDocumentIdentifier::new(cx.buffer_lsp_url.clone()),
+            position: language::lsp::Position::new(9, 15),
         };
         if let Some(shift) = hover {
             let mut modifiers = modifiers;
@@ -1528,9 +1528,9 @@ mod tests {
         targets: &[(u32, u32, u32)],
     ) -> (EditorLspTestContext, Arc<AtomicUsize>) {
         let mut cx = rust_cx(
-            lsp::ServerCapabilities {
-                definition_provider: Some(lsp::OneOf::Left(true)),
-                ..lsp::ServerCapabilities::default()
+            language::lsp::ServerCapabilities {
+                definition_provider: Some(language::lsp::OneOf::Left(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             cx,
         )
@@ -1544,12 +1544,12 @@ mod tests {
         cx.set_state(SOURCE);
         let requests = Arc::new(AtomicUsize::new(0));
         let locations = references(cx.buffer_lsp_url.clone(), targets);
-        cx.set_request_handler::<lsp::request::GotoDefinition, _, _>({
+        cx.set_request_handler::<language::lsp::request::GotoDefinition, _, _>({
             let requests = requests.clone();
             move |uri, params, app| {
                 let params = params.text_document_position_params;
                 assert_eq!(params.text_document.uri, uri);
-                assert_eq!(params.position, lsp::Position::new(1, 9));
+                assert_eq!(params.position, language::lsp::Position::new(1, 9));
                 let empty = requests.fetch_add(1, Ordering::SeqCst) == 0 && empty_hover;
                 let locations = locations.clone();
                 async move {
@@ -1558,7 +1558,7 @@ mod tests {
                             .timer(Duration::from_secs(1))
                             .await;
                     }
-                    Ok(Some(lsp::GotoDefinitionResponse::Array(if empty {
+                    Ok(Some(language::lsp::GotoDefinitionResponse::Array(if empty {
                         Vec::new()
                     } else {
                         locations

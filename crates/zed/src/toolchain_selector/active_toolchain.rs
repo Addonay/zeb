@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use editor::Editor;
+use workspace::editor::Editor;
 use gpui::{
     App, AsyncWindowContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
     Subscription, Task, WeakEntity, Window, div,

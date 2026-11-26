@@ -2,8 +2,8 @@ use std::{ops::Range, sync::Arc};
 
 use gpui::{App, AppContext, Entity, FontWeight, HighlightStyle, SharedString};
 use language::LanguageRegistry;
-use lsp::LanguageServerId;
-use markdown::Markdown;
+use language::lsp::LanguageServerId;
+use crate::markdown::Markdown;
 use rpc::proto::{self, documentation};
 use util::maybe;
 
@@ -11,7 +11,7 @@ use util::maybe;
 pub struct SignatureHelp {
     pub active_signature: usize,
     pub signatures: Vec<SignatureHelpData>,
-    pub(super) original_data: lsp::SignatureHelp,
+    pub(super) original_data: language::lsp::SignatureHelp,
 }
 
 #[derive(Debug, Clone)]
@@ -30,7 +30,7 @@ pub struct ParameterInfo {
 
 impl SignatureHelp {
     pub fn new(
-        help: lsp::SignatureHelp,
+        help: language::lsp::SignatureHelp,
         language_registry: Option<Arc<LanguageRegistry>>,
         lang_server_id: Option<LanguageServerId>,
         cx: &mut App,
@@ -52,7 +52,7 @@ impl SignatureHelp {
             if let Some(parameters) = &signature.parameters {
                 for (index, parameter) in parameters.iter().enumerate() {
                     let label_range = match &parameter.label {
-                        &lsp::ParameterLabel::LabelOffsets([offset1, offset2]) => {
+                        &language::lsp::ParameterLabel::LabelOffsets([offset1, offset2]) => {
                             maybe!({
                                 let offset1 = offset1 as usize;
                                 let offset2 = offset2 as usize;
@@ -78,7 +78,7 @@ impl SignatureHelp {
                                 }
                             })
                         }
-                        lsp::ParameterLabel::Simple(parameter_label) => {
+                        language::lsp::ParameterLabel::Simple(parameter_label) => {
                             if let Some(start) = signature.label.find(parameter_label) {
                                 Some(start..start + parameter_label.len())
                             } else {
@@ -130,19 +130,19 @@ impl SignatureHelp {
 }
 
 fn documentation_to_markdown(
-    documentation: &lsp::Documentation,
+    documentation: &language::lsp::Documentation,
     language_registry: Option<Arc<LanguageRegistry>>,
     cx: &mut App,
 ) -> Entity<Markdown> {
     match documentation {
-        lsp::Documentation::String(string) => {
+        language::lsp::Documentation::String(string) => {
             cx.new(|cx| Markdown::new_text(SharedString::from(string), cx))
         }
-        lsp::Documentation::MarkupContent(markup) => match markup.kind {
-            lsp::MarkupKind::PlainText => {
+        language::lsp::Documentation::MarkupContent(markup) => match markup.kind {
+            language::lsp::MarkupKind::PlainText => {
                 cx.new(|cx| Markdown::new_text(SharedString::from(&markup.value), cx))
             }
-            lsp::MarkupKind::Markdown => cx.new(|cx| {
+            language::lsp::MarkupKind::Markdown => cx.new(|cx| {
                 Markdown::new(
                     SharedString::from(&markup.value),
                     language_registry,
@@ -154,7 +154,7 @@ fn documentation_to_markdown(
     }
 }
 
-pub fn lsp_to_proto_signature(lsp_help: lsp::SignatureHelp) -> proto::SignatureHelp {
+pub fn lsp_to_proto_signature(lsp_help: language::lsp::SignatureHelp) -> proto::SignatureHelp {
     proto::SignatureHelp {
         signatures: lsp_help
             .signatures
@@ -168,10 +168,10 @@ pub fn lsp_to_proto_signature(lsp_help: lsp::SignatureHelp) -> proto::SignatureH
                     .into_iter()
                     .map(|parameter_info| proto::ParameterInformation {
                         label: Some(match parameter_info.label {
-                            lsp::ParameterLabel::Simple(label) => {
+                            language::lsp::ParameterLabel::Simple(label) => {
                                 proto::parameter_information::Label::Simple(label)
                             }
-                            lsp::ParameterLabel::LabelOffsets(offsets) => {
+                            language::lsp::ParameterLabel::LabelOffsets(offsets) => {
                                 proto::parameter_information::Label::LabelOffsets(
                                     proto::LabelOffsets {
                                         start: offsets[0],
@@ -191,13 +191,13 @@ pub fn lsp_to_proto_signature(lsp_help: lsp::SignatureHelp) -> proto::SignatureH
     }
 }
 
-fn lsp_to_proto_documentation(documentation: lsp::Documentation) -> proto::Documentation {
+fn lsp_to_proto_documentation(documentation: language::lsp::Documentation) -> proto::Documentation {
     proto::Documentation {
         content: Some(match documentation {
-            lsp::Documentation::String(string) => proto::documentation::Content::Value(string),
-            lsp::Documentation::MarkupContent(content) => {
+            language::lsp::Documentation::String(string) => proto::documentation::Content::Value(string),
+            language::lsp::Documentation::MarkupContent(content) => {
                 proto::documentation::Content::MarkupContent(proto::MarkupContent {
-                    is_markdown: matches!(content.kind, lsp::MarkupKind::Markdown),
+                    is_markdown: matches!(content.kind, language::lsp::MarkupKind::Markdown),
                     value: content.value,
                 })
             }
@@ -205,12 +205,12 @@ fn lsp_to_proto_documentation(documentation: lsp::Documentation) -> proto::Docum
     }
 }
 
-pub fn proto_to_lsp_signature(proto_help: proto::SignatureHelp) -> lsp::SignatureHelp {
-    lsp::SignatureHelp {
+pub fn proto_to_lsp_signature(proto_help: proto::SignatureHelp) -> language::lsp::SignatureHelp {
+    language::lsp::SignatureHelp {
         signatures: proto_help
             .signatures
             .into_iter()
-            .map(|signature| lsp::SignatureInformation {
+            .map(|signature| language::lsp::SignatureInformation {
                 label: signature.label,
                 documentation: signature.documentation.and_then(proto_to_lsp_documentation),
                 parameters: Some(
@@ -218,13 +218,13 @@ pub fn proto_to_lsp_signature(proto_help: proto::SignatureHelp) -> lsp::Signatur
                         .parameters
                         .into_iter()
                         .filter_map(|parameter_info| {
-                            Some(lsp::ParameterInformation {
+                            Some(language::lsp::ParameterInformation {
                                 label: match parameter_info.label? {
                                     proto::parameter_information::Label::Simple(string) => {
-                                        lsp::ParameterLabel::Simple(string)
+                                        language::lsp::ParameterLabel::Simple(string)
                                     }
                                     proto::parameter_information::Label::LabelOffsets(offsets) => {
-                                        lsp::ParameterLabel::LabelOffsets([
+                                        language::lsp::ParameterLabel::LabelOffsets([
                                             offsets.start,
                                             offsets.end,
                                         ])
@@ -245,19 +245,19 @@ pub fn proto_to_lsp_signature(proto_help: proto::SignatureHelp) -> lsp::Signatur
     }
 }
 
-fn proto_to_lsp_documentation(documentation: proto::Documentation) -> Option<lsp::Documentation> {
+fn proto_to_lsp_documentation(documentation: proto::Documentation) -> Option<language::lsp::Documentation> {
     {
         Some(match documentation.content? {
-            documentation::Content::Value(string) => lsp::Documentation::String(string),
+            documentation::Content::Value(string) => language::lsp::Documentation::String(string),
             documentation::Content::MarkupContent(markup) => {
-                lsp::Documentation::MarkupContent(if markup.is_markdown {
-                    lsp::MarkupContent {
-                        kind: lsp::MarkupKind::Markdown,
+                language::lsp::Documentation::MarkupContent(if markup.is_markdown {
+                    language::lsp::MarkupContent {
+                        kind: language::lsp::MarkupKind::Markdown,
                         value: markup.value,
                     }
                 } else {
-                    lsp::MarkupContent {
-                        kind: lsp::MarkupKind::PlainText,
+                    language::lsp::MarkupContent {
+                        kind: language::lsp::MarkupKind::PlainText,
                         value: markup.value,
                     }
                 })

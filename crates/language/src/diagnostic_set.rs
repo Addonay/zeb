@@ -1,7 +1,7 @@
 use crate::{Diagnostic, RelatedInformation, RelatedLocation, range_to_lsp};
 use anyhow::Result;
 use collections::HashMap;
-use lsp::LanguageServerId;
+use crate::lsp::LanguageServerId;
 use serde::Serialize;
 use std::{
     cmp::{Ordering, Reverse},
@@ -152,16 +152,16 @@ impl DiagnosticEntry<PointUtf16> {
     /// Returns a raw LSP diagnostic used to provide diagnostic context to LSP
     /// codeAction request. `uri` names the file this entry belongs to, which the
     /// related information of that same file is reported against.
-    pub fn to_lsp_diagnostic_stub(&self, uri: &lsp::Uri) -> Result<lsp::Diagnostic> {
+    pub fn to_lsp_diagnostic_stub(&self, uri: &crate::lsp::Uri) -> Result<crate::lsp::Diagnostic> {
         let range = range_to_lsp(self.range.clone())?;
 
         let mut related_information = None;
         if let Some(information) = &self.related_information {
             let mut locations = Vec::with_capacity(information.len());
             for information in information.iter() {
-                locations.push(lsp::DiagnosticRelatedInformation {
+                locations.push(crate::lsp::DiagnosticRelatedInformation {
                     location: match &information.location {
-                        RelatedLocation::InBuffer(range) => lsp::Location {
+                        RelatedLocation::InBuffer(range) => crate::lsp::Location {
                             uri: uri.clone(),
                             range: range_to_lsp(range.clone())?,
                         },
@@ -173,7 +173,7 @@ impl DiagnosticEntry<PointUtf16> {
             related_information = Some(locations);
         }
 
-        Ok(lsp::Diagnostic {
+        Ok(crate::lsp::Diagnostic {
             range,
             code: self.diagnostic.code.clone(),
             severity: Some(self.diagnostic.severity),

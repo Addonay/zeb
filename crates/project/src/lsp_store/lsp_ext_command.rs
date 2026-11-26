@@ -16,19 +16,19 @@ use language::{
     Buffer, point_to_lsp,
     proto::{deserialize_anchor, serialize_anchor},
 };
-use lsp::{AdapterServerCapabilities, LanguageServer, LanguageServerId};
+use language::lsp::{AdapterServerCapabilities, LanguageServer, LanguageServerId};
 use rpc::proto::{self, PeerId};
 use serde::{Deserialize, Serialize};
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
 };
-use task::TaskTemplate;
+use language::task::TaskTemplate;
 use text::{BufferId, PointUtf16, ToPointUtf16};
 
 pub enum LspExtExpandMacro {}
 
-impl lsp::request::Request for LspExtExpandMacro {
+impl language::lsp::request::Request for LspExtExpandMacro {
     type Params = ExpandMacroParams;
     type Result = Option<ExpandedMacro>;
     const METHOD: &'static str = "rust-analyzer/expandMacro";
@@ -37,8 +37,8 @@ impl lsp::request::Request for LspExtExpandMacro {
 #[derive(Deserialize, Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ExpandMacroParams {
-    pub text_document: lsp::TextDocumentIdentifier,
-    pub position: lsp::Position,
+    pub text_document: language::lsp::TextDocumentIdentifier,
+    pub position: language::lsp::Position,
 }
 
 #[derive(Default, Deserialize, Serialize, Debug)]
@@ -161,7 +161,7 @@ impl LspCommand for ExpandMacro {
 
 pub enum LspOpenDocs {}
 
-impl lsp::request::Request for LspOpenDocs {
+impl language::lsp::request::Request for LspOpenDocs {
     type Params = OpenDocsParams;
     type Result = Option<DocsUrls>;
     const METHOD: &'static str = "experimental/externalDocs";
@@ -170,8 +170,8 @@ impl lsp::request::Request for LspOpenDocs {
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenDocsParams {
-    pub text_document: lsp::TextDocumentIdentifier,
-    pub position: lsp::Position,
+    pub text_document: language::lsp::TextDocumentIdentifier,
+    pub position: language::lsp::Position,
 }
 
 #[derive(Serialize, Deserialize, Debug, Default)]
@@ -218,10 +218,10 @@ impl LspCommand for OpenDocs {
         _: &Arc<LanguageServer>,
         _: &App,
     ) -> Result<OpenDocsParams> {
-        let uri = lsp::Uri::from_file_path(path)
+        let uri = language::lsp::Uri::from_file_path(path)
             .map_err(|()| anyhow::anyhow!("{path:?} is not a valid URI"))?;
         Ok(OpenDocsParams {
-            text_document: lsp::TextDocumentIdentifier { uri },
+            text_document: language::lsp::TextDocumentIdentifier { uri },
             position: point_to_lsp(self.position),
         })
     }
@@ -297,7 +297,7 @@ impl LspCommand for OpenDocs {
 
 pub enum LspSwitchSourceHeader {}
 
-impl lsp::request::Request for LspSwitchSourceHeader {
+impl language::lsp::request::Request for LspSwitchSourceHeader {
     type Params = SwitchSourceHeaderParams;
     type Result = Option<SwitchSourceHeaderResult>;
     const METHOD: &'static str = "textDocument/switchSourceHeader";
@@ -305,7 +305,7 @@ impl lsp::request::Request for LspSwitchSourceHeader {
 
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
-pub struct SwitchSourceHeaderParams(lsp::TextDocumentIdentifier);
+pub struct SwitchSourceHeaderParams(language::lsp::TextDocumentIdentifier);
 
 #[derive(Serialize, Deserialize, Debug, Default)]
 #[serde(rename_all = "camelCase")]
@@ -324,9 +324,9 @@ pub struct GoToParentModule {
 
 pub struct LspGoToParentModule {}
 
-impl lsp::request::Request for LspGoToParentModule {
-    type Params = lsp::TextDocumentPositionParams;
-    type Result = Option<Vec<lsp::LocationLink>>;
+impl language::lsp::request::Request for LspGoToParentModule {
+    type Params = language::lsp::TextDocumentPositionParams;
+    type Result = Option<Vec<language::lsp::LocationLink>>;
     const METHOD: &'static str = "experimental/parentModule";
 }
 
@@ -443,20 +443,20 @@ impl LspCommand for GoToParentModule {
         _: &Buffer,
         _: &Arc<LanguageServer>,
         _: &App,
-    ) -> Result<lsp::TextDocumentPositionParams> {
+    ) -> Result<language::lsp::TextDocumentPositionParams> {
         make_lsp_text_document_position(path, self.position)
     }
 
     async fn response_from_lsp(
         self,
-        links: Option<Vec<lsp::LocationLink>>,
+        links: Option<Vec<language::lsp::LocationLink>>,
         lsp_store: Entity<LspStore>,
         buffer: Entity<Buffer>,
         server_id: LanguageServerId,
         cx: AsyncApp,
     ) -> anyhow::Result<Vec<LocationLink>> {
         location_links_from_lsp(
-            links.map(lsp::GotoDefinitionResponse::Link),
+            links.map(language::lsp::GotoDefinitionResponse::Link),
             lsp_store,
             buffer,
             server_id,
@@ -557,7 +557,7 @@ impl LspCommand for GoToParentModule {
 // RunnableKind to determine which variant to deserialize.
 pub enum Runnables {}
 
-impl lsp::request::Request for Runnables {
+impl language::lsp::request::Request for Runnables {
     type Params = RunnablesParams;
     type Result = Vec<Runnable>;
     const METHOD: &'static str = "experimental/runnables";
@@ -566,9 +566,9 @@ impl lsp::request::Request for Runnables {
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct RunnablesParams {
-    pub text_document: lsp::TextDocumentIdentifier,
+    pub text_document: language::lsp::TextDocumentIdentifier,
     #[serde(default)]
-    pub position: Option<lsp::Position>,
+    pub position: Option<language::lsp::Position>,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
@@ -576,7 +576,7 @@ pub struct RunnablesParams {
 pub struct Runnable {
     pub label: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub location: Option<lsp::LocationLink>,
+    pub location: Option<language::lsp::LocationLink>,
     #[serde(flatten)]
     pub args: RunnableArgs,
 }
@@ -710,7 +710,7 @@ impl LspCommand for GetLspRunnables {
     ) -> Result<RunnablesParams> {
         let url = file_path_to_lsp_url(path)?;
         Ok(RunnablesParams {
-            text_document: lsp::TextDocumentIdentifier::new(url),
+            text_document: language::lsp::TextDocumentIdentifier::new(url),
             position: self
                 .position
                 .map(|anchor| point_to_lsp(anchor.to_point_utf16(&buffer.snapshot()))),
@@ -826,12 +826,12 @@ pub struct LspExtRunFlycheck {}
 #[derive(Debug)]
 pub struct LspExtClearFlycheck {}
 
-impl lsp::notification::Notification for LspExtCancelFlycheck {
+impl language::lsp::notification::Notification for LspExtCancelFlycheck {
     type Params = ();
     const METHOD: &'static str = "rust-analyzer/cancelFlycheck";
 }
 
-impl lsp::notification::Notification for LspExtRunFlycheck {
+impl language::lsp::notification::Notification for LspExtRunFlycheck {
     type Params = RunFlycheckParams;
     const METHOD: &'static str = "rust-analyzer/runFlycheck";
 }
@@ -839,10 +839,10 @@ impl lsp::notification::Notification for LspExtRunFlycheck {
 #[derive(Deserialize, Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct RunFlycheckParams {
-    pub text_document: Option<lsp::TextDocumentIdentifier>,
+    pub text_document: Option<language::lsp::TextDocumentIdentifier>,
 }
 
-impl lsp::notification::Notification for LspExtClearFlycheck {
+impl language::lsp::notification::Notification for LspExtClearFlycheck {
     type Params = ();
     const METHOD: &'static str = "rust-analyzer/clearFlycheck";
 }

@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, ops::Deref, path::Path};
 use collections::sum_tree::Cursor;
 use text::Bias;
 use util::rel_path::RelPath;
-use worktree::{Entry, PathProgress, PathTarget, Traversal};
+use crate::worktree::{Entry, PathProgress, PathTarget, Traversal};
 
 use super::{RepositoryId, RepositorySnapshot, StatusEntry};
 
@@ -164,7 +164,7 @@ pub struct ChildEntriesGitIter<'a> {
 impl<'a> ChildEntriesGitIter<'a> {
     pub fn new(
         repo_snapshots: &'a HashMap<RepositoryId, RepositorySnapshot>,
-        worktree_snapshot: &'a worktree::Snapshot,
+        worktree_snapshot: &'a crate::worktree::Snapshot,
         parent_path: &'a RelPath,
     ) -> Self {
         let mut traversal = GitTraversal::new(

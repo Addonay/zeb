@@ -10,7 +10,7 @@ use gpui::{
     MouseUpEvent, Pixels, Point, Role, Size, Subscription, TaskExt, WeakEntity, anchored, canvas,
     deferred, point, prelude::*, px, relative,
 };
-use menu::{SelectChild, SelectFirst, SelectLast, SelectNext, SelectParent, SelectPrevious};
+use crate::menu::{SelectChild, SelectFirst, SelectLast, SelectNext, SelectParent, SelectPrevious};
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
@@ -397,7 +397,7 @@ impl ContextMenu {
                         }
                     }
 
-                    this.cancel(&menu::Cancel, window, cx)
+                    this.cancel(&crate::menu::Cancel, window, cx)
                 },
             );
             window.refresh();
@@ -987,7 +987,7 @@ impl ContextMenu {
         self.selected_index
     }
 
-    pub fn confirm(&mut self, _: &menu::Confirm, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn confirm(&mut self, _: &crate::menu::Confirm, window: &mut Window, cx: &mut Context<Self>) {
         let Some(ix) = self.selected_index else {
             return cx.emit(DismissEvent);
         };
@@ -1035,7 +1035,7 @@ impl ContextMenu {
 
     pub fn secondary_confirm(
         &mut self,
-        _: &menu::SecondaryConfirm,
+        _: &crate::menu::SecondaryConfirm,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -1121,7 +1121,7 @@ impl ContextMenu {
         self.rebuild(window, cx);
     }
 
-    pub fn cancel(&mut self, _: &menu::Cancel, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn cancel(&mut self, _: &crate::menu::Cancel, window: &mut Window, cx: &mut Context<Self>) {
         if self.main_menu.is_some() {
             cx.emit(DismissEvent);
 
@@ -1505,7 +1505,7 @@ impl ContextMenu {
                     .await;
                 cx.update(|window, cx| {
                     this.update(cx, |this, cx| {
-                        this.cancel(&menu::Cancel, window, cx);
+                        this.cancel(&crate::menu::Cancel, window, cx);
                         window.dispatch_action(action, cx);
                     })
                 })
@@ -2252,7 +2252,7 @@ impl ContextMenu {
                     }
                 }
 
-                context_menu.cancel(&menu::Cancel, window, cx)
+                context_menu.cancel(&crate::menu::Cancel, window, cx)
             },
         );
         window.refresh();
@@ -2447,7 +2447,7 @@ impl Render for ContextMenu {
                                     }
                                 }
 
-                                this.cancel(&menu::Cancel, window, cx)
+                                this.cancel(&crate::menu::Cancel, window, cx)
                             },
                         ))
                         .when_some(self.end_slot_action.as_ref(), |el, action| {
@@ -2574,7 +2574,7 @@ mod tests {
         cx.update(|cx| {
             let settings_store = settings::SettingsStore::test(cx);
             cx.set_global(settings_store);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         });
         let window = cx.open_window(size(px(700.), px(400.)), |window, cx| SubmenuTestView {
             menu: build(window, cx),
@@ -2688,7 +2688,7 @@ mod tests {
         submenu.update_in(&mut visual, |submenu, window, cx| {
             submenu.select_first(&SelectFirst, window, cx);
         });
-        visual.dispatch_action(menu::Confirm);
+        visual.dispatch_action(crate::menu::Confirm);
         visual.run_until_parked();
         assert_eq!(dismissals.get(), 1);
     }
@@ -2760,9 +2760,9 @@ mod tests {
                         menu.select_first(&SelectFirst, window, cx);
                     });
                     if count == 3 {
-                        visual.dispatch_action(menu::Confirm);
+                        visual.dispatch_action(crate::menu::Confirm);
                     } else {
-                        visual.dispatch_action(menu::SecondaryConfirm);
+                        visual.dispatch_action(crate::menu::SecondaryConfirm);
                     }
                 }
             }
@@ -2788,7 +2788,7 @@ mod tests {
             assert_eq!(dismissals.get(), 0);
         }
 
-        visual.dispatch_action(menu::Cancel);
+        visual.dispatch_action(crate::menu::Cancel);
         visual.run_until_parked();
         assert_eq!(
             dismissals.get(),
@@ -2827,12 +2827,12 @@ mod tests {
         let submenu = open_selected_submenu(&menu, &mut visual);
         submenu.update_in(&mut visual, |submenu, window, cx| {
             submenu.select_last(window, cx);
-            submenu.confirm(&menu::Confirm, window, cx);
+            submenu.confirm(&crate::menu::Confirm, window, cx);
             assert_eq!(submenu.selected_index(), Some(1));
         });
         visual.run_until_parked();
         submenu.update_in(&mut visual, |submenu, window, cx| {
-            submenu.confirm(&menu::Confirm, window, cx);
+            submenu.confirm(&crate::menu::Confirm, window, cx);
         });
         visual.run_until_parked();
         menu.read_with(&visual, |menu, _| {
@@ -2932,7 +2932,7 @@ mod tests {
         submenu.update_in(&mut visual, |submenu, window, cx| {
             submenu.select_first(&SelectFirst, window, cx)
         });
-        visual.dispatch_action(menu::Confirm);
+        visual.dispatch_action(crate::menu::Confirm);
         visual.run_until_parked();
         menu.read_with(&visual, |menu, _| {
             assert!(matches!(menu.submenu_state, SubmenuState::Closed));
@@ -2998,7 +2998,7 @@ mod tests {
         });
         let parent = open_selected_submenu(&menu, &mut visual);
         let submenu = open_selected_submenu(&parent, &mut visual);
-        visual.dispatch_action(menu::Confirm);
+        visual.dispatch_action(crate::menu::Confirm);
         visual.run_until_parked();
         visual.update(|window, cx| {
             window.draw(cx).clear(cx);
@@ -3037,7 +3037,7 @@ mod tests {
             menu.select_first(&SelectFirst, window, cx)
         });
         open_selected_submenu(&menu, &mut visual);
-        visual.dispatch_action(menu::Confirm);
+        visual.dispatch_action(crate::menu::Confirm);
         visual.run_until_parked();
         assert_eq!(dismissals.get(), 1);
     }
@@ -3072,7 +3072,7 @@ mod tests {
         cx.update(|cx| {
             let settings_store = settings::SettingsStore::test(cx);
             cx.set_global(settings_store);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         });
 
         for (left, opens_left) in [(px(40.), false), (px(460.), true)] {
@@ -3174,7 +3174,7 @@ mod tests {
         cx.update(|cx| {
             let settings_store = settings::SettingsStore::test(cx);
             cx.set_global(settings_store);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         });
 
         let window = cx.open_window(size(px(900.), px(400.)), |window, cx| {
@@ -3262,7 +3262,7 @@ mod tests {
         cx.update(|cx| {
             let settings_store = settings::SettingsStore::test(cx);
             cx.set_global(settings_store);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         });
 
         let window = cx.open_window(size(px(700.), px(400.)), move |window, cx| {
@@ -3420,7 +3420,7 @@ mod tests {
 
         menu.update_in(&mut visual, |menu, window, cx| {
             menu.select_first(&SelectFirst, window, cx);
-            menu.confirm(&menu::Confirm, window, cx);
+            menu.confirm(&crate::menu::Confirm, window, cx);
         });
         draw_frames(&mut visual);
 
@@ -3503,7 +3503,7 @@ mod tests {
         cx.update(|cx| {
             let settings_store = settings::SettingsStore::test(cx);
             cx.set_global(settings_store);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         });
 
         let window = cx
@@ -3636,7 +3636,7 @@ mod tests {
 
         context_menu.update_in(cx, |context_menu, window, cx| {
             assert_eq!(None, context_menu.selected_index);
-            context_menu.confirm(&menu::Confirm, window, cx);
+            context_menu.confirm(&crate::menu::Confirm, window, cx);
         });
         cx.run_until_parked();
 

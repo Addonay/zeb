@@ -560,7 +560,7 @@ mod tests {
         cx.update(|cx| {
             let settings_store = settings::SettingsStore::test(cx);
             cx.set_global(settings_store);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         });
 
         for example in Example::ALL {
@@ -596,8 +596,8 @@ mod tests {
                 });
 
                 if matches!(example, Example::Standard | Example::Persistent) {
-                    visual.dispatch_action(menu::SelectFirst);
-                    visual.dispatch_action(menu::Confirm);
+                    visual.dispatch_action(crate::menu::SelectFirst);
+                    visual.dispatch_action(crate::menu::Confirm);
                     visual.run_until_parked();
                     preview.read_with(&visual, |preview, _| {
                         assert_eq!(
@@ -616,7 +616,7 @@ mod tests {
                 }
 
                 if example != Example::Standard {
-                    visual.dispatch_action(menu::Cancel);
+                    visual.dispatch_action(crate::menu::Cancel);
                 }
                 visual.run_until_parked();
                 visual.update(|window, cx| window.draw(cx).clear(cx));

@@ -18,7 +18,7 @@ use std::num::NonZeroU64;
 use std::path::PathBuf;
 use std::sync::Arc;
 use util::{ResultExt, rel_path::RelPath};
-use worktree::{LoadedBinaryFile, PathChange, Worktree, WorktreeId};
+use crate::worktree::{LoadedBinaryFile, PathChange, Worktree, WorktreeId};
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, PartialOrd, Ord, Eq)]
 pub struct ImageId(NonZeroU64);
@@ -109,7 +109,7 @@ impl ImageColorInfo {
 
 pub struct ImageItem {
     pub id: ImageId,
-    pub file: Arc<worktree::File>,
+    pub file: Arc<crate::worktree::File>,
     pub image: Arc<gpui::Image>,
     reload_task: Option<Task<()>>,
     pub image_metadata: Option<ImageMetadata>,
@@ -215,7 +215,7 @@ impl ImageItem {
         Some(self.file.as_local()?.abs_path(cx))
     }
 
-    fn file_updated(&mut self, new_file: Arc<worktree::File>, cx: &mut Context<Self>) {
+    fn file_updated(&mut self, new_file: Arc<crate::worktree::File>, cx: &mut Context<Self>) {
         let mut file_changed = false;
 
         let old_file = &self.file;
@@ -632,7 +632,7 @@ impl RemoteImageStore {
                         .context("worktree not found")?;
 
                     let file = Arc::new(
-                        worktree::File::from_proto(proto_file, worktree, cx)
+                        crate::worktree::File::from_proto(proto_file, worktree, cx)
                             .context("invalid file in image state")?,
                     );
 
@@ -796,7 +796,7 @@ impl LocalImageStore {
     fn subscribe_to_worktree(&mut self, worktree: &Entity<Worktree>, cx: &mut Context<Self>) {
         cx.subscribe(worktree, |this, worktree, event, cx| {
             if worktree.read(cx).is_local()
-                && let worktree::Event::UpdatedEntries(changes) = event
+                && let crate::worktree::Event::UpdatedEntries(changes) = event
             {
                 this.local_worktree_entries_changed(&worktree, changes, cx);
             }
@@ -820,8 +820,8 @@ impl LocalImageStore {
         &mut self,
         entry_id: ProjectEntryId,
         path: &Arc<RelPath>,
-        worktree: &Entity<worktree::Worktree>,
-        snapshot: &worktree::Snapshot,
+        worktree: &Entity<crate::worktree::Worktree>,
+        snapshot: &crate::worktree::Snapshot,
         cx: &mut Context<Self>,
     ) -> Option<()> {
         let project_path = ProjectPath {
@@ -865,7 +865,7 @@ impl LocalImageStore {
                 .or_else(|| snapshot.entry_for_path(old_file.path.as_ref()));
 
             let new_file = if let Some(entry) = snapshot_entry {
-                worktree::File {
+                crate::worktree::File {
                     disk_state: match entry.mtime {
                         Some(mtime) => DiskState::Present {
                             mtime,
@@ -880,7 +880,7 @@ impl LocalImageStore {
                     is_private: entry.is_private,
                 }
             } else {
-                worktree::File {
+                crate::worktree::File {
                     disk_state: DiskState::Deleted,
                     is_local: true,
                     entry_id: old_file.entry_id,

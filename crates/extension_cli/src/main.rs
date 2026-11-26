@@ -9,19 +9,19 @@ use std::sync::Arc;
 use ::fs::{Fs, RealFs, RemoveOptions};
 use anyhow::{Context as _, Result, anyhow, bail};
 use clap::Parser;
-use extension::ExtensionProvides;
-use extension::build_debug_adapter_schema_path;
-use extension::extension_builder::CompilationConcurrency;
-use extension::extension_builder::{CompileExtensionOptions, ExtensionBuilder};
-use extension::{ExtensionManifest, ExtensionSnippets, copy_extension_resources};
+use project::extension::ExtensionProvides;
+use project::extension::build_debug_adapter_schema_path;
+use project::extension::extension_builder::CompilationConcurrency;
+use project::extension::extension_builder::{CompileExtensionOptions, ExtensionBuilder};
+use project::extension::{ExtensionManifest, ExtensionSnippets, copy_extension_resources};
 use http_client::Url;
 use language::LanguageConfig;
 use language::QueryFile;
 use http_client::reqwest_client::ReqwestClient;
-use settings_content::SemanticTokenRules;
-use snippet_provider::file_to_snippets;
-use snippet_provider::format::VsSnippetsFile;
-use task::TaskTemplates;
+use settings::settings_content::SemanticTokenRules;
+use project::snippet_provider::file_to_snippets;
+use project::snippet_provider::format::VsSnippetsFile;
+use language::task::TaskTemplates;
 use tokio::process::Command;
 use tree_sitter::{Language, Query, WasmStore};
 
@@ -160,7 +160,7 @@ async fn main() -> Result<()> {
         );
     }
 
-    let manifest_json = serde_json::to_string(&extension::ExtensionApiManifest {
+    let manifest_json = serde_json::to_string(&project::extension::ExtensionApiManifest {
         name: manifest.name,
         version: manifest.version,
         description: manifest.description,
@@ -439,7 +439,7 @@ async fn test_themes(
     for relative_theme_path in &manifest.themes {
         let theme_path = extension_path.join(relative_theme_path);
         let theme_family =
-            theme_settings::deserialize_user_theme(&fs.load_bytes(&theme_path).await?)?;
+            theme::theme_settings::deserialize_user_theme(&fs.load_bytes(&theme_path).await?)?;
         log::info!("loaded theme family {}", theme_family.name);
 
         for theme in &theme_family.themes {
@@ -534,8 +534,8 @@ async fn test_debug_adapter_schemas(
 mod tests {
     use std::collections::BTreeMap;
 
-    use extension::ExtensionProvides;
-    use extension::{LanguageModelProviderManifestEntry, SchemaVersion};
+    use project::extension::ExtensionProvides;
+    use project::extension::{LanguageModelProviderManifestEntry, SchemaVersion};
 
     use super::*;
 

@@ -5,7 +5,7 @@ use gpui::{App, AppContext as _, Context, Entity, Task, WeakEntity};
 use futures::{FutureExt, future::Shared};
 use itertools::Itertools as _;
 use language::LanguageName;
-use remote::{Interactive, RemoteClient};
+use crate::remote::{Interactive, RemoteClient};
 use rpc::proto;
 use settings::{Settings, SettingsLocation};
 use std::{
@@ -14,7 +14,7 @@ use std::{
     sync::Arc,
     time::Duration,
 };
-use task::{Shell, ShellBuilder, ShellKind, SpawnInTerminal};
+use language::task::{Shell, ShellBuilder, ShellKind, SpawnInTerminal};
 use terminal::{
     Terminal, TerminalBuilder, TerminalMode, insert_zed_terminal_env,
     terminal_settings::TerminalSettings,
@@ -391,7 +391,7 @@ impl Project {
                 let shell = response
                     .shell
                     .context("remote server returned no terminal shell")?;
-                let shell = task::shell_from_proto(shell)
+                let shell = language::task::shell_from_proto(shell)
                     .context("remote server returned an invalid terminal shell")?;
                 log::debug!(
                     "create_terminal_shell_internal: using remote terminal shell setting: {shell:?}"
@@ -855,16 +855,16 @@ mod tests {
         let project = cx.update(|cx| {
             let settings_store = settings::SettingsStore::test(cx);
             cx.set_global(settings_store);
-            let client = client::Client::new(
+            let client = crate::client::Client::new(
                 Arc::new(text::clock::FakeSystemClock::new()),
                 http_client::FakeHttpClient::with_404_response(),
                 cx,
             );
-            let user_store = cx.new(|cx| client::UserStore::new(client.clone(), cx));
+            let user_store = cx.new(|cx| crate::client::UserStore::new(client.clone(), cx));
             Project::remote(
                 remote_client,
                 client,
-                node_runtime::NodeRuntime::unavailable(),
+                crate::node_runtime::NodeRuntime::unavailable(),
                 user_store,
                 Arc::new(language::LanguageRegistry::test(
                     cx.background_executor().clone(),

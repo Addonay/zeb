@@ -9,8 +9,8 @@ use futures::FutureExt as _;
 use futures::future::{Shared, join_all};
 use gpui::{AppContext as _, AsyncApp, Context, Entity, SharedString, Task};
 use language::{Buffer, point_to_lsp};
-use lsp::LanguageServerId;
-use lsp::request::DocumentLinkResolve;
+use language::lsp::LanguageServerId;
+use language::lsp::request::DocumentLinkResolve;
 use rpc::{TypedEnvelope, proto};
 use settings::Settings as _;
 use text::{Anchor, BufferId, ToPointUtf16 as _};
@@ -432,18 +432,18 @@ impl LspStore {
         server_id: LanguageServerId,
         cached_link: &LspDocumentLink,
         cx: &mut Context<Self>,
-    ) -> Task<Option<lsp::DocumentLink>> {
+    ) -> Task<Option<language::lsp::DocumentLink>> {
         let snapshot = buffer.read(cx).snapshot();
         let buffer_id = buffer.read(cx).remote_id();
-        let lsp_link = lsp::DocumentLink {
-            range: lsp::Range {
+        let lsp_link = language::lsp::DocumentLink {
+            range: language::lsp::Range {
                 start: point_to_lsp(cached_link.range.start.to_point_utf16(&snapshot)),
                 end: point_to_lsp(cached_link.range.end.to_point_utf16(&snapshot)),
             },
             target: cached_link
                 .target
                 .as_ref()
-                .and_then(|s| lsp::Uri::from_str(s).ok()),
+                .and_then(|s| language::lsp::Uri::from_str(s).ok()),
             tooltip: cached_link.tooltip.as_deref().map(str::to_string),
             data: cached_link.data.clone(),
         };
@@ -467,7 +467,7 @@ impl LspStore {
             };
             cx.background_spawn(async move {
                 let response = upstream_client.request(request).await.log_err()?;
-                serde_json::from_slice::<lsp::DocumentLink>(&response.lsp_link).log_err()
+                serde_json::from_slice::<language::lsp::DocumentLink>(&response.lsp_link).log_err()
             })
         } else {
             let Some(server) = self.language_server_for_id(server_id) else {
@@ -491,7 +491,7 @@ impl LspStore {
         buffer_id: BufferId,
         server_id: LanguageServerId,
         link_id: DocumentLinkId,
-        resolved: &lsp::DocumentLink,
+        resolved: &language::lsp::DocumentLink,
     ) -> Option<LspDocumentLink> {
         let document_links = self.lsp_data.get_mut(&buffer_id)?.document_links.as_mut()?;
         let link = document_links
@@ -512,7 +512,7 @@ impl LspStore {
         envelope: TypedEnvelope<proto::ResolveDocumentLink>,
         mut cx: AsyncApp,
     ) -> anyhow::Result<proto::ResolveDocumentLinkResponse> {
-        let lsp_link: lsp::DocumentLink = serde_json::from_slice(&envelope.payload.lsp_link)
+        let lsp_link: language::lsp::DocumentLink = serde_json::from_slice(&envelope.payload.lsp_link)
             .context("deserializing document link to resolve")?;
         let server_id = LanguageServerId::from_proto(envelope.payload.language_server_id);
 
@@ -534,7 +534,7 @@ impl LspStore {
     }
 }
 
-fn can_resolve_link(capabilities: &lsp::ServerCapabilities) -> bool {
+fn can_resolve_link(capabilities: &language::lsp::ServerCapabilities) -> bool {
     capabilities
         .document_link_provider
         .as_ref()

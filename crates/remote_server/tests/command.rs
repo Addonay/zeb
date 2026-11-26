@@ -3,7 +3,7 @@
 use anyhow::{Context as _, Result};
 use collections::HashMap;
 use futures::{AsyncReadExt as _, AsyncWriteExt as _};
-use remote::command::{
+use project::remote::command::{
     RemoteCommand, home_relative_path, home_stdio_launcher_command, stdio_launcher_command,
 };
 use smol::process::{Command, Stdio};

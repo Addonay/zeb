@@ -7,7 +7,7 @@ pub use gpui::{
     px, relative, rems,
 };
 
-pub use component::{
+pub use crate::component::{
     Component, ComponentScope, example_group, example_group_with_title, single_example,
 };
 pub use ui_macros::RegisterComponent;

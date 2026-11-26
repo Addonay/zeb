@@ -38,11 +38,11 @@ const _: () = assert!(
 use anyhow::{Context as _, Result};
 use clap::Parser;
 use cli::FORCE_CLI_MODE_ENV_VAR_NAME;
-use client::{Client, ProxySettings, UserStore};
+use project::client::{Client, ProxySettings, UserStore};
 use collections::HashMap;
 use db::kvp::{GlobalKeyValueStore, KeyValueStore};
-use editor::Editor;
-use extension::ExtensionHostProxy;
+use workspace::editor::Editor;
+use project::extension::ExtensionHostProxy;
 use fs::{Fs, RealFs};
 use futures::{
     FutureExt, StreamExt,
@@ -50,7 +50,7 @@ use futures::{
     future::FusedFuture,
 };
 use git::GitHostingProviderRegistry;
-use git_ui::clone::clone_and_open;
+use workspace::git_ui::clone::clone_and_open;
 use gpui::{
     App, AppContext, Application, AsyncApp, EntityId, QuitMode, Task, TaskExt, UpdateGlobal as _,
     WindowHandle,
@@ -58,17 +58,17 @@ use gpui::{
 
 use gpui::gpui_tokio::Tokio;
 use language::LanguageRegistry;
-use project_panel::ProjectPanel;
-use remote::RemoteConnectionOptions;
+use workspace::project_panel::ProjectPanel;
+use project::remote::RemoteConnectionOptions;
 use http_client::reqwest_client::ReqwestClient;
 
-use assets::Assets;
-use node_runtime::{NodeBinaryOptions, NodeRuntime};
+use ui::assets::Assets;
+use project::node_runtime::{NodeBinaryOptions, NodeRuntime};
 use parking_lot::Mutex;
 use project::{Project, ProjectGroupKey, project_settings::ProjectSettings, trusted_worktrees};
-use project_panel::recent_projects::{RemoteSettings, open_remote_project};
+use workspace::project_panel::recent_projects::{RemoteSettings, open_remote_project};
 use paths::release_channel::{AppCommitSha, AppVersion, ReleaseChannel};
-use session::{AppSession, Session};
+use workspace::session::{AppSession, Session};
 use settings::{Settings, SettingsStore, watch_config_file};
 use std::{
     cell::{Cell, RefCell},
@@ -81,7 +81,7 @@ use std::{
     time::{Duration, Instant},
 };
 use theme::{ActiveTheme, GlobalTheme, ThemeRegistry};
-use theme_settings::load_user_theme;
+use theme::theme_settings::load_user_theme;
 use util::{
     ResultExt,
     paths::{PathStyle, SanitizedPath},
@@ -304,8 +304,8 @@ fn main() {
             app_version,
             app_commit_sha,
             *paths::release_channel::RELEASE_CHANNEL,
-            client::guessed_os_name(),
-            client::os_version(),
+            project::client::guessed_os_name(),
+            project::client::os_version(),
         );
         println!("Zed System Specs (from CLI):\n{}", system_specs);
         return;
@@ -441,8 +441,8 @@ fn main() {
             }
         };
         trusted_worktrees::init(db_trusted_paths, cx);
-        menu::init();
-        zed_actions::init();
+        ui::menu::init();
+        language::zed_actions::init();
 
         paths::release_channel::init(app_version, cx);
         gpui::gpui_tokio::init(cx);
@@ -472,11 +472,11 @@ fn main() {
         <dyn Fs>::set_global(fs.clone(), cx);
 
         GitHostingProviderRegistry::set_global(git_hosting_provider_registry, cx);
-        git_hosting_providers::init(cx);
+        project::git_hosting_providers::init(cx);
 
         OpenListener::set_global(cx, open_listener.clone());
 
-        extension::init(cx);
+        project::extension::init(cx);
         let extension_host_proxy = ExtensionHostProxy::global(cx);
 
         let client = Client::production(cx);
@@ -513,12 +513,12 @@ fn main() {
 
         let node_runtime = NodeRuntime::new(client.http_client(), Some(shell_env_loaded_rx), rx);
 
-        languages::init(languages.clone(), fs.clone(), node_runtime.clone(), cx);
+        project::languages::init(languages.clone(), fs.clone(), node_runtime.clone(), cx);
         let user_store = cx.new(|cx| UserStore::new(client.clone(), cx));
         let workspace_store = cx.new(|cx| WorkspaceStore::new(client.clone(), cx));
 
-        language_extension::init(
-            language_extension::LspAccess::ViaWorkspaces({
+        project::language_extension::init(
+            project::language_extension::LspAccess::ViaWorkspaces({
                 let workspace_store = workspace_store.clone();
                 Arc::new(move |cx: &mut App| {
                     workspace_store.update(cx, |workspace_store, cx| {
@@ -561,9 +561,9 @@ fn main() {
         AppState::set_global(app_state.clone(), cx);
 
         watcher_debug::init(app_state.clone(), cx);
-        picker::auto_update::init(client.clone(), cx);
+        workspace::picker::auto_update::init(client.clone(), cx);
         crate::auto_update_ui::init(cx);
-        extension_host::init(
+        project::extension_host::init(
             extension_host_proxy.clone(),
             app_state.fs.clone(),
             app_state.client.clone(),
@@ -571,56 +571,56 @@ fn main() {
             cx,
         );
 
-        theme_settings::init(theme::LoadThemes::All(Box::new(Assets)), cx);
+        theme::theme_settings::init(theme::LoadThemes::All(Box::new(Assets)), cx);
         eager_load_active_theme_and_icon_theme(fs.clone(), cx);
-        extension_host::theme_extension::init(
+        project::extension_host::theme_extension::init(
             extension_host_proxy,
             ThemeRegistry::global(cx),
             cx.background_executor().clone(),
         );
-        picker::command_palette::init(cx);
+        workspace::picker::command_palette::init(cx);
         zed::remote_debug::init(cx);
-        snippet_provider::init(cx);
+        project::snippet_provider::init(cx);
 
-        project_panel::recent_projects::init(cx);
-        project_panel::dev_container::init(cx);
+        workspace::project_panel::recent_projects::init(cx);
+        workspace::project_panel::dev_container::init(cx);
 
         load_embedded_fonts(cx);
         #[cfg(target_os = "linux")]
         prewarm_fonts(cx);
 
-        editor::init(cx);
+        workspace::editor::init(cx);
         crate::image_viewer::init(cx);
-        project_panel::diagnostics::init(cx);
+        workspace::project_panel::diagnostics::init(cx);
 
         workspace::init(app_state.clone(), cx);
-        project_panel::title_bar::init(cx);
+        workspace::project_panel::title_bar::init(cx);
         crate::ui_prompt::init(cx);
 
-        picker::go_to_line::init(cx);
-        project_panel::file_finder::init(cx);
+        workspace::picker::go_to_line::init(cx);
+        workspace::project_panel::file_finder::init(cx);
         crate::tab_switcher::init(cx);
-        project_panel::outline::init(cx);
-        project_panel::call_hierarchy::init(cx);
+        workspace::project_panel::outline::init(cx);
+        workspace::project_panel::call_hierarchy::init(cx);
         crate::project_bookmarks::init(cx);
         crate::project_symbols::init(cx);
-        project_panel::init(cx);
-        project_panel::outline_panel::init(cx);
-        project_panel::tasks_ui::init(cx);
+        workspace::project_panel::init(cx);
+        workspace::project_panel::outline_panel::init(cx);
+        workspace::project_panel::tasks_ui::init(cx);
         crate::snippets_ui::init(cx);
-        picker::search::init(cx);
+        workspace::picker::search::init(cx);
         crate::lsp_locations::init(cx);
         cx.set_global(workspace::PaneSearchBarCallbacks {
             setup_search_bar: |languages, toolbar, window, cx| {
-                let search_bar = cx.new(|cx| picker::search::BufferSearchBar::new(languages, window, cx));
+                let search_bar = cx.new(|cx| workspace::picker::search::BufferSearchBar::new(languages, window, cx));
                 toolbar.update(cx, |toolbar, cx| {
                     toolbar.add_item(search_bar, window, cx);
                 });
             },
-            wrap_div_with_search_actions: picker::search::buffer_search::register_pane_search_actions,
+            wrap_div_with_search_actions: workspace::picker::search::buffer_search::register_pane_search_actions,
         });
-        vim::init(cx);
-        project_panel::terminal_view::init(cx);
+        workspace::vim::init(cx);
+        workspace::project_panel::terminal_view::init(cx);
         crate::encoding_selector::init(cx);
         crate::language_selector::init(cx);
         crate::line_ending_selector::init(cx);
@@ -628,17 +628,17 @@ fn main() {
         crate::toolchain_selector::init(cx);
         crate::theme_selector::init(cx);
         crate::settings_profile_selector::init(cx);
-        project_panel::language_tools::init(cx);
-        picker::notifications::init(app_state.client.clone(), app_state.user_store.clone(), cx);
-        git_ui::init(cx);
-        project_panel::markdown_preview::init(cx);
-        project_panel::tabular_data_preview::init(cx);
-        project_panel::svg_preview::init(cx);
-        project_panel::settings_ui::init(cx);
-        project_panel::keymap_editor::init(cx);
-        project_panel::extensions_ui::init(cx);
-        json_schema_store::init(cx);
-        project_panel::which_key::init(cx);
+        workspace::project_panel::language_tools::init(cx);
+        workspace::picker::notifications::init(app_state.client.clone(), app_state.user_store.clone(), cx);
+        workspace::git_ui::init(cx);
+        workspace::project_panel::markdown_preview::init(cx);
+        workspace::project_panel::tabular_data_preview::init(cx);
+        workspace::project_panel::svg_preview::init(cx);
+        workspace::project_panel::settings_ui::init(cx);
+        workspace::project_panel::keymap_editor::init(cx);
+        workspace::project_panel::extensions_ui::init(cx);
+        project::json_schema_store::init(cx);
+        workspace::project_panel::which_key::init(cx);
 
         cx.observe_global::<SettingsStore>({
             move |cx| {
@@ -1308,7 +1308,7 @@ fn handle_open_request(request: OpenRequest, app_state: Arc<AppState>, cx: &mut 
                         workspace::get_any_active_multi_workspace(app_state, cx.clone()).await?;
                     workspace.update(cx, |_, window, cx| {
                         window.dispatch_action(
-                            Box::new(zed_actions::Extensions {
+                            Box::new(language::zed_actions::Extensions {
                                 category_filter: None,
                                 id: Some(extension_id),
                             }),
@@ -1333,7 +1333,7 @@ fn handle_open_request(request: OpenRequest, app_state: Arc<AppState>, cx: &mut 
                             })?;
                             let uri = format!("zed://schemas/{}", schema_path);
                             let json_schema_content =
-                                json_schema_store::handle_schema_request(lsp_store, uri, cx)
+                                project::json_schema_store::handle_schema_request(lsp_store, uri, cx)
                                     .await?;
                             let json_schema_value: serde_json::Value =
                                 serde_json::from_str(&json_schema_content)
@@ -1362,7 +1362,7 @@ fn handle_open_request(request: OpenRequest, app_state: Arc<AppState>, cx: &mut 
                                 workspace.add_item_to_active_pane(
                                     Box::new(cx.new(|cx| {
                                         let mut editor =
-                                            editor::Editor::for_buffer(buffer, None, window, cx);
+                                            workspace::editor::Editor::for_buffer(buffer, None, window, cx);
                                         editor.set_read_only(true);
                                         editor
                                     })),
@@ -1389,9 +1389,9 @@ fn handle_open_request(request: OpenRequest, app_state: Arc<AppState>, cx: &mut 
                         workspace::get_any_active_multi_workspace(app_state, cx.clone()).await?;
 
                     workspace.update(cx, |_, window, cx| match setting_path {
-                        None => window.dispatch_action(Box::new(zed_actions::OpenSettings), cx),
+                        None => window.dispatch_action(Box::new(language::zed_actions::OpenSettings), cx),
                         Some(setting_path) => window.dispatch_action(
-                            Box::new(zed_actions::OpenSettingsAt {
+                            Box::new(language::zed_actions::OpenSettingsAt {
                                 path: setting_path,
                                 target: None,
                             }),
@@ -1468,7 +1468,7 @@ fn handle_open_request(request: OpenRequest, app_state: Arc<AppState>, cx: &mut 
                                         return Err(anyhow::anyhow!("no active repository found"));
                                     };
 
-                                    git_ui::commit_view::CommitView::open(
+                                    workspace::git_ui::commit_view::CommitView::open(
                                         sha,
                                         repo.downgrade(),
                                         workspace.weak_handle(),
@@ -2061,7 +2061,7 @@ fn load_user_themes_in_background(fs: Arc<dyn fs::Fs>, cx: &mut App) {
                 load_user_theme(&theme_registry, &bytes).log_err();
             }
 
-            cx.update(theme_settings::reload_theme);
+            cx.update(theme::theme_settings::reload_theme);
             anyhow::Ok(())
         }
     })
@@ -2093,7 +2093,7 @@ fn watch_themes(fs: Arc<dyn fs::Fs>, cx: &mut App) {
                         .log_err()
                         && load_user_theme(&theme_registry, &bytes).log_err().is_some()
                     {
-                        cx.update(theme_settings::reload_theme);
+                        cx.update(theme::theme_settings::reload_theme);
                     }
                 }
             }
@@ -2154,7 +2154,7 @@ fn dump_all_gpui_actions() {
                 .map(|s| serde_json::to_value(s).expect("Failed to serialize action schema"));
             ActionDef {
                 name: action.name,
-                human_name: picker::command_palette::humanize_action_name(action.name),
+                human_name: workspace::picker::command_palette::humanize_action_name(action.name),
                 schema,
                 deprecated_aliases: action.deprecated_aliases,
                 deprecation_message: action.deprecation_message,

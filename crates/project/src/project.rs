@@ -1,3 +1,19 @@
+pub mod client;
+pub mod credentials_provider;
+pub mod extension;
+pub mod extension_host;
+pub mod git_hosting_providers;
+pub mod github_releases;
+pub mod json_schema_store;
+pub mod language_extension;
+pub mod languages;
+pub mod markdown;
+pub mod node_runtime;
+pub mod prettier;
+pub mod remote;
+pub mod snippet_provider;
+pub mod worktree;
+pub mod zed_credentials_provider;
 pub mod bookmark_store;
 pub mod buffer_store;
 pub mod color_extractor;
@@ -19,7 +35,7 @@ pub mod trusted_worktrees;
 pub mod worktree_store;
 
 mod environment;
-use buffer_diff::BufferDiff;
+use language::buffer_diff::BufferDiff;
 pub use environment::ProjectEnvironmentEvent;
 use git::repository::get_git_committer;
 use git_store::{Repository, RepositoryId};
@@ -48,7 +64,7 @@ pub use worktree_store::{DeltaClone, WorktreePaths};
 
 use anyhow::{Context as _, Result, anyhow};
 use buffer_store::{BufferStore, BufferStoreEvent};
-use client::{
+use crate::client::{
     Client, Collaborator, PendingEntitySubscription, ProjectId, TypedEnvelope, UserStore, proto,
 };
 use text::clock::ReplicaId;
@@ -77,7 +93,7 @@ use language::{
     ToolchainMetadata, ToolchainScope, Transaction, Unclipped, language_settings::InlayHintKind,
     proto::split_operations,
 };
-use lsp::{
+use language::lsp::{
     CodeActionKind, CompletionContext, CompletionItemKind, DocumentHighlightKind, InsertTextMode,
     LanguageServerBinary, LanguageServerId, LanguageServerName, LanguageServerSelector,
     MessageActionItem,
@@ -86,13 +102,13 @@ pub use lsp_command::EditPredictionDefinition;
 use lsp_command::*;
 use lsp_store::{CompletionDocumentation, LspFormatTarget, OpenLspBufferHandle};
 pub use manifest_tree::ManifestProvidersStore;
-use node_runtime::NodeRuntime;
+use crate::node_runtime::NodeRuntime;
 use parking_lot::Mutex;
 pub use prettier_store::PrettierStore;
 use project_settings::{ProjectSettings, SettingsObserver, SettingsObserverEvent};
 #[cfg(target_os = "windows")]
-use remote::wsl_path_to_windows_path;
-use remote::{RemoteClient, RemoteConnectionIdentity, RemoteConnectionOptions};
+use crate::remote::wsl_path_to_windows_path;
+use crate::remote::{RemoteClient, RemoteConnectionIdentity, RemoteConnectionOptions};
 use rpc::{
     AnyProtoClient, ErrorCode,
     proto::{LanguageServerPromptResponse, REMOTE_SERVER_PROJECT_ID},
@@ -100,9 +116,8 @@ use rpc::{
 use search::{SearchInputKind, SearchQuery, SearchResult};
 use search_history::SearchHistory;
 use settings::{InvalidSettingsError, RegisterSetting, Settings, SettingsLocation, SettingsStore};
-use snippet::Snippet;
-pub use snippet_provider;
-use snippet_provider::SnippetProvider;
+use language::snippet::Snippet;
+use crate::snippet_provider::SnippetProvider;
 use std::{
     borrow::Cow,
     collections::BTreeMap,
@@ -127,8 +142,8 @@ use util::{
     paths::{PathStyle, SanitizedPath},
     rel_path::RelPath,
 };
-use worktree::{CreatedEntry, Snapshot, Traversal};
-pub use worktree::{
+use crate::worktree::{CreatedEntry, Snapshot, Traversal};
+pub use crate::worktree::{
     Entry, EntryKind, FS_WATCH_LATENCY, File, LocalWorktree, PathChange, ProjectEntryId,
     UpdatedEntriesSet, UpdatedGitRepositoriesSet, Worktree, WorktreeId, WorktreeSettings,
     discover_root_repo_common_dir,
@@ -138,9 +153,9 @@ use worktree_store::{WorktreeStore, WorktreeStoreEvent};
 pub use fs::*;
 pub use language::Location;
 #[cfg(any(test, feature = "test-support"))]
-pub use prettier::FORMAT_SUFFIX as TEST_PRETTIER_FORMAT_SUFFIX;
+pub use crate::prettier::FORMAT_SUFFIX as TEST_PRETTIER_FORMAT_SUFFIX;
 #[cfg(any(test, feature = "test-support"))]
-pub use prettier::RANGE_FORMAT_SUFFIX as TEST_PRETTIER_RANGE_FORMAT_SUFFIX;
+pub use crate::prettier::RANGE_FORMAT_SUFFIX as TEST_PRETTIER_RANGE_FORMAT_SUFFIX;
 pub use task_inventory::{
     BasicContextProvider, ContextProviderWithTasks, DebugScenarioContext, GIT_COMMAND_TASK_TAG,
     Inventory, TaskContexts, TaskSourceKind,
@@ -201,7 +216,7 @@ pub struct Project {
     buffer_ordered_messages_tx: mpsc::UnboundedSender<BufferOrderedMessage>,
     languages: Arc<LanguageRegistry>,
     bookmark_store: Entity<BookmarkStore>,
-    collab_client: Arc<client::Client>,
+    collab_client: Arc<crate::client::Client>,
     join_project_response_message_id: u32,
     task_store: Entity<TaskStore>,
     user_store: Entity<UserStore>,
@@ -211,7 +226,7 @@ pub struct Project {
     client_state: ProjectClientState,
     git_store: Entity<GitStore>,
     collaborators: HashMap<proto::PeerId, Collaborator>,
-    client_subscriptions: Vec<client::Subscription>,
+    client_subscriptions: Vec<crate::client::Subscription>,
     worktree_store: Entity<WorktreeStore>,
     buffer_store: Entity<BufferStore>,
     image_store: Entity<ImageStore>,
@@ -406,7 +421,7 @@ pub enum Event {
         server_id: Option<LanguageServerId>,
     },
     RevealInProjectPanel(ProjectEntryId),
-    SnippetEdit(BufferId, Vec<(lsp::Range, Snippet)>),
+    SnippetEdit(BufferId, Vec<(language::lsp::Range, Snippet)>),
     ExpandedAllForEntry(WorktreeId, ProjectEntryId),
     EntryRenamed {
         transaction: ProjectTransaction,
@@ -599,9 +614,9 @@ pub enum CompletionSource {
         /// The id of the language server that produced this completion.
         server_id: LanguageServerId,
         /// The raw completion provided by the language server.
-        lsp_completion: Box<lsp::CompletionItem>,
+        lsp_completion: Box<language::lsp::CompletionItem>,
         /// A set of defaults for this completion item.
-        lsp_defaults: Option<Arc<lsp::CompletionListItemDefaults>>,
+        lsp_defaults: Option<Arc<language::lsp::CompletionListItemDefaults>>,
         /// Whether this completion has been resolved, to ensure it happens once per completion.
         resolved: bool,
     },
@@ -638,7 +653,7 @@ impl CompletionSource {
         }
     }
 
-    pub fn lsp_completion(&self, apply_defaults: bool) -> Option<Cow<'_, lsp::CompletionItem>> {
+    pub fn lsp_completion(&self, apply_defaults: bool) -> Option<Cow<'_, language::lsp::CompletionItem>> {
         if let Self::Lsp {
             lsp_completion,
             lsp_defaults,
@@ -665,20 +680,20 @@ impl CompletionSource {
                     }
                     if completion_with_defaults.text_edit.is_none() {
                         match default_edit_range {
-                            Some(lsp::CompletionListItemDefaultsEditRange::Range(range)) => {
+                            Some(language::lsp::CompletionListItemDefaultsEditRange::Range(range)) => {
                                 completion_with_defaults.text_edit =
-                                    Some(lsp::CompletionTextEdit::Edit(lsp::TextEdit {
+                                    Some(language::lsp::CompletionTextEdit::Edit(language::lsp::TextEdit {
                                         range: *range,
                                         new_text: completion_with_defaults.label.clone(),
                                     }))
                             }
-                            Some(lsp::CompletionListItemDefaultsEditRange::InsertAndReplace {
+                            Some(language::lsp::CompletionListItemDefaultsEditRange::InsertAndReplace {
                                 insert,
                                 replace,
                             }) => {
                                 completion_with_defaults.text_edit =
-                                    Some(lsp::CompletionTextEdit::InsertAndReplace(
-                                        lsp::InsertReplaceEdit {
+                                    Some(language::lsp::CompletionTextEdit::InsertAndReplace(
+                                        language::lsp::InsertReplaceEdit {
                                             new_text: completion_with_defaults.label.clone(),
                                             insert: *insert,
                                             replace: *replace,
@@ -778,11 +793,11 @@ pub struct CodeAction {
 pub enum LspAction {
     /// An action with the full data, may have a command or may not.
     /// May require resolving.
-    Action(Box<lsp::CodeAction>),
+    Action(Box<language::lsp::CodeAction>),
     /// A command data to run as an action.
-    Command(lsp::Command),
+    Command(language::lsp::Command),
     /// A code lens data to run as an action.
-    CodeLens(lsp::CodeLens),
+    CodeLens(language::lsp::CodeLens),
 }
 
 impl LspAction {
@@ -798,15 +813,15 @@ impl LspAction {
         }
     }
 
-    pub fn action_kind(&self) -> Option<lsp::CodeActionKind> {
+    pub fn action_kind(&self) -> Option<language::lsp::CodeActionKind> {
         match self {
             Self::Action(action) => action.kind.clone(),
-            Self::Command(_) => Some(lsp::CodeActionKind::new("command")),
-            Self::CodeLens(_) => Some(lsp::CodeActionKind::new("code lens")),
+            Self::Command(_) => Some(language::lsp::CodeActionKind::new("command")),
+            Self::CodeLens(_) => Some(language::lsp::CodeActionKind::new("code lens")),
         }
     }
 
-    pub fn edit(&self) -> Option<&lsp::WorkspaceEdit> {
+    pub fn edit(&self) -> Option<&language::lsp::WorkspaceEdit> {
         match self {
             Self::Action(action) => action.edit.as_ref(),
             Self::Command(_) => None,
@@ -814,7 +829,7 @@ impl LspAction {
         }
     }
 
-    pub fn command(&self) -> Option<&lsp::Command> {
+    pub fn command(&self) -> Option<&language::lsp::Command> {
         match self {
             Self::Action(action) => action.command.as_ref(),
             Self::Command(command) => Some(command),
@@ -826,7 +841,7 @@ impl LspAction {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ResolveState {
     Resolved,
-    CanResolve(LanguageServerId, Option<lsp::LSPAny>),
+    CanResolve(LanguageServerId, Option<language::lsp::LSPAny>),
     Resolving,
 }
 impl InlayHint {
@@ -854,8 +869,8 @@ pub enum InlayHintLabel {
 pub struct InlayHintLabelPart {
     pub value: String,
     pub tooltip: Option<InlayHintLabelPartTooltip>,
-    pub location: Option<(LanguageServerId, lsp::Location)>,
-    pub command: Option<(LanguageServerId, lsp::Command)>,
+    pub location: Option<(LanguageServerId, language::lsp::Location)>,
+    pub command: Option<(LanguageServerId, language::lsp::Command)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -953,8 +968,8 @@ pub struct DirectoryItem {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct DocumentColor {
-    pub lsp_range: lsp::Range,
-    pub color: lsp::Color,
+    pub lsp_range: language::lsp::Range,
+    pub color: language::lsp::Color,
     pub resolved: bool,
     pub color_presentations: Vec<ColorPresentation>,
 }
@@ -976,8 +991,8 @@ impl std::hash::Hash for DocumentColor {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ColorPresentation {
     pub label: SharedString,
-    pub text_edit: Option<lsp::TextEdit>,
-    pub additional_text_edits: Vec<lsp::TextEdit>,
+    pub text_edit: Option<language::lsp::TextEdit>,
+    pub additional_text_edits: Vec<language::lsp::TextEdit>,
 }
 
 impl std::hash::Hash for ColorPresentation {
@@ -1107,7 +1122,7 @@ pub const CURRENT_PROJECT_FEATURES: &[&str] = &["new-style-anchors"];
 
 #[cfg(feature = "test-support")]
 pub const DEFAULT_COMPLETION_CONTEXT: CompletionContext = CompletionContext {
-    trigger_kind: lsp::CompletionTriggerKind::INVOKED,
+    trigger_kind: language::lsp::CompletionTriggerKind::INVOKED,
     trigger_character: None,
 };
 
@@ -1120,7 +1135,7 @@ pub enum LspPullDiagnostics {
         /// The id of the language server that produced diagnostics.
         server_id: LanguageServerId,
         /// URI of the resource,
-        uri: lsp::Uri,
+        uri: language::lsp::Uri,
         /// The ID provided by the dynamic registration that produced diagnostics.
         registration_id: Option<SharedString>,
         /// The diagnostics produced by this language server.
@@ -1137,7 +1152,7 @@ pub enum PulledDiagnostics {
     },
     Changed {
         result_id: Option<SharedString>,
-        diagnostics: Vec<lsp::Diagnostic>,
+        diagnostics: Vec<language::lsp::Diagnostic>,
     },
 }
 
@@ -1917,7 +1932,7 @@ impl Project {
     }
 
     #[cfg(feature = "test-support")]
-    pub fn client_subscriptions(&self) -> &Vec<client::Subscription> {
+    pub fn client_subscriptions(&self) -> &Vec<crate::client::Subscription> {
         &self.client_subscriptions
     }
 
@@ -1932,12 +1947,12 @@ impl Project {
         let languages = LanguageRegistry::test(cx.background_executor().clone());
         let clock = Arc::new(FakeSystemClock::new());
         let http_client = http_client::FakeHttpClient::with_404_response();
-        let client = cx.update(|cx| client::Client::new(clock, http_client.clone(), cx));
+        let client = cx.update(|cx| crate::client::Client::new(clock, http_client.clone(), cx));
         let user_store = cx.new(|cx| UserStore::new(client.clone(), cx));
         let project = cx.update(|cx| {
             Project::local(
                 client,
-                node_runtime::NodeRuntime::unavailable(),
+                crate::node_runtime::NodeRuntime::unavailable(),
                 user_store,
                 Arc::new(languages),
                 fs,
@@ -1992,12 +2007,12 @@ impl Project {
         let languages = LanguageRegistry::test(cx.executor());
         let clock = Arc::new(FakeSystemClock::new());
         let http_client = http_client::FakeHttpClient::with_404_response();
-        let client = cx.update(|cx| client::Client::new(clock, http_client.clone(), cx));
+        let client = cx.update(|cx| crate::client::Client::new(clock, http_client.clone(), cx));
         let user_store = cx.new(|cx| UserStore::new(client.clone(), cx));
         let project = cx.update(|cx| {
             Project::local(
                 client,
-                node_runtime::NodeRuntime::unavailable(),
+                crate::node_runtime::NodeRuntime::unavailable(),
                 user_store,
                 Arc::new(languages),
                 fs,
@@ -2178,7 +2193,7 @@ impl Project {
     }
 
     #[inline]
-    pub fn remote_connection_state(&self, cx: &App) -> Option<remote::ConnectionState> {
+    pub fn remote_connection_state(&self, cx: &App) -> Option<crate::remote::ConnectionState> {
         self.remote_client
             .as_ref()
             .map(|remote| remote.read(cx).connection_state())
@@ -3670,7 +3685,7 @@ impl Project {
                                 language_server_status.workspace_folders = update
                                     .workspace_folders
                                     .iter()
-                                    .filter_map(|uri_str| lsp::Uri::from_str(uri_str).ok())
+                                    .filter_map(|uri_str| language::lsp::Uri::from_str(uri_str).ok())
                                     .collect();
                             }
                         });
@@ -3711,11 +3726,11 @@ impl Project {
     fn on_remote_client_event(
         &mut self,
         _: Entity<RemoteClient>,
-        event: &remote::RemoteClientEvent,
+        event: &crate::remote::RemoteClientEvent,
         cx: &mut Context<Self>,
     ) {
         match event {
-            &remote::RemoteClientEvent::Disconnected { server_not_running } => {
+            &crate::remote::RemoteClientEvent::Disconnected { server_not_running } => {
                 self.worktree_store.update(cx, |store, cx| {
                     store.disconnected_from_host(cx);
                 });
@@ -3727,7 +3742,7 @@ impl Project {
                 });
                 cx.emit(Event::DisconnectedFromRemote { server_not_running });
             }
-            &remote::RemoteClientEvent::Reconnected => {}
+            &crate::remote::RemoteClientEvent::Reconnected => {}
         }
     }
 
@@ -4438,7 +4453,7 @@ impl Project {
 
     pub fn open_local_buffer_via_lsp(
         &mut self,
-        abs_path: lsp::Uri,
+        abs_path: language::lsp::Uri,
         language_server_id: LanguageServerId,
         cx: &mut Context<Self>,
     ) -> Task<Result<Entity<Buffer>>> {
@@ -4633,8 +4648,8 @@ impl Project {
         cx: &mut Context<Self>,
     ) -> Task<Result<R::Response>>
     where
-        <R::LspRequest as lsp::request::Request>::Result: Send,
-        <R::LspRequest as lsp::request::Request>::Params: Send,
+        <R::LspRequest as language::lsp::request::Request>::Result: Send,
+        <R::LspRequest as language::lsp::request::Request>::Params: Send,
     {
         let guard = self.retain_remotely_created_models(cx);
         let task = self.lsp_store.update(cx, |lsp_store, cx| {
@@ -5533,18 +5548,18 @@ impl Project {
     ) -> Result<proto::Ack> {
         let payload = envelope.payload;
         let selection = payload.selection_start.zip(payload.selection_end).map(
-            |(selection_start, selection_end)| lsp::Range {
-                start: lsp::Position {
+            |(selection_start, selection_end)| language::lsp::Range {
+                start: language::lsp::Position {
                     line: selection_start.row,
                     character: selection_start.column,
                 },
-                end: lsp::Position {
+                end: language::lsp::Position {
                     line: selection_end.row,
                     character: selection_end.column,
                 },
             },
         );
-        let uri = lsp::Uri::from_str(&payload.uri)
+        let uri = language::lsp::Uri::from_str(&payload.uri)
             .with_context(|| format!("parsing show document uri {}", payload.uri))?;
         let (tx, rx) = async_channel::bounded(1);
         project.update(&mut cx, |_, cx| {
@@ -6830,10 +6845,10 @@ impl Completion {
         let kind_key = self
             .kind()
             .and_then(|lsp_completion_kind| match lsp_completion_kind {
-                lsp::CompletionItemKind::KEYWORD => Some(0),
-                lsp::CompletionItemKind::VARIABLE => Some(1),
-                lsp::CompletionItemKind::CONSTANT => Some(2),
-                lsp::CompletionItemKind::PROPERTY => Some(3),
+                language::lsp::CompletionItemKind::KEYWORD => Some(0),
+                language::lsp::CompletionItemKind::VARIABLE => Some(1),
+                language::lsp::CompletionItemKind::CONSTANT => Some(2),
+                language::lsp::CompletionItemKind::PROPERTY => Some(3),
                 _ => None,
             })
             .unwrap_or(DEFAULT_KIND_KEY);
@@ -6855,7 +6870,7 @@ impl Completion {
             // `lsp::CompletionListItemDefaults` has `insert_text_format` field
             .lsp_completion(true)
             .is_some_and(|lsp_completion| {
-                lsp_completion.insert_text_format == Some(lsp::InsertTextFormat::SNIPPET)
+                lsp_completion.insert_text_format == Some(language::lsp::InsertTextFormat::SNIPPET)
             })
     }
 
@@ -6889,8 +6904,8 @@ mod tests {
     #[test]
     fn document_color_hash_agrees_with_equality_on_signed_zero() {
         let color = DocumentColor {
-            lsp_range: lsp::Range::default(),
-            color: lsp::Color {
+            lsp_range: language::lsp::Range::default(),
+            color: language::lsp::Color {
                 red: 0.0,
                 green: 0.0,
                 blue: 0.0,
@@ -6908,7 +6923,7 @@ mod tests {
             [-0.0; 4],
         ] {
             let negated = DocumentColor {
-                color: lsp::Color {
+                color: language::lsp::Color {
                     red,
                     green,
                     blue,

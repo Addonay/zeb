@@ -1,4 +1,4 @@
-use editor::Editor;
+use workspace::editor::Editor;
 use gpui::{
     App, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription, WeakEntity,
     Window, div,

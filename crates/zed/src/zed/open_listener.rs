@@ -3,18 +3,18 @@ use crate::restore_or_create_workspace;
 use anyhow::{Context as _, Result, anyhow};
 use cli::{CliRequest, CliResponse, CliResponseSink};
 use cli::{IpcHandshake, ipc};
-use editor::Editor;
+use workspace::editor::Editor;
 use fs::Fs;
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender};
 use futures::channel::{mpsc, oneshot};
 use futures::future;
 
 use futures::{FutureExt, StreamExt};
-use git_ui::multi_diff_view::MultiDiffView;
-use git_ui::git_ui_core::file_diff_view::FileDiffView;
+use workspace::git_ui::multi_diff_view::MultiDiffView;
+use workspace::git_ui::git_ui_core::file_diff_view::FileDiffView;
 use gpui::{App, AsyncApp, Global, TaskExt, WindowHandle};
-use project_panel::recent_projects::{RemoteSettings, navigate_to_positions, open_remote_project};
-use remote::{RemoteConnectionOptions, WslConnectionOptions};
+use workspace::project_panel::recent_projects::{RemoteSettings, navigate_to_positions, open_remote_project};
+use project::remote::{RemoteConnectionOptions, WslConnectionOptions};
 use settings::Settings;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -1096,14 +1096,14 @@ mod tests {
     use super::*;
     use crate::zed::{open_listener::open_local_workspace, tests::init_test};
     use cli::CliResponse;
-    use editor::Editor;
+    use workspace::editor::Editor;
     use futures::poll;
     use gpui::{AppContext as _, TestAppContext, UpdateGlobal as _};
     use language::LineEnding;
-    use remote::SshConnectionOptions;
+    use project::remote::SshConnectionOptions;
     use text::rope::Rope;
     use serde_json::json;
-    use session::Session;
+    use workspace::session::Session;
     use std::{path::Path, sync::Arc, task::Poll};
     use util::path;
     use workspace::{AppState, MultiWorkspace, Workspace};
@@ -2353,7 +2353,7 @@ mod tests {
     #[gpui::test]
     async fn test_dev_container_flag_opens_modal(cx: &mut TestAppContext) {
         let app_state = init_test(cx);
-        cx.update(|cx| project_panel::recent_projects::init(cx));
+        cx.update(|cx| workspace::project_panel::recent_projects::init(cx));
 
         app_state
             .fs
@@ -2412,7 +2412,7 @@ mod tests {
     #[gpui::test]
     async fn test_dev_container_flag_cleared_without_config(cx: &mut TestAppContext) {
         let app_state = init_test(cx);
-        cx.update(|cx| project_panel::recent_projects::init(cx));
+        cx.update(|cx| workspace::project_panel::recent_projects::init(cx));
 
         app_state
             .fs

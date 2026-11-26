@@ -7,11 +7,11 @@ use gpui::{
     Entity, EventEmitter, FocusHandle, Focusable, PromptLevel, Render, ScrollHandle, Task,
     TextStyleRefinement, UnderlineStyle, WeakEntity,
 };
-use markdown::{CopyButtonVisibility, Markdown, MarkdownElement, MarkdownStyle};
+use project::markdown::{CopyButtonVisibility, Markdown, MarkdownElement, MarkdownStyle};
 use parking_lot::Mutex;
 use project::{LanguageServerPromptRequest, project_settings::ProjectSettings};
 use settings::Settings;
-use theme_settings::ThemeSettings;
+use theme::theme_settings::ThemeSettings;
 
 use std::ops::Deref;
 use std::sync::{Arc, LazyLock};
@@ -390,7 +390,7 @@ impl Render for LanguageServerPrompt {
                                                 } else {
                                                     Tooltip::with_meta(
                                                         "Close",
-                                                        Some(&menu::Cancel),
+                                                        Some(&ui::menu::Cancel),
                                                         "Suppress with shift-click",
                                                         cx,
                                                     )
@@ -411,9 +411,9 @@ impl Render for LanguageServerPrompt {
                     .child(
                         MarkdownElement::new(self.markdown.clone(), markdown_style(window, cx))
                             .text_size(TextSize::Small.rems(cx))
-                            .code_block_renderer(markdown::CodeBlockRenderer::Default {
+                            .code_block_renderer(project::markdown::CodeBlockRenderer::Default {
                                 copy_button_visibility: CopyButtonVisibility::Hidden,
-                                wrap_button_visibility: markdown::WrapButtonVisibility::Hidden,
+                                wrap_button_visibility: project::markdown::WrapButtonVisibility::Hidden,
                                 border: false,
                             })
                             .on_url_click(|link, window, cx| {
@@ -1077,12 +1077,12 @@ pub mod simple_message_notification {
                                 } else if show_suppress_button {
                                     Tooltip::with_meta(
                                         "Close",
-                                        Some(&menu::Cancel),
+                                        Some(&ui::menu::Cancel),
                                         "Shift-click to Suppress",
                                         cx,
                                     )
                                 } else {
-                                    Tooltip::for_action("Close", &menu::Cancel, cx)
+                                    Tooltip::for_action("Close", &ui::menu::Cancel, cx)
                                 }
                             })
                             .on_click(cx.listener(move |_, _, _, cx| {
@@ -1776,7 +1776,7 @@ where
 mod tests {
     use fs::FakeFs;
     use gpui::{TestAppContext, VisualTestContext};
-    use lsp::MessageActionItem;
+    use language::lsp::MessageActionItem;
     use project::{LanguageServerPromptRequest, Project};
     use std::collections::HashMap;
 

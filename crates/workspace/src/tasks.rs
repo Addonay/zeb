@@ -5,8 +5,8 @@ use collections::HashSet;
 use gpui::{App, AppContext, AsyncWindowContext, Context, Entity, Task, TaskExt, WeakEntity};
 use language::Buffer;
 use project::{TaskSourceKind, WorktreeId, trusted_worktrees::TrustedWorktrees};
-use remote::ConnectionState;
-use task::{
+use project::remote::ConnectionState;
+use language::task::{
     DebugScenario, ResolvedTask, SaveStrategy, SharedTaskContext, SpawnInTerminal, TaskContext,
     TaskHook, TaskTemplate, TaskVariables, VariableName,
 };
@@ -367,7 +367,7 @@ mod tests {
     use project::{FakeFs, Project, TaskSourceKind};
     use serde_json::json;
     use std::sync::Arc;
-    use task::TaskTemplate;
+    use language::task::TaskTemplate;
 
     struct Fixture {
         workspace: Entity<Workspace>,
@@ -466,7 +466,7 @@ mod tests {
         cx.update(|cx| {
             let settings_store = settings::SettingsStore::test(cx);
             cx.set_global(settings_store);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
             register_serializable_item::<TestItem>(cx);
         });
         let fs = FakeFs::new(cx.executor());
@@ -486,7 +486,7 @@ mod tests {
             ..Default::default()
         };
         let task = template
-            .resolve_task("test", &task::TaskContext::default())
+            .resolve_task("test", &language::task::TaskContext::default())
             .unwrap();
         let dirty_before_spawn: Arc<Mutex<Option<bool>>> = Arc::default();
         let terminal_provider = Box::new(TestTerminalProvider {
@@ -594,7 +594,7 @@ mod tests {
     impl TerminalProvider for TestTerminalProvider {
         fn spawn(
             &self,
-            _task: task::SpawnInTerminal,
+            _task: language::task::SpawnInTerminal,
             _window: &mut ui::Window,
             cx: &mut App,
         ) -> Task<Option<Result<ExitStatus>>> {

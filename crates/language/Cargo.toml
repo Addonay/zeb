@@ -21,11 +21,16 @@ ignored = ["tracing"]
 
 
 [features]
-test-support = ["rand", "collections/test-support", "grammars", "lsp/test-support", "text/test-support", "tree-sitter-rust", "tree-sitter-python", "tree-sitter-typescript", "tree-sitter-json", "tree-sitter-md", "settings/test-support", "util/test-support"]
+test-support = ["rand", "collections/test-support", "text/test-support", "tree-sitter-rust", "tree-sitter-python", "tree-sitter-typescript", "tree-sitter-json", "tree-sitter-md", "settings/test-support", "util/test-support", "dep:pretty_assertions", "load-grammars", "tree-sitter/wasm", "async-pipe", "gpui/test-support"]
+load-grammars = ["tree-sitter-bash", "tree-sitter-c", "tree-sitter-cpp", "tree-sitter-css", "tree-sitter-diff", "tree-sitter-gitcommit", "tree-sitter-jsdoc", "tree-sitter-json", "tree-sitter-md", "tree-sitter-python", "tree-sitter-regex", "tree-sitter-rust", "tree-sitter-typescript", "tree-sitter-yaml"]
 
 [dependencies]
 anyhow.workspace = true
+async-channel = { workspace = true, features = ["std"] }
+async-pipe = { workspace = true, optional = true }
 async-trait.workspace = true
+betlang.workspace = true
+bitflags.workspace = true
 collections.workspace = true
 diffy.workspace = true
 ec4rs.workspace = true
@@ -36,53 +41,69 @@ futures-lite.workspace = true
 fuzzy.workspace = true
 globset.workspace = true
 gpui.workspace = true
-grammars = { workspace = true, optional = true }
+hex.workspace = true
 http_client.workspace = true
 imara-diff.workspace = true
 itertools.workspace = true
-language_core.workspace = true
 log.workspace = true
-lsp.workspace = true
+lru.workspace = true
+lsp-types.workspace = true
 parking_lot.workspace = true
+paths.workspace = true
 postage = { workspace = true, features = ["futures-traits", "logging", "blocking"] }
+pretty_assertions = { workspace = true, optional = true }
 rand = { workspace = true, optional = true }
 regex.workspace = true
 rpc.workspace = true
+rust-embed.workspace = true
+schemars = { workspace = true, features = ["derive"] }
 semver.workspace = true
-serde.workspace = true
+serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
+serde_json_lenient.workspace = true
 settings.workspace = true
+sha2.workspace = true
 shellexpand.workspace = true
 smallvec.workspace = true
 streaming-iterator.workspace = true
 strsim.workspace = true
-task.workspace = true
+strum.workspace = true
 text.workspace = true
 theme.workspace = true
+toml.workspace = true
 tracing.workspace = true
 tree-sitter = { workspace = true, features = ["wasm"] }
+tree-sitter-bash = { workspace = true, optional = true }
+tree-sitter-c = { workspace = true, optional = true }
+tree-sitter-cpp = { workspace = true, optional = true }
+tree-sitter-css = { workspace = true, optional = true }
+tree-sitter-diff = { workspace = true, optional = true }
+tree-sitter-gitcommit = { workspace = true, optional = true }
+tree-sitter-jsdoc = { workspace = true, optional = true }
 tree-sitter-json = { workspace = true, optional = true }
 tree-sitter-md = { workspace = true, optional = true }
 tree-sitter-python = { workspace = true, optional = true }
+tree-sitter-regex = { workspace = true, optional = true }
 tree-sitter-rust = { workspace = true, optional = true }
 tree-sitter-typescript = { workspace = true, optional = true }
+tree-sitter-yaml = { workspace = true, optional = true }
 unicase.workspace = true
 util.workspace = true
 
 [dev-dependencies]
+async-pipe.workspace = true
 collections = { workspace = true, features = ["test-support"] }
 criterion.workspace = true
 ctor.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
-grammars.workspace = true
 http_client = { workspace = true, features = ["test-support"] }
 indoc.workspace = true
-lsp = { workspace = true, features = ["test-support"] }
 pretty_assertions.workspace = true
 rand.workspace = true
+semver.workspace = true
 settings = { workspace = true, features = ["test-support"] }
 text = { workspace = true, features = ["test-support"] }
-theme_settings.workspace = true
+theme.workspace = true
 toml.workspace = true
 tree-sitter-c.workspace = true
 tree-sitter-elixir.workspace = true

@@ -235,7 +235,7 @@ mod tests {
         cx.update(|cx| {
             let settings_store = settings::SettingsStore::test(cx);
             cx.set_global(settings_store);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         });
         let renders = Rc::new(Cell::new(0));
         let (_, cx) = cx.add_window_view({

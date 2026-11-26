@@ -14,10 +14,10 @@ use std::{
 };
 
 use futures::channel::mpsc::UnboundedSender;
-use project_panel::http_proxy::ProxyHandle;
-use project_panel::http_proxy::{Allowlist, HostPattern, ProxyConfig, UpstreamProxy};
+use workspace::project_panel::http_proxy::ProxyHandle;
+use workspace::project_panel::http_proxy::{Allowlist, HostPattern, ProxyConfig, UpstreamProxy};
 
-pub use project_panel::http_proxy::{DenyReason, ProxyEvent, RequestMethod, RequestOutcome};
+pub use workspace::project_panel::http_proxy::{DenyReason, ProxyEvent, RequestMethod, RequestOutcome};
 
 #[cfg(target_os = "linux")]
 mod linux_bubblewrap;

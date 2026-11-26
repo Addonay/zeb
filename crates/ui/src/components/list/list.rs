@@ -1,4 +1,4 @@
-use component::{Component, ComponentScope, example_group_with_title, single_example};
+use crate::component::{Component, ComponentScope, example_group_with_title, single_example};
 use gpui::AnyElement;
 use smallvec::SmallVec;
 

@@ -2,15 +2,15 @@ mod active_buffer_language;
 
 pub use active_buffer_language::ActiveBufferLanguage;
 use anyhow::Context as _;
-use editor::Editor;
+use workspace::editor::Editor;
 use fuzzy::{StringMatch, StringMatchCandidate, match_strings};
 use gpui::{
     App, Context, DismissEvent, Entity, EventEmitter, FocusHandle, Focusable, ParentElement,
     Render, TaskExt, WeakEntity, Window, actions,
 };
 use language::{Buffer, LanguageMatcher, LanguageName, LanguageRegistry};
-use picker::open_path_prompt::file_finder_settings::FileFinderSettings;
-use picker::{Picker, PickerDelegate};
+use workspace::picker::open_path_prompt::file_finder_settings::FileFinderSettings;
+use workspace::picker::{Picker, PickerDelegate};
 use project::Project;
 use settings::Settings;
 use std::{ops::Not as _, path::Path, sync::Arc};
@@ -189,7 +189,7 @@ impl LanguageSelectorDelegate {
             .path_suffixes
             .iter()
             .find_map(|extension| {
-                file_icons::FileIcons::get_icon(Path::new(extension.as_str()), cx)
+                icons::file_icons::FileIcons::get_icon(Path::new(extension.as_str()), cx)
             })
             .map(Icon::from_path)
             .map(|icon| icon.color(Color::Muted))
@@ -336,7 +336,7 @@ impl PickerDelegate for LanguageSelectorDelegate {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use editor::Editor;
+    use workspace::editor::Editor;
     use gpui::{TestAppContext, VisualTestContext};
     use language::{Language, LanguageConfig};
     use project::{Project, ProjectPath};
@@ -350,7 +350,7 @@ mod tests {
             let app_state = AppState::test(cx);
             settings::init(cx);
             super::init(cx);
-            editor::init(cx);
+            workspace::editor::init(cx);
             app_state
         })
     }

@@ -16,7 +16,7 @@ pub use manifest_store::ManifestProvidersStore;
 use path_trie::{LabelPresence, RootPathTrie, TriePath};
 use settings::{SettingsStore, WorktreeId};
 use util::rel_path::RelPath;
-use worktree::{Event as WorktreeEvent, Snapshot, Worktree};
+use crate::worktree::{Event as WorktreeEvent, Snapshot, Worktree};
 
 use crate::{
     ProjectPath,
@@ -44,7 +44,7 @@ impl WorktreeRoots {
                 match event {
                     WorktreeEvent::UpdatedEntries(changes) => {
                         for (path, _, kind) in changes.iter() {
-                            if kind == &worktree::PathChange::Removed {
+                            if kind == &crate::worktree::PathChange::Removed {
                                 let path = TriePath::from(path.as_ref());
                                 this.roots.remove(&path);
                             }

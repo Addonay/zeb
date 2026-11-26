@@ -183,7 +183,7 @@ impl RenderOnce for ModalHeader {
                                     IconButton::new("dismiss", IconName::Close)
                                         .icon_size(IconSize::Small)
                                         .on_click(|_, window, cx| {
-                                            window.dispatch_action(menu::Cancel.boxed_clone(), cx);
+                                            window.dispatch_action(crate::menu::Cancel.boxed_clone(), cx);
                                         }),
                                 )
                             }),

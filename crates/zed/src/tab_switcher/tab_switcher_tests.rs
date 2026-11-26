@@ -1,7 +1,7 @@
 use super::*;
-use editor::{Editor, MultiBuffer};
+use workspace::editor::{Editor, MultiBuffer};
 use gpui::{TestAppContext, VisualTestContext};
-use menu::SelectPrevious;
+use ui::menu::SelectPrevious;
 use project::{Project, ProjectPath};
 use serde_json::json;
 use settings::SettingsStore;
@@ -284,9 +284,9 @@ async fn test_close_selected_item(cx: &mut gpui::TestAppContext) {
 fn init_test(cx: &mut TestAppContext) -> Arc<AppState> {
     cx.update(|cx| {
         let state = AppState::test(cx);
-        theme_settings::init(theme::LoadThemes::JustBase, cx);
+        theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         super::init(cx);
-        editor::init(cx);
+        workspace::editor::init(cx);
         state
     })
 }
@@ -461,7 +461,7 @@ async fn test_open_in_active_pane_clones_files_to_current_pane(cx: &mut gpui::Te
         picker.delegate.selected_index = 0;
     });
 
-    cx.dispatch_action(menu::Confirm);
+    cx.dispatch_action(ui::menu::Confirm);
     cx.run_until_parked();
 
     let editor_1 = panes[0].read_with(cx, |pane, cx| {
@@ -512,7 +512,7 @@ async fn test_open_in_active_pane_moves_terminals_to_current_pane(cx: &mut gpui:
         picker.delegate.selected_index = 0;
     });
 
-    cx.dispatch_action(menu::Confirm);
+    cx.dispatch_action(ui::menu::Confirm);
     cx.run_until_parked();
 
     assert!(

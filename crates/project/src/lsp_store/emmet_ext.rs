@@ -4,7 +4,7 @@ use anyhow::Result;
 use async_trait::async_trait;
 use gpui::{App, AsyncApp, Entity};
 use language::Buffer;
-use lsp::{AdapterServerCapabilities, LanguageServer, LanguageServerId};
+use language::lsp::{AdapterServerCapabilities, LanguageServer, LanguageServerId};
 use rpc::proto::{self, PeerId};
 use serde::{Deserialize, Serialize};
 use text::BufferId;
@@ -14,12 +14,12 @@ use crate::{
     lsp_store::{LanguageServerToQuery, LspStore},
 };
 
-pub const EMMET_SERVER_NAME: lsp::LanguageServerName =
-    lsp::LanguageServerName::new_static("emmet-language-server");
+pub const EMMET_SERVER_NAME: language::lsp::LanguageServerName =
+    language::lsp::LanguageServerName::new_static("emmet-language-server");
 
 pub enum LspExpandAbbreviation {}
 
-impl lsp::request::Request for LspExpandAbbreviation {
+impl language::lsp::request::Request for LspExpandAbbreviation {
     type Params = ExpandAbbreviationParams;
     type Result = Option<String>;
     const METHOD: &'static str = "emmet/expandAbbreviation";

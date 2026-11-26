@@ -4,7 +4,7 @@ use crate::{
     worktree_store::{WorktreeStore, WorktreeStoreEvent},
 };
 use anyhow::{Context as _, Result, anyhow};
-use client::Client;
+use crate::client::Client;
 use collections::{HashMap, HashSet, hash_map};
 use futures::{Future, FutureExt as _, StreamExt as _, channel::oneshot, future::Shared};
 use gpui::{
@@ -28,7 +28,7 @@ use settings::Settings;
 use std::{io, sync::Arc, time::Instant};
 use text::{BufferId, ReplicaId};
 use util::{ResultExt as _, TryFutureExt, debug_panic, maybe, rel_path::RelPath};
-use worktree::{File, PathChange, ProjectEntryId, Worktree, WorktreeId, WorktreeSettings};
+use crate::worktree::{File, PathChange, ProjectEntryId, Worktree, WorktreeId, WorktreeSettings};
 
 /// A set of open buffers.
 pub struct BufferStore {
@@ -178,7 +178,7 @@ impl RemoteBufferStore {
                 let buffer_file_result = maybe!({
                     let mut buffer_file = None;
                     if let Some(file) = state.file.take() {
-                        let worktree_id = worktree::WorktreeId::from_proto(file.worktree_id);
+                        let worktree_id = crate::worktree::WorktreeId::from_proto(file.worktree_id);
                         let worktree = self
                             .worktree_store
                             .read(cx)
@@ -462,7 +462,7 @@ impl LocalBufferStore {
     ) {
         cx.subscribe(worktree, |this, worktree, event, cx| {
             if worktree.read(cx).is_local()
-                && let worktree::Event::UpdatedEntries(changes) = event
+                && let crate::worktree::Event::UpdatedEntries(changes) = event
             {
                 Self::local_worktree_entries_changed(this, &worktree, changes, cx);
             }
@@ -493,8 +493,8 @@ impl LocalBufferStore {
         this: &mut BufferStore,
         entry_id: ProjectEntryId,
         path: &Arc<RelPath>,
-        worktree: &Entity<worktree::Worktree>,
-        snapshot: &worktree::Snapshot,
+        worktree: &Entity<crate::worktree::Worktree>,
+        snapshot: &crate::worktree::Snapshot,
         cx: &mut Context<BufferStore>,
     ) -> Option<()> {
         let project_path = ProjectPath {
@@ -650,11 +650,11 @@ impl LocalBufferStore {
         None
     }
 
-    fn unloaded_ancestor_hides_path(snapshot: &worktree::Snapshot, path: &RelPath) -> bool {
+    fn unloaded_ancestor_hides_path(snapshot: &crate::worktree::Snapshot, path: &RelPath) -> bool {
         path.ancestors()
             .skip(1)
             .find_map(|ancestor| snapshot.entry_for_path(ancestor))
-            .is_some_and(|entry| entry.kind == worktree::EntryKind::UnloadedDir)
+            .is_some_and(|entry| entry.kind == crate::worktree::EntryKind::UnloadedDir)
     }
 
     fn save_buffer(

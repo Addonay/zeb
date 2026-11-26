@@ -7,9 +7,9 @@ pub use headless_project::{HeadlessAppState, HeadlessProject};
 
 use anyhow::{Context as _, Result, anyhow};
 use clap::Subcommand;
-use client::ProxySettings;
+use project::client::ProxySettings;
 use collections::HashMap;
-use extension::ExtensionHostProxy;
+use project::extension::ExtensionHostProxy;
 use fs::{Fs, RealFs};
 use futures::{
     AsyncRead, AsyncWrite, AsyncWriteExt, FutureExt, SinkExt,
@@ -22,14 +22,14 @@ use gpui::gpui_tokio::Tokio;
 use http_client::{Url, read_proxy_from_env};
 use language::LanguageRegistry;
 use util::net::async_net::{UnixListener, UnixStream};
-use node_runtime::{NodeBinaryOptions, NodeRuntime};
+use project::node_runtime::{NodeBinaryOptions, NodeRuntime};
 use paths::logs_dir;
 use project::{project_settings::ProjectSettings, trusted_worktrees};
 use rpc::proto::CrashReport;
 use paths::release_channel::{AppCommitSha, AppVersion, RELEASE_CHANNEL, ReleaseChannel};
 #[cfg(unix)]
-use remote::command::RemoteCommand;
-use remote::{
+use project::remote::command::RemoteCommand;
+use project::remote::{
     RemoteClient,
     json_log::LogRecord,
     protocol::{read_message, write_message},
@@ -709,12 +709,12 @@ pub fn execute_run(
         trusted_worktrees::init(HashMap::default(), cx);
 
         GitHostingProviderRegistry::set_global(git_hosting_provider_registry, cx);
-        git_hosting_providers::init(cx);
+        project::git_hosting_providers::init(cx);
 
-        extension::init(cx);
+        project::extension::init(cx);
         let extension_host_proxy = ExtensionHostProxy::global(cx);
 
-        json_schema_store::init(cx);
+        project::json_schema_store::init(cx);
 
         let project = cx.new(|cx| {
             let fs = RealFs::new(None, cx.background_executor().clone());
@@ -1205,7 +1205,7 @@ where
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin,
 {
-    use remote::protocol::{read_message_raw, write_size_prefixed_buffer};
+    use project::remote::protocol::{read_message_raw, write_size_prefixed_buffer};
 
     let mut buffer = Vec::new();
     loop {

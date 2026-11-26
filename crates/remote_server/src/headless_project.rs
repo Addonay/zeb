@@ -1,19 +1,19 @@
 use anyhow::{Context as _, Result, anyhow};
-use client::ProjectId;
+use project::client::ProjectId;
 use collections::HashMap;
 use collections::HashSet;
 use gpui::TasksIncluded;
 use language::File;
-use lsp::LanguageServerId;
+use language::lsp::LanguageServerId;
 
-use extension::ExtensionHostProxy;
-use extension_host::headless_host::HeadlessExtensionStore;
+use project::extension::ExtensionHostProxy;
+use project::extension_host::headless_host::HeadlessExtensionStore;
 use fs::Fs;
 use futures::{channel::oneshot, stream::StreamExt as _};
 use gpui::{App, AppContext as _, AsyncApp, Context, Entity, PromptLevel, Task, TaskExt};
 use http_client::HttpClient;
 use language::{Buffer, BufferEvent, LanguageRegistry, proto::serialize_operation};
-use node_runtime::NodeRuntime;
+use project::node_runtime::NodeRuntime;
 use project::{
     LspStore, LspStoreEvent, ManifestTree, PrettierStore, ProjectEnvironment, ProjectPath,
     ToolchainStore, WorktreeId,
@@ -49,7 +49,7 @@ use std::{
 use sysinfo::{ProcessRefreshKind, RefreshKind, System, UpdateKind};
 use terminal::terminal_settings::TerminalSettings;
 use util::{ResultExt, paths::PathStyle, rel_path::RelPath};
-use worktree::Worktree;
+use project::worktree::Worktree;
 
 pub struct HeadlessProject {
     pub fs: Arc<dyn Fs>,
@@ -113,7 +113,7 @@ impl HeadlessProject {
         init_worktree_trust: bool,
         cx: &mut Context<Self>,
     ) -> Self {
-        languages::init(languages.clone(), fs.clone(), node_runtime.clone(), cx);
+        project::languages::init(languages.clone(), fs.clone(), node_runtime.clone(), cx);
 
         let worktree_store = cx.new(|cx| {
             let mut store = WorktreeStore::local(true, fs.clone(), WorktreeIdCounter::get(cx));
@@ -218,8 +218,8 @@ impl HeadlessProject {
         });
 
         cx.subscribe(&lsp_store, Self::on_lsp_store_event).detach();
-        language_extension::init(
-            language_extension::LspAccess::ViaLspStore(lsp_store.downgrade()),
+        project::language_extension::init(
+            project::language_extension::LspAccess::ViaLspStore(lsp_store.downgrade()),
             proxy.clone(),
             languages.clone(),
         );
@@ -547,7 +547,7 @@ impl HeadlessProject {
         message: TypedEnvelope<rpc::proto::AddWorktree>,
         mut cx: AsyncApp,
     ) -> Result<rpc::proto::AddWorktreeResponse> {
-        use client::ErrorCodeExt;
+        use project::client::ErrorCodeExt;
         let fs = this.read_with(&cx, |this, _| this.fs.clone());
         let path = PathBuf::from(shellexpand::tilde(&message.payload.path).to_string());
 
@@ -1398,7 +1398,7 @@ impl HeadlessProject {
         envelope: TypedEnvelope<rpc::proto::GetDirectoryEnvironment>,
         mut cx: AsyncApp,
     ) -> Result<rpc::proto::DirectoryEnvironment> {
-        let shell = task::shell_from_proto(envelope.payload.shell.context("missing shell")?)?;
+        let shell = language::task::shell_from_proto(envelope.payload.shell.context("missing shell")?)?;
         let directory = PathBuf::from(envelope.payload.directory);
         let environment = this
             .update(&mut cx, |this, cx| {
@@ -1429,7 +1429,7 @@ impl HeadlessProject {
         log::debug!("handle_get_terminal_shell: resolved remote terminal shell setting: {shell:?}");
 
         Ok(rpc::proto::GetTerminalShellResponse {
-            shell: Some(task::shell_to_proto(shell)),
+            shell: Some(language::task::shell_to_proto(shell)),
         })
     }
 }

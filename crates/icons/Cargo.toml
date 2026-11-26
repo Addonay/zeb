@@ -12,6 +12,15 @@ workspace = true
 path = "src/icons.rs"
 doctest = false
 
+
 [dependencies]
+gpui.workspace = true
 serde = { workspace = true, features = ["derive"] }
+settings.workspace = true
 strum.workspace = true
+theme.workspace = true
+util.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+theme = { workspace = true, features = ["test-support"] }

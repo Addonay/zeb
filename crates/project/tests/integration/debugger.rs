@@ -3,7 +3,7 @@ mod go_locator {
     use dap::{DapLocator, adapters::DebugAdapterName};
     use gpui::TestAppContext;
     use project::debugger::locators::go::{DelveLaunchRequest, GoLocator};
-    use task::{HideStrategy, RevealStrategy, RevealTarget, SaveStrategy, Shell, TaskTemplate};
+    use language::task::{HideStrategy, RevealStrategy, RevealTarget, SaveStrategy, Shell, TaskTemplate};
     #[gpui::test]
     async fn test_create_scenario_for_go_build(_: &mut TestAppContext) {
         let locator = GoLocator;
@@ -246,7 +246,7 @@ mod python_locator {
     use serde_json::json;
 
     use project::debugger::locators::python::*;
-    use task::{DebugScenario, TaskTemplate};
+    use language::task::{DebugScenario, TaskTemplate};
 
     #[gpui::test]
     async fn test_python_locator() {
@@ -263,14 +263,14 @@ mod python_locator {
             cwd: Some("$ZED_WORKTREE_ROOT".into()),
             use_new_terminal: false,
             allow_concurrent_runs: false,
-            reveal: task::RevealStrategy::Always,
-            reveal_target: task::RevealTarget::Dock,
-            hide: task::HideStrategy::Never,
+            reveal: language::task::RevealStrategy::Always,
+            reveal_target: language::task::RevealTarget::Dock,
+            hide: language::task::HideStrategy::Never,
             tags: vec!["python-module-main-method".into()],
-            shell: task::Shell::System,
+            shell: language::task::Shell::System,
             show_summary: false,
             show_command: false,
-            save: task::SaveStrategy::default(),
+            save: language::task::SaveStrategy::default(),
             hooks: Default::default(),
         };
 
@@ -324,7 +324,7 @@ mod hover {
     };
     use serde_json::json;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use task::SharedTaskContext;
+    use language::task::SharedTaskContext;
     use util::path;
 
     use crate::init_test;
@@ -432,9 +432,9 @@ mod hover {
         let mut fake_servers = languages.register_fake_lsp(
             "Rust",
             FakeLspAdapter {
-                capabilities: lsp::ServerCapabilities {
-                    hover_provider: Some(lsp::HoverProviderCapability::Simple(true)),
-                    ..lsp::ServerCapabilities::default()
+                capabilities: language::lsp::ServerCapabilities {
+                    hover_provider: Some(language::lsp::HoverProviderCapability::Simple(true)),
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 ..FakeLspAdapter::default()
             },
@@ -500,12 +500,12 @@ mod hover {
             .next()
             .await
             .expect("failed to get language server")
-            .set_request_handler::<lsp::request::HoverRequest, _, _>(move |_, _| {
+            .set_request_handler::<language::lsp::request::HoverRequest, _, _>(move |_, _| {
                 let wait_for_release = wait_for_release.clone();
                 async move {
                     wait_for_release.recv().await.unwrap();
-                    Ok(Some(lsp::Hover {
-                        contents: lsp::HoverContents::Scalar(lsp::MarkedString::String(
+                    Ok(Some(language::lsp::Hover {
+                        contents: language::lsp::HoverContents::Scalar(language::lsp::MarkedString::String(
                             "lsp hover".to_string(),
                         )),
                         range: None,

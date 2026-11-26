@@ -11,12 +11,12 @@ use language::{
     Buffer, LocalFile as _, PointUtf16, point_to_lsp,
     proto::{deserialize_lsp_edit, serialize_lsp_edit},
 };
-use lsp::LanguageServerId;
+use language::lsp::LanguageServerId;
 use rpc::{TypedEnvelope, proto};
 use settings::Settings as _;
 use text::BufferId;
 use util::ResultExt as _;
-use worktree::File;
+use crate::worktree::File;
 
 use crate::{
     ColorPresentation, DocumentColor, LspStore,
@@ -311,8 +311,8 @@ impl LspStore {
                 .global_lsp_settings
                 .get_request_timeout();
             cx.background_spawn(async move {
-                let resolve_task = lang_server.request::<lsp::request::ColorPresentationRequest>(
-                    lsp::ColorPresentationParams {
+                let resolve_task = lang_server.request::<language::lsp::request::ColorPresentationRequest>(
+                    language::lsp::ColorPresentationParams {
                         text_document: make_text_document_identifier(&path)?,
                         color: color.color,
                         range: color.lsp_range,
@@ -450,11 +450,11 @@ impl LspStore {
             .context("invalid color resolve request")?;
 
         let color = DocumentColor {
-            lsp_range: lsp::Range {
+            lsp_range: language::lsp::Range {
                 start: point_to_lsp(PointUtf16::new(start.row, start.column)),
                 end: point_to_lsp(PointUtf16::new(end.row, end.column)),
             },
-            color: lsp::Color {
+            color: language::lsp::Color {
                 red: color.red,
                 green: color.green,
                 blue: color.blue,

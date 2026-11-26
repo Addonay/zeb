@@ -7,7 +7,7 @@ use crate::{
 };
 use anyhow::{Context as _, Result, anyhow};
 use collections::{FxHashMap, HashMap, HashSet, hash_map};
-pub use language_core::{
+pub use crate::language_core::{
     BinaryStatus, LanguageName, LanguageQueries, LanguageServerStatusUpdate, QueryFile,
     QueryFileContents, QueryFiles, ServerHealth,
 };
@@ -20,7 +20,7 @@ use futures::{
 };
 use globset::GlobSet;
 use gpui::{App, BackgroundExecutor, EntityId, Subscription};
-use lsp::LanguageServerId;
+use crate::lsp::LanguageServerId;
 use parking_lot::{Mutex, RwLock};
 use postage::watch;
 use smallvec::SmallVec;
@@ -118,10 +118,10 @@ struct LanguageRegistryState {
 
 #[cfg(any(test, feature = "test-support"))]
 pub struct FakeLanguageServerEntry {
-    pub capabilities: lsp::ServerCapabilities,
-    pub initializer: Option<Box<dyn 'static + Send + Sync + Fn(&mut lsp::FakeLanguageServer)>>,
-    pub tx: futures::channel::mpsc::UnboundedSender<lsp::FakeLanguageServer>,
-    pub _server: Option<lsp::FakeLanguageServer>,
+    pub capabilities: crate::lsp::ServerCapabilities,
+    pub initializer: Option<Box<dyn 'static + Send + Sync + Fn(&mut crate::lsp::FakeLanguageServer)>>,
+    pub tx: futures::channel::mpsc::UnboundedSender<crate::lsp::FakeLanguageServer>,
+    pub _server: Option<crate::lsp::FakeLanguageServer>,
 }
 
 enum AvailableGrammar {
@@ -357,7 +357,7 @@ impl LanguageRegistry {
         &self,
         language_name: impl Into<LanguageName>,
         mut adapter: crate::FakeLspAdapter,
-    ) -> futures::channel::mpsc::UnboundedReceiver<lsp::FakeLanguageServer> {
+    ) -> futures::channel::mpsc::UnboundedReceiver<crate::lsp::FakeLanguageServer> {
         let adapter_name = LanguageServerName(adapter.name.into());
         let capabilities = adapter.capabilities.clone();
         let initializer = adapter.initializer.take();
@@ -393,9 +393,9 @@ impl LanguageRegistry {
     pub fn register_fake_lsp_server(
         &self,
         lsp_name: LanguageServerName,
-        capabilities: lsp::ServerCapabilities,
-        initializer: Option<Box<dyn Fn(&mut lsp::FakeLanguageServer) + Send + Sync>>,
-    ) -> futures::channel::mpsc::UnboundedReceiver<lsp::FakeLanguageServer> {
+        capabilities: crate::lsp::ServerCapabilities,
+        initializer: Option<Box<dyn Fn(&mut crate::lsp::FakeLanguageServer) + Send + Sync>>,
+    ) -> futures::channel::mpsc::UnboundedReceiver<crate::lsp::FakeLanguageServer> {
         let (servers_tx, servers_rx) = futures::channel::mpsc::unbounded();
         self.state.write().fake_server_entries.insert(
             lsp_name,
@@ -1057,13 +1057,13 @@ impl LanguageRegistry {
         &self,
         server_id: LanguageServerId,
         name: &LanguageServerName,
-        binary: lsp::LanguageServerBinary,
+        binary: crate::lsp::LanguageServerBinary,
         cx: &mut gpui::AsyncApp,
-    ) -> Option<lsp::LanguageServer> {
+    ) -> Option<crate::lsp::LanguageServer> {
         let mut state = self.state.write();
         let fake_entry = state.fake_server_entries.get_mut(name)?;
 
-        let (server, mut fake_server) = lsp::FakeLanguageServer::new(
+        let (server, mut fake_server) = crate::lsp::FakeLanguageServer::new(
             server_id,
             binary,
             name.0.to_string(),

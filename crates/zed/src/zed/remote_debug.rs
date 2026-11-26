@@ -1,6 +1,6 @@
 use gpui::TaskExt;
 use workspace::Workspace;
-use zed_actions::remote_debug::{SimulateDisconnect, SimulateTimeout, SimulateTimeoutExhausted};
+use language::zed_actions::remote_debug::{SimulateDisconnect, SimulateTimeout, SimulateTimeoutExhausted};
 
 pub fn init(cx: &mut gpui::App) {
     cx.observe_new(|workspace: &mut Workspace, _, cx| {
@@ -45,7 +45,7 @@ pub fn init(cx: &mut gpui::App) {
 
             log::info!("SimulateTimeout: forcing heartbeat timeout on remote connection");
             remote_client.update(cx, |client, cx| {
-                client.force_heartbeat_timeout(remote::remote_client::MAX_RECONNECT_ATTEMPTS, cx);
+                client.force_heartbeat_timeout(project::remote::remote_client::MAX_RECONNECT_ATTEMPTS, cx);
             });
         });
     })

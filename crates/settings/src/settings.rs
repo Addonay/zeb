@@ -1,3 +1,9 @@
+extern crate self as settings;
+
+pub mod migrator;
+pub mod settings_content;
+pub mod settings_json;
+pub mod vim_mode_setting;
 mod base_keymap_setting;
 mod content_into_gpui;
 mod editorconfig_store;
@@ -9,13 +15,7 @@ mod vscode_import;
 
 pub use settings_macros::RegisterSetting;
 
-pub mod settings_content {
-    pub use ::settings_content::*;
-}
-
-pub mod fallible_options {
-    pub use ::settings_content::{FallibleOption, parse_json};
-}
+pub use crate::settings_content::{fallible_options, merge_from};
 
 #[doc(hidden)]
 pub mod private {
@@ -29,7 +29,7 @@ use std::env;
 use std::{borrow::Cow, fmt, str};
 use util::asset_str;
 
-pub use ::settings_content::*;
+pub use crate::settings_content::*;
 pub use base_keymap_setting::*;
 pub use content_into_gpui::IntoGpui;
 pub use editorconfig_store::{
@@ -41,7 +41,7 @@ pub use keymap_file::{
     KeybindUpdateTarget, KeymapFile, KeymapFileLoadResult,
 };
 pub use settings_file::*;
-pub use settings_json::*;
+pub use crate::settings_json::*;
 pub use settings_store::{
     DefaultSemanticTokenRules, InvalidSettingsError, LSP_SETTINGS_SCHEMA_URL_PREFIX,
     LocalSettingsKind, LocalSettingsPath, MigrationStatus, Settings, SettingsFile,

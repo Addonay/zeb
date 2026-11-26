@@ -1,3 +1,4 @@
+pub mod file_icons;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};

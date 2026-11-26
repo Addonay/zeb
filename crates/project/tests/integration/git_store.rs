@@ -1204,7 +1204,7 @@ mod git_traversal {
     #[track_caller]
     fn check_git_statuses(
         repo_snapshots: &HashMap<RepositoryId, RepositorySnapshot>,
-        worktree_snapshot: &worktree::Snapshot,
+        worktree_snapshot: &crate::worktree::Snapshot,
         expected_statuses: &[(&str, GitSummary)],
     ) {
         let mut traversal = GitTraversal::new(

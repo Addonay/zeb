@@ -2,7 +2,7 @@ use gpui::{
     FontFeatures, FontStyle, FontWeight, Modifiers, Pixels, SharedString,
     WindowBackgroundAppearance, px,
 };
-use settings_content::{
+use crate::settings_content::{
     FontFamilyName, FontFeaturesContent, FontSize, FontStyleContent, FontWeightContent,
     ModifiersContent, PixelSetting, WindowBackgroundContent,
 };
@@ -97,7 +97,7 @@ impl IntoGpui for FontFamilyName {
 #[cfg(test)]
 mod tests {
     use gpui::FontWeight;
-    use settings_content::FontWeightContent;
+    use crate::settings_content::FontWeightContent;
 
     #[test]
     fn test_font_weight_content_constants_match_gpui() {

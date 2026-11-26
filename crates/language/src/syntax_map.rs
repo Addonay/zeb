@@ -8,7 +8,7 @@ use crate::{
 use collections::HashMap;
 use futures::FutureExt;
 use gpui::SharedString;
-use language_core::highlight_map::HighlightCaptureRef;
+use crate::language_core::highlight_map::HighlightCaptureRef;
 use smallvec::SmallVec;
 use std::{
     borrow::Cow,

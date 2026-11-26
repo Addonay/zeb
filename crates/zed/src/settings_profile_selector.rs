@@ -2,13 +2,13 @@ use fuzzy::{StringMatch, StringMatchCandidate, match_strings};
 use gpui::{
     App, Context, DismissEvent, Entity, EventEmitter, Focusable, Render, Task, WeakEntity, Window,
 };
-use picker::{Picker, PickerDelegate};
+use workspace::picker::{Picker, PickerDelegate};
 use settings::{ActiveSettingsProfileName, SettingsStore};
 use ui::{HighlightedLabel, ListItem, ListItemSpacing, prelude::*};
 use workspace::{ModalView, Workspace};
 
 pub fn init(cx: &mut App) {
-    cx.on_action(|_: &zed_actions::settings_profile_selector::Toggle, cx| {
+    cx.on_action(|_: &language::zed_actions::settings_profile_selector::Toggle, cx| {
         workspace::with_active_or_new_workspace(cx, |workspace, window, cx| {
             toggle_settings_profile_selector(workspace, window, cx);
         });
@@ -286,13 +286,13 @@ fn display_name(profile_name: &Option<String>) -> String {
 mod tests {
     use super::*;
     use gpui::{TestAppContext, UpdateGlobal, VisualTestContext};
-    use menu::{Cancel, Confirm, SelectNext, SelectPrevious};
+    use ui::menu::{Cancel, Confirm, SelectNext, SelectPrevious};
     use project::{FakeFs, Project};
     use serde_json::json;
     use settings::Settings;
-    use theme_settings::ThemeSettings;
+    use theme::theme_settings::ThemeSettings;
     use workspace::{self, AppState, MultiWorkspace};
-    use zed_actions::settings_profile_selector;
+    use language::zed_actions::settings_profile_selector;
 
     async fn init_test(
         user_settings_json: serde_json::Value,
@@ -303,9 +303,9 @@ mod tests {
             let settings_store = SettingsStore::test(cx);
             cx.set_global(settings_store);
             settings::init(cx);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
             super::init(cx);
-            editor::init(cx);
+            workspace::editor::init(cx);
             state
         });
 

@@ -3,7 +3,7 @@ mod active_toolchain;
 pub use active_toolchain::ActiveToolchain;
 use anyhow::Context as _;
 use convert_case::Casing as _;
-use editor::Editor;
+use workspace::editor::Editor;
 use futures::channel::oneshot;
 use fuzzy::{StringMatch, StringMatchCandidate, match_strings};
 use gpui::{
@@ -12,8 +12,8 @@ use gpui::{
     actions, pulsating_between,
 };
 use language::{LanguageName, Toolchain, ToolchainScope};
-use picker::open_path_prompt::OpenPathDelegate;
-use picker::{Picker, PickerDelegate};
+use workspace::picker::open_path_prompt::OpenPathDelegate;
+use workspace::picker::{Picker, PickerDelegate};
 use project::{DirectoryLister, Project, ProjectPath, Toolchains, WorktreeId};
 use std::{
     borrow::Cow,
@@ -81,7 +81,7 @@ enum PathInputState {
 
 enum AddState {
     Path {
-        picker: Entity<Picker<picker::open_path_prompt::OpenPathDelegate>>,
+        picker: Entity<Picker<workspace::picker::open_path_prompt::OpenPathDelegate>>,
         error: Option<Arc<str>>,
         input_state: PathInputState,
         _subscription: Subscription,
@@ -358,7 +358,7 @@ impl AddToolchainState {
 
     fn confirm_toolchain(
         &mut self,
-        _: &menu::Confirm,
+        _: &ui::menu::Confirm,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -430,7 +430,7 @@ impl Render for AddToolchainState {
             .when_some(weak, |this, weak| {
                 this.on_action(window.listener_for(
                     &weak,
-                    |this: &mut ToolchainSelector, _: &menu::Cancel, window, cx| {
+                    |this: &mut ToolchainSelector, _: &ui::menu::Cancel, window, cx| {
                         this.state = State::Search((this.create_search_state)(window, cx));
                         this.state.focus_handle(cx).focus(window, cx);
                         cx.notify();
@@ -485,7 +485,7 @@ impl Render for AddToolchainState {
                                                 .id(SharedString::from(format!("scope-option-{i}")))
                                                 .track_focus(&scope_picker.entries[i].focus_handle)
                                                 .on_action(cx.listener(
-                                                    move |this, _: &menu::Confirm, _, cx| {
+                                                    move |this, _: &ui::menu::Confirm, _, cx| {
                                                         this.select_scope(
                                                             scope_clone_for_action.clone(),
                                                             cx,
@@ -531,13 +531,13 @@ impl Render for AddToolchainState {
                                             Button::new("add-toolchain", label)
                                                 .disabled(is_disabled)
                                                 .key_binding(KeyBinding::for_action_in(
-                                                    &menu::Confirm,
+                                                    &ui::menu::Confirm,
                                                     &handle,
                                                     cx,
                                                 ))
                                                 .on_click(cx.listener(|this, _, window, cx| {
                                                     this.confirm_toolchain(
-                                                        &menu::Confirm,
+                                                        &ui::menu::Confirm,
                                                         window,
                                                         cx,
                                                     );
@@ -1146,12 +1146,12 @@ impl PickerDelegate for ToolchainSelectorDelegate {
                         .child(
                             Button::new("select", "Select")
                                 .key_binding(KeyBinding::for_action_in(
-                                    &menu::Confirm,
+                                    &ui::menu::Confirm,
                                     &self.focus_handle,
                                     cx,
                                 ))
                                 .on_click(|_, window, cx| {
-                                    window.dispatch_action(menu::Confirm.boxed_clone(), cx)
+                                    window.dispatch_action(ui::menu::Confirm.boxed_clone(), cx)
                                 }),
                         ),
                 )

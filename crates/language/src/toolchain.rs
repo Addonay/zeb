@@ -12,13 +12,13 @@ use collections::HashMap;
 use futures::future::BoxFuture;
 use gpui::{App, AsyncApp};
 use settings::WorktreeId;
-use task::ShellKind;
+use crate::task::ShellKind;
 use util::rel_path::RelPath;
 
 use crate::LanguageName;
 
 // Re-export core data types from language_core.
-pub use language_core::{Toolchain, ToolchainList, ToolchainMetadata, ToolchainScope};
+pub use crate::language_core::{Toolchain, ToolchainList, ToolchainMetadata, ToolchainScope};
 
 #[async_trait]
 pub trait ToolchainLister: Send + Sync + 'static {

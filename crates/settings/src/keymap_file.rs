@@ -19,8 +19,8 @@ use util::{
 };
 
 use crate::SettingsAssets;
-use settings_content::{ActionName, ActionWithArguments};
-use settings_json::{
+use crate::settings_content::{ActionName, ActionWithArguments};
+use crate::settings_json::{
     append_top_level_array_value_in_json_text, parse_json_with_comments,
     replace_top_level_array_value_in_json_text,
 };

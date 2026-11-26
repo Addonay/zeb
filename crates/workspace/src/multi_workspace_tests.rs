@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use super::*;
 use crate::item::test::TestItem;
-use client::proto;
+use project::client::proto;
 use fs::{FakeFs, Fs};
 use gpui::{TestAppContext, VisualTestContext};
 use project::DisableAiSettings;
@@ -14,7 +14,7 @@ fn init_test(cx: &mut TestAppContext) {
     cx.update(|cx| {
         let settings_store = SettingsStore::test(cx);
         cx.set_global(settings_store);
-        theme_settings::init(theme::LoadThemes::JustBase, cx);
+        theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         DisableAiSettings::register(cx);
     });
 }
@@ -1071,7 +1071,7 @@ async fn test_remove_project_group_replaces_unretained_active_workspace(cx: &mut
     let key_a = project_a.read_with(cx, |project, cx| project.project_group_key(cx));
     let remote_key = ProjectGroupKey::new(
         Some(RemoteConnectionOptions::Mock(
-            remote::MockConnectionOptions { id: 1 },
+            project::remote::MockConnectionOptions { id: 1 },
         )),
         PathList::new(&[PathBuf::from("/remote/project")]),
     );
@@ -1449,7 +1449,7 @@ async fn test_close_workspace_with_remote_neighbor_does_not_create_local_workspa
     // Add a mock-remote group with no workspace as the second group.
     let remote_key = ProjectGroupKey::new(
         Some(RemoteConnectionOptions::Mock(
-            remote::MockConnectionOptions { id: 1 },
+            project::remote::MockConnectionOptions { id: 1 },
         )),
         PathList::new(&[PathBuf::from("/remote/project")]),
     );
@@ -1520,7 +1520,7 @@ async fn test_remove_project_group_with_remote_neighbor_does_not_create_local_wo
     // Add a mock-remote group with no workspace.
     let remote_key = ProjectGroupKey::new(
         Some(RemoteConnectionOptions::Mock(
-            remote::MockConnectionOptions { id: 1 },
+            project::remote::MockConnectionOptions { id: 1 },
         )),
         PathList::new(&[PathBuf::from("/remote/project")]),
     );

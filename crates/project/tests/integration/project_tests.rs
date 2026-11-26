@@ -19,7 +19,7 @@ mod yarn;
 
 use anyhow::Result;
 use async_trait::async_trait;
-use buffer_diff::{
+use language::buffer_diff::{
     BufferDiff, DiffHunkSecondaryStatus, DiffHunkStatus, DiffHunkStatusKind, assert_hunks,
 };
 use collections::{BTreeSet, HashMap, HashSet};
@@ -46,7 +46,7 @@ use language::{
     },
     markdown_lang, rust_lang, tree_sitter_typescript,
 };
-use lsp::{
+use language::lsp::{
     CodeActionKind, DEFAULT_LSP_REQUEST_TIMEOUT, DiagnosticSeverity, DocumentChanges,
     FileOperationFilter, LanguageServerId, LanguageServerName, NumberOrString, TextDocumentEdit,
     Uri, WillRenameFiles, notification::DidRenameFiles,
@@ -90,7 +90,7 @@ use std::{
     sync::mpsc::{self, RecvTimeoutError},
 };
 use collections::sum_tree::SumTree;
-use task::{ResolvedTask, ShellKind, TaskContext};
+use language::task::{ResolvedTask, ShellKind, TaskContext};
 use text::{Anchor, PointUtf16, ReplicaId, ToOffset, Unclipped};
 use unindent::Unindent as _;
 #[cfg(unix)]
@@ -102,7 +102,7 @@ use util::{
     test::{TempTree, marked_text_offsets},
     uri,
 };
-use worktree::WorktreeModelHandle as _;
+use crate::worktree::WorktreeModelHandle as _;
 
 #[gpui::test]
 async fn test_block_via_channel(cx: &mut gpui::TestAppContext) {
@@ -1094,7 +1094,7 @@ async fn test_git_provider_project_setting(cx: &mut gpui::TestAppContext) {
     init_test(cx);
     cx.update(|cx| {
         GitHostingProviderRegistry::default_global(cx);
-        git_hosting_providers::init(cx);
+        crate::git_hosting_providers::init(cx);
     });
 
     let fs = FakeFs::new(cx.executor());
@@ -1468,7 +1468,7 @@ async fn test_project_tasks_and_debug_scenarios_require_trust(cx: &mut gpui::Tes
         active_worktree_context: Some((worktree_id, TaskContext::default())),
         ..Default::default()
     };
-    let hooks = HashSet::from_iter([task::TaskHook::CreateWorktree]);
+    let hooks = HashSet::from_iter([language::task::TaskHook::CreateWorktree]);
 
     assert!(inventory.read_with(cx, |inventory, _| {
         inventory
@@ -1717,7 +1717,7 @@ async fn test_fallback_to_single_worktree_tasks(cx: &mut gpui::TestAppContext) {
                         let mut worktree_context = TaskContext::default();
                         worktree_context
                             .task_variables
-                            .insert(task::VariableName::WorktreeRoot, "/dir".to_string());
+                            .insert(language::task::VariableName::WorktreeRoot, "/dir".to_string());
                         worktree_context
                     })),
                     other_worktree_contexts: Vec::new(),
@@ -2014,14 +2014,14 @@ async fn test_save_as_notifies_language_servers_of_the_document_at_its_new_path(
     let mut fake_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                text_document_sync: Some(lsp::TextDocumentSyncCapability::Options(
-                    lsp::TextDocumentSyncOptions {
-                        save: Some(lsp::TextDocumentSyncSaveOptions::Supported(true)),
-                        ..lsp::TextDocumentSyncOptions::default()
+            capabilities: language::lsp::ServerCapabilities {
+                text_document_sync: Some(language::lsp::TextDocumentSyncCapability::Options(
+                    language::lsp::TextDocumentSyncOptions {
+                        save: Some(language::lsp::TextDocumentSyncSaveOptions::Supported(true)),
+                        ..language::lsp::TextDocumentSyncOptions::default()
                     },
                 )),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -2037,13 +2037,13 @@ async fn test_save_as_notifies_language_servers_of_the_document_at_its_new_path(
     cx.executor().run_until_parked();
 
     let notifications = Arc::new(Mutex::new(Vec::new()));
-    let file_name = |uri: &lsp::Uri| {
+    let file_name = |uri: &language::lsp::Uri| {
         uri.to_file_path()
             .ok()
             .and_then(|path| Some(path.file_name()?.to_string_lossy().into_owned()))
             .unwrap_or_else(|| uri.to_string())
     };
-    fake_server.handle_notification::<lsp::notification::DidOpenTextDocument, _>({
+    fake_server.handle_notification::<language::lsp::notification::DidOpenTextDocument, _>({
         let notifications = notifications.clone();
         move |params, _| {
             notifications
@@ -2051,7 +2051,7 @@ async fn test_save_as_notifies_language_servers_of_the_document_at_its_new_path(
                 .push(format!("open {}", file_name(&params.text_document.uri)))
         }
     });
-    fake_server.handle_notification::<lsp::notification::DidSaveTextDocument, _>({
+    fake_server.handle_notification::<language::lsp::notification::DidSaveTextDocument, _>({
         let notifications = notifications.clone();
         move |params, _| {
             notifications
@@ -2059,7 +2059,7 @@ async fn test_save_as_notifies_language_servers_of_the_document_at_its_new_path(
                 .push(format!("save {}", file_name(&params.text_document.uri)))
         }
     });
-    fake_server.handle_notification::<lsp::notification::DidCloseTextDocument, _>({
+    fake_server.handle_notification::<language::lsp::notification::DidCloseTextDocument, _>({
         let notifications = notifications.clone();
         move |params, _| {
             notifications
@@ -2145,14 +2145,14 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
         "Rust",
         FakeLspAdapter {
             name: "the-rust-language-server",
-            capabilities: lsp::ServerCapabilities {
-                completion_provider: Some(lsp::CompletionOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                completion_provider: Some(language::lsp::CompletionOptions {
                     trigger_characters: Some(vec![".".to_string(), "::".to_string()]),
                     ..Default::default()
                 }),
-                text_document_sync: Some(lsp::TextDocumentSyncCapability::Options(
-                    lsp::TextDocumentSyncOptions {
-                        save: Some(lsp::TextDocumentSyncSaveOptions::Supported(true)),
+                text_document_sync: Some(language::lsp::TextDocumentSyncCapability::Options(
+                    language::lsp::TextDocumentSyncOptions {
+                        save: Some(language::lsp::TextDocumentSyncSaveOptions::Supported(true)),
                         ..Default::default()
                     },
                 )),
@@ -2165,14 +2165,14 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
         "JSON",
         FakeLspAdapter {
             name: "the-json-language-server",
-            capabilities: lsp::ServerCapabilities {
-                completion_provider: Some(lsp::CompletionOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                completion_provider: Some(language::lsp::CompletionOptions {
                     trigger_characters: Some(vec![":".to_string()]),
                     ..Default::default()
                 }),
-                text_document_sync: Some(lsp::TextDocumentSyncCapability::Options(
-                    lsp::TextDocumentSyncOptions {
-                        save: Some(lsp::TextDocumentSyncSaveOptions::Supported(true)),
+                text_document_sync: Some(language::lsp::TextDocumentSyncCapability::Options(
+                    language::lsp::TextDocumentSyncOptions {
+                        save: Some(language::lsp::TextDocumentSyncSaveOptions::Supported(true)),
                         ..Default::default()
                     },
                 )),
@@ -2190,10 +2190,10 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
             opt_in_languages: HashSet::from_iter([LanguageName::new_static("Rust")]),
             initializer: Some(Box::new(move |server| {
                 let initialize_sender = initialize_sender.clone();
-                server.set_request_handler::<lsp::request::Initialize, _, _>(move |params, _| {
+                server.set_request_handler::<language::lsp::request::Initialize, _, _>(move |params, _| {
                     initialize_sender.try_send(params).unwrap();
-                    future::ready(Ok(lsp::InitializeResult {
-                        capabilities: lsp::LanguageServer::full_capabilities(),
+                    future::ready(Ok(language::lsp::InitializeResult {
+                        capabilities: language::lsp::LanguageServer::full_capabilities(),
                         server_info: None,
                     }))
                 });
@@ -2234,11 +2234,11 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
     let mut fake_rust_server = fake_rust_servers.next().await.unwrap();
     assert_eq!(
         fake_rust_server
-            .receive_notification::<lsp::notification::DidOpenTextDocument>()
+            .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
             .await
             .text_document,
-        lsp::TextDocumentItem {
-            uri: lsp::Uri::from_file_path(path!("/dir/test.rs")).unwrap(),
+        language::lsp::TextDocumentItem {
+            uri: language::lsp::Uri::from_file_path(path!("/dir/test.rs")).unwrap(),
             version: 0,
             text: "const A: i32 = 1;".to_string(),
             language_id: "rust".to_string(),
@@ -2264,11 +2264,11 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
     rust_buffer.update(cx, |buffer, cx| buffer.edit([(16..16, "2")], None, cx));
     assert_eq!(
         fake_rust_server
-            .receive_notification::<lsp::notification::DidChangeTextDocument>()
+            .receive_notification::<language::lsp::notification::DidChangeTextDocument>()
             .await
             .text_document,
-        lsp::VersionedTextDocumentIdentifier::new(
-            lsp::Uri::from_file_path(path!("/dir/test.rs")).unwrap(),
+        language::lsp::VersionedTextDocumentIdentifier::new(
+            language::lsp::Uri::from_file_path(path!("/dir/test.rs")).unwrap(),
             1
         )
     );
@@ -2285,11 +2285,11 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
     let mut fake_json_server = fake_json_servers.next().await.unwrap();
     assert_eq!(
         fake_json_server
-            .receive_notification::<lsp::notification::DidOpenTextDocument>()
+            .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
             .await
             .text_document,
-        lsp::TextDocumentItem {
-            uri: lsp::Uri::from_file_path(path!("/dir/package.json")).unwrap(),
+        language::lsp::TextDocumentItem {
+            uri: language::lsp::Uri::from_file_path(path!("/dir/package.json")).unwrap(),
             version: 0,
             text: "{\"a\": 1}".to_string(),
             language_id: "json".to_string(),
@@ -2335,11 +2335,11 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
     });
     assert_eq!(
         fake_rust_server
-            .receive_notification::<lsp::notification::DidChangeTextDocument>()
+            .receive_notification::<language::lsp::notification::DidChangeTextDocument>()
             .await
             .text_document,
-        lsp::VersionedTextDocumentIdentifier::new(
-            lsp::Uri::from_file_path(path!("/dir/test2.rs")).unwrap(),
+        language::lsp::VersionedTextDocumentIdentifier::new(
+            language::lsp::Uri::from_file_path(path!("/dir/test2.rs")).unwrap(),
             1
         )
     );
@@ -2354,18 +2354,18 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
     }
     assert_eq!(
         fake_rust_server
-            .receive_notification::<lsp::notification::DidSaveTextDocument>()
+            .receive_notification::<language::lsp::notification::DidSaveTextDocument>()
             .await
             .text_document,
-        lsp::TextDocumentIdentifier::new(lsp::Uri::from_file_path(path!("/dir/test2.rs")).unwrap())
+        language::lsp::TextDocumentIdentifier::new(language::lsp::Uri::from_file_path(path!("/dir/test2.rs")).unwrap())
     );
     assert_eq!(
         fake_json_server
-            .receive_notification::<lsp::notification::DidSaveTextDocument>()
+            .receive_notification::<language::lsp::notification::DidSaveTextDocument>()
             .await
             .text_document,
-        lsp::TextDocumentIdentifier::new(
-            lsp::Uri::from_file_path(path!("/dir/package.json")).unwrap()
+        language::lsp::TextDocumentIdentifier::new(
+            language::lsp::Uri::from_file_path(path!("/dir/package.json")).unwrap()
         )
     );
 
@@ -2379,18 +2379,18 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
     .unwrap();
     assert_eq!(
         fake_rust_server
-            .receive_notification::<lsp::notification::DidCloseTextDocument>()
+            .receive_notification::<language::lsp::notification::DidCloseTextDocument>()
             .await
             .text_document,
-        lsp::TextDocumentIdentifier::new(lsp::Uri::from_file_path(path!("/dir/test2.rs")).unwrap()),
+        language::lsp::TextDocumentIdentifier::new(language::lsp::Uri::from_file_path(path!("/dir/test2.rs")).unwrap()),
     );
     assert_eq!(
         fake_rust_server
-            .receive_notification::<lsp::notification::DidOpenTextDocument>()
+            .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
             .await
             .text_document,
-        lsp::TextDocumentItem {
-            uri: lsp::Uri::from_file_path(path!("/dir/test3.rs")).unwrap(),
+        language::lsp::TextDocumentItem {
+            uri: language::lsp::Uri::from_file_path(path!("/dir/test3.rs")).unwrap(),
             version: 0,
             text: rust_buffer2.update(cx, |buffer, _| buffer.text()),
             language_id: "rust".to_string(),
@@ -2429,18 +2429,18 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
     .unwrap();
     assert_eq!(
         fake_rust_server
-            .receive_notification::<lsp::notification::DidCloseTextDocument>()
+            .receive_notification::<language::lsp::notification::DidCloseTextDocument>()
             .await
             .text_document,
-        lsp::TextDocumentIdentifier::new(lsp::Uri::from_file_path(path!("/dir/test3.rs")).unwrap()),
+        language::lsp::TextDocumentIdentifier::new(language::lsp::Uri::from_file_path(path!("/dir/test3.rs")).unwrap()),
     );
     assert_eq!(
         fake_json_server
-            .receive_notification::<lsp::notification::DidOpenTextDocument>()
+            .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
             .await
             .text_document,
-        lsp::TextDocumentItem {
-            uri: lsp::Uri::from_file_path(path!("/dir/test3.json")).unwrap(),
+        language::lsp::TextDocumentItem {
+            uri: language::lsp::Uri::from_file_path(path!("/dir/test3.json")).unwrap(),
             version: 0,
             text: rust_buffer2.update(cx, |buffer, _| buffer.text()),
             language_id: "json".to_string(),
@@ -2462,11 +2462,11 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
     rust_buffer2.update(cx, |buffer, cx| buffer.edit([(0..0, "// ")], None, cx));
     assert_eq!(
         fake_json_server
-            .receive_notification::<lsp::notification::DidChangeTextDocument>()
+            .receive_notification::<language::lsp::notification::DidChangeTextDocument>()
             .await
             .text_document,
-        lsp::VersionedTextDocumentIdentifier::new(
-            lsp::Uri::from_file_path(path!("/dir/test3.json")).unwrap(),
+        language::lsp::VersionedTextDocumentIdentifier::new(
+            language::lsp::Uri::from_file_path(path!("/dir/test3.json")).unwrap(),
             1
         )
     );
@@ -2481,9 +2481,9 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
     });
 
     let mut rust_shutdown_requests = fake_rust_server
-        .set_request_handler::<lsp::request::Shutdown, _, _>(|_, _| future::ready(Ok(())));
+        .set_request_handler::<language::lsp::request::Shutdown, _, _>(|_, _| future::ready(Ok(())));
     let mut json_shutdown_requests = fake_json_server
-        .set_request_handler::<lsp::request::Shutdown, _, _>(|_, _| future::ready(Ok(())));
+        .set_request_handler::<language::lsp::request::Shutdown, _, _>(|_, _| future::ready(Ok(())));
     futures::join!(rust_shutdown_requests.next(), json_shutdown_requests.next());
 
     let mut fake_rust_server = fake_rust_servers.next().await.unwrap();
@@ -2492,11 +2492,11 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
     // Ensure rust document is reopened in new rust language server
     assert_eq!(
         fake_rust_server
-            .receive_notification::<lsp::notification::DidOpenTextDocument>()
+            .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
             .await
             .text_document,
-        lsp::TextDocumentItem {
-            uri: lsp::Uri::from_file_path(path!("/dir/test.rs")).unwrap(),
+        language::lsp::TextDocumentItem {
+            uri: language::lsp::Uri::from_file_path(path!("/dir/test.rs")).unwrap(),
             version: 0,
             text: rust_buffer.update(cx, |buffer, _| buffer.text()),
             language_id: "rust".to_string(),
@@ -2507,23 +2507,23 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
     assert_set_eq!(
         [
             fake_json_server
-                .receive_notification::<lsp::notification::DidOpenTextDocument>()
+                .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
                 .await
                 .text_document,
             fake_json_server
-                .receive_notification::<lsp::notification::DidOpenTextDocument>()
+                .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
                 .await
                 .text_document,
         ],
         [
-            lsp::TextDocumentItem {
-                uri: lsp::Uri::from_file_path(path!("/dir/package.json")).unwrap(),
+            language::lsp::TextDocumentItem {
+                uri: language::lsp::Uri::from_file_path(path!("/dir/package.json")).unwrap(),
                 version: 0,
                 text: json_buffer.update(cx, |buffer, _| buffer.text()),
                 language_id: "json".to_string(),
             },
-            lsp::TextDocumentItem {
-                uri: lsp::Uri::from_file_path(path!("/dir/test3.json")).unwrap(),
+            language::lsp::TextDocumentItem {
+                uri: language::lsp::Uri::from_file_path(path!("/dir/test3.json")).unwrap(),
                 version: 0,
                 text: rust_buffer2.update(cx, |buffer, _| buffer.text()),
                 language_id: "json".to_string(),
@@ -2533,14 +2533,14 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
 
     // Close notifications are reported only to servers matching the buffer's language.
     cx.update(|_| drop(_json_handle));
-    let close_message = lsp::DidCloseTextDocumentParams {
-        text_document: lsp::TextDocumentIdentifier::new(
-            lsp::Uri::from_file_path(path!("/dir/package.json")).unwrap(),
+    let close_message = language::lsp::DidCloseTextDocumentParams {
+        text_document: language::lsp::TextDocumentIdentifier::new(
+            language::lsp::Uri::from_file_path(path!("/dir/package.json")).unwrap(),
         ),
     };
     assert_eq!(
         fake_json_server
-            .receive_notification::<lsp::notification::DidCloseTextDocument>()
+            .receive_notification::<language::lsp::notification::DidCloseTextDocument>()
             .await,
         close_message,
     );
@@ -2599,11 +2599,11 @@ async fn test_managing_language_servers(cx: &mut gpui::TestAppContext) {
             .unwrap();
         assert_eq!(
             replacement_rust_server
-                .receive_notification::<lsp::notification::DidOpenTextDocument>()
+                .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
                 .await
                 .text_document,
-            lsp::TextDocumentItem {
-                uri: lsp::Uri::from_file_path(path).unwrap(),
+            language::lsp::TextDocumentItem {
+                uri: language::lsp::Uri::from_file_path(path).unwrap(),
                 version: 0,
                 text: text.to_owned(),
                 language_id: "rust".to_owned(),
@@ -2705,8 +2705,8 @@ async fn test_late_lsp_adapter_registration(cx: &mut gpui::TestAppContext) {
         "Rust",
         FakeLspAdapter {
             name: "the-rust-language-server",
-            capabilities: lsp::ServerCapabilities {
-                completion_provider: Some(lsp::CompletionOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                completion_provider: Some(language::lsp::CompletionOptions {
                     trigger_characters: Some(vec![".".to_string(), "::".to_string()]),
                     ..Default::default()
                 }),
@@ -2722,11 +2722,11 @@ async fn test_late_lsp_adapter_registration(cx: &mut gpui::TestAppContext) {
     let mut fake_rust_server = fake_rust_servers.next().await.unwrap();
     assert_eq!(
         fake_rust_server
-            .receive_notification::<lsp::notification::DidOpenTextDocument>()
+            .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
             .await
             .text_document,
-        lsp::TextDocumentItem {
-            uri: lsp::Uri::from_file_path(path!("/dir/test.rs")).unwrap(),
+        language::lsp::TextDocumentItem {
+            uri: language::lsp::Uri::from_file_path(path!("/dir/test.rs")).unwrap(),
             version: 0,
             text: "const A: i32 = 1;".to_string(),
             language_id: "rust".to_string(),
@@ -3026,15 +3026,15 @@ async fn test_rescan_fs_change_is_reported_to_language_servers_as_changed(
 
     let file_changes = Arc::new(Mutex::new(Vec::new()));
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: Default::default(),
                     method: "workspace/didChangeWatchedFiles".to_string(),
                     register_options: serde_json::to_value(
-                        lsp::DidChangeWatchedFilesRegistrationOptions {
-                            watchers: vec![lsp::FileSystemWatcher {
-                                glob_pattern: lsp::GlobPattern::String(
+                        language::lsp::DidChangeWatchedFilesRegistrationOptions {
+                            watchers: vec![language::lsp::FileSystemWatcher {
+                                glob_pattern: language::lsp::GlobPattern::String(
                                     path!("/the-root/Cargo.lock").to_string(),
                                 ),
                                 kind: None,
@@ -3049,7 +3049,7 @@ async fn test_rescan_fs_change_is_reported_to_language_servers_as_changed(
         .await
         .into_response()
         .unwrap();
-    fake_server.handle_notification::<lsp::notification::DidChangeWatchedFiles, _>({
+    fake_server.handle_notification::<language::lsp::notification::DidChangeWatchedFiles, _>({
         let file_changes = file_changes.clone();
         move |params, _| {
             let mut file_changes = file_changes.lock();
@@ -3065,9 +3065,9 @@ async fn test_rescan_fs_change_is_reported_to_language_servers_as_changed(
 
     assert_eq!(
         &*file_changes.lock(),
-        &[lsp::FileEvent {
-            uri: lsp::Uri::from_file_path(path!("/the-root/Cargo.lock")).unwrap(),
-            typ: lsp::FileChangeType::CHANGED,
+        &[language::lsp::FileEvent {
+            uri: language::lsp::Uri::from_file_path(path!("/the-root/Cargo.lock")).unwrap(),
+            typ: language::lsp::FileChangeType::CHANGED,
         }]
     );
 }
@@ -3191,7 +3191,7 @@ async fn test_reporting_fs_changes_to_language_servers(cx: &mut gpui::TestAppCon
     let _out_of_worktree_buffer = project
         .update(cx, |project, cx| {
             project.open_local_buffer_via_lsp(
-                lsp::Uri::from_file_path(path!("/the-registry/dep1/src/dep1.rs")).unwrap(),
+                language::lsp::Uri::from_file_path(path!("/the-registry/dep1/src/dep1.rs")).unwrap(),
                 server_id,
                 cx,
             )
@@ -3202,40 +3202,40 @@ async fn test_reporting_fs_changes_to_language_servers(cx: &mut gpui::TestAppCon
     // Keep track of the FS events reported to the language server.
     let file_changes = Arc::new(Mutex::new(Vec::new()));
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: Default::default(),
                     method: "workspace/didChangeWatchedFiles".to_string(),
                     register_options: serde_json::to_value(
-                        lsp::DidChangeWatchedFilesRegistrationOptions {
+                        language::lsp::DidChangeWatchedFilesRegistrationOptions {
                             watchers: vec![
-                                lsp::FileSystemWatcher {
-                                    glob_pattern: lsp::GlobPattern::String(
+                                language::lsp::FileSystemWatcher {
+                                    glob_pattern: language::lsp::GlobPattern::String(
                                         path!("/the-root/Cargo.toml").to_string(),
                                     ),
                                     kind: None,
                                 },
-                                lsp::FileSystemWatcher {
-                                    glob_pattern: lsp::GlobPattern::String(
+                                language::lsp::FileSystemWatcher {
+                                    glob_pattern: language::lsp::GlobPattern::String(
                                         path!("/the-root/src/*.{rs,c}").to_string(),
                                     ),
                                     kind: None,
                                 },
-                                lsp::FileSystemWatcher {
-                                    glob_pattern: lsp::GlobPattern::String(
+                                language::lsp::FileSystemWatcher {
+                                    glob_pattern: language::lsp::GlobPattern::String(
                                         path!("/the-root/target/y/**/*.rs").to_string(),
                                     ),
                                     kind: None,
                                 },
-                                lsp::FileSystemWatcher {
-                                    glob_pattern: lsp::GlobPattern::String(
+                                language::lsp::FileSystemWatcher {
+                                    glob_pattern: language::lsp::GlobPattern::String(
                                         path!("/the/stdlib/src/**/*.rs").to_string(),
                                     ),
                                     kind: None,
                                 },
-                                lsp::FileSystemWatcher {
-                                    glob_pattern: lsp::GlobPattern::String(
+                                language::lsp::FileSystemWatcher {
+                                    glob_pattern: language::lsp::GlobPattern::String(
                                         path!("**/Cargo.lock").to_string(),
                                     ),
                                     kind: None,
@@ -3251,7 +3251,7 @@ async fn test_reporting_fs_changes_to_language_servers(cx: &mut gpui::TestAppCon
         .await
         .into_response()
         .unwrap();
-    fake_server.handle_notification::<lsp::notification::DidChangeWatchedFiles, _>({
+    fake_server.handle_notification::<language::lsp::notification::DidChangeWatchedFiles, _>({
         let file_changes = file_changes.clone();
         move |params, _| {
             let mut file_changes = file_changes.lock();
@@ -3355,25 +3355,25 @@ async fn test_reporting_fs_changes_to_language_servers(cx: &mut gpui::TestAppCon
     assert_eq!(
         &*file_changes.lock(),
         &[
-            lsp::FileEvent {
-                uri: lsp::Uri::from_file_path(path!("/the-root/Cargo.lock")).unwrap(),
-                typ: lsp::FileChangeType::CHANGED,
+            language::lsp::FileEvent {
+                uri: language::lsp::Uri::from_file_path(path!("/the-root/Cargo.lock")).unwrap(),
+                typ: language::lsp::FileChangeType::CHANGED,
             },
-            lsp::FileEvent {
-                uri: lsp::Uri::from_file_path(path!("/the-root/src/b.rs")).unwrap(),
-                typ: lsp::FileChangeType::DELETED,
+            language::lsp::FileEvent {
+                uri: language::lsp::Uri::from_file_path(path!("/the-root/src/b.rs")).unwrap(),
+                typ: language::lsp::FileChangeType::DELETED,
             },
-            lsp::FileEvent {
-                uri: lsp::Uri::from_file_path(path!("/the-root/src/c.rs")).unwrap(),
-                typ: lsp::FileChangeType::CREATED,
+            language::lsp::FileEvent {
+                uri: language::lsp::Uri::from_file_path(path!("/the-root/src/c.rs")).unwrap(),
+                typ: language::lsp::FileChangeType::CREATED,
             },
-            lsp::FileEvent {
-                uri: lsp::Uri::from_file_path(path!("/the-root/target/y/out/y2.rs")).unwrap(),
-                typ: lsp::FileChangeType::CREATED,
+            language::lsp::FileEvent {
+                uri: language::lsp::Uri::from_file_path(path!("/the-root/target/y/out/y2.rs")).unwrap(),
+                typ: language::lsp::FileChangeType::CREATED,
             },
-            lsp::FileEvent {
-                uri: lsp::Uri::from_file_path(path!("/the/stdlib/src/string.rs")).unwrap(),
-                typ: lsp::FileChangeType::CHANGED,
+            language::lsp::FileEvent {
+                uri: language::lsp::Uri::from_file_path(path!("/the/stdlib/src/string.rs")).unwrap(),
+                typ: language::lsp::FileChangeType::CHANGED,
             },
         ]
     );
@@ -3418,13 +3418,13 @@ async fn test_single_file_worktrees_diagnostics(cx: &mut gpui::TestAppContext) {
         lsp_store
             .update_diagnostics(
                 LanguageServerId(0),
-                lsp::PublishDiagnosticsParams {
+                language::lsp::PublishDiagnosticsParams {
                     uri: Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
                     version: None,
-                    diagnostics: vec![lsp::Diagnostic {
-                        range: lsp::Range::new(lsp::Position::new(0, 4), lsp::Position::new(0, 5)),
-                        severity: Some(lsp::DiagnosticSeverity::ERROR),
-                        message: lsp::DiagnosticMessage::from("error 1"),
+                    diagnostics: vec![language::lsp::Diagnostic {
+                        range: language::lsp::Range::new(language::lsp::Position::new(0, 4), language::lsp::Position::new(0, 5)),
+                        severity: Some(language::lsp::DiagnosticSeverity::ERROR),
+                        message: language::lsp::DiagnosticMessage::from("error 1"),
                         ..Default::default()
                     }],
                 },
@@ -3437,13 +3437,13 @@ async fn test_single_file_worktrees_diagnostics(cx: &mut gpui::TestAppContext) {
         lsp_store
             .update_diagnostics(
                 LanguageServerId(0),
-                lsp::PublishDiagnosticsParams {
+                language::lsp::PublishDiagnosticsParams {
                     uri: Uri::from_file_path(path!("/dir/b.rs")).unwrap(),
                     version: None,
-                    diagnostics: vec![lsp::Diagnostic {
-                        range: lsp::Range::new(lsp::Position::new(0, 4), lsp::Position::new(0, 5)),
+                    diagnostics: vec![language::lsp::Diagnostic {
+                        range: language::lsp::Range::new(language::lsp::Position::new(0, 4), language::lsp::Position::new(0, 5)),
                         severity: Some(DiagnosticSeverity::WARNING),
-                        message: lsp::DiagnosticMessage::from("error 2"),
+                        message: language::lsp::DiagnosticMessage::from("error 2"),
                         ..Default::default()
                     }],
                 },
@@ -3529,13 +3529,13 @@ async fn test_omitted_diagnostics(cx: &mut gpui::TestAppContext) {
         lsp_store
             .update_diagnostics(
                 server_id,
-                lsp::PublishDiagnosticsParams {
+                language::lsp::PublishDiagnosticsParams {
                     uri: Uri::from_file_path(path!("/root/dir/b.rs")).unwrap(),
                     version: None,
-                    diagnostics: vec![lsp::Diagnostic {
-                        range: lsp::Range::new(lsp::Position::new(0, 4), lsp::Position::new(0, 5)),
-                        severity: Some(lsp::DiagnosticSeverity::ERROR),
-                        message: lsp::DiagnosticMessage::from("unused variable 'b'"),
+                    diagnostics: vec![language::lsp::Diagnostic {
+                        range: language::lsp::Range::new(language::lsp::Position::new(0, 4), language::lsp::Position::new(0, 5)),
+                        severity: Some(language::lsp::DiagnosticSeverity::ERROR),
+                        message: language::lsp::DiagnosticMessage::from("unused variable 'b'"),
                         ..Default::default()
                     }],
                 },
@@ -3548,13 +3548,13 @@ async fn test_omitted_diagnostics(cx: &mut gpui::TestAppContext) {
         lsp_store
             .update_diagnostics(
                 server_id,
-                lsp::PublishDiagnosticsParams {
+                language::lsp::PublishDiagnosticsParams {
                     uri: Uri::from_file_path(path!("/root/other.rs")).unwrap(),
                     version: None,
-                    diagnostics: vec![lsp::Diagnostic {
-                        range: lsp::Range::new(lsp::Position::new(0, 8), lsp::Position::new(0, 9)),
-                        severity: Some(lsp::DiagnosticSeverity::ERROR),
-                        message: lsp::DiagnosticMessage::from("unknown variable 'c'"),
+                    diagnostics: vec![language::lsp::Diagnostic {
+                        range: language::lsp::Range::new(language::lsp::Position::new(0, 8), language::lsp::Position::new(0, 9)),
+                        severity: Some(language::lsp::DiagnosticSeverity::ERROR),
+                        message: language::lsp::DiagnosticMessage::from("unknown variable 'c'"),
                         ..Default::default()
                     }],
                 },
@@ -3691,13 +3691,13 @@ async fn test_disk_based_diagnostics_progress(cx: &mut gpui::TestAppContext) {
         }
     );
 
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
         uri: Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
         version: None,
-        diagnostics: vec![lsp::Diagnostic {
-            range: lsp::Range::new(lsp::Position::new(0, 9), lsp::Position::new(0, 10)),
-            severity: Some(lsp::DiagnosticSeverity::ERROR),
-            message: lsp::DiagnosticMessage::from("undefined variable 'A'"),
+        diagnostics: vec![language::lsp::Diagnostic {
+            range: language::lsp::Range::new(language::lsp::Position::new(0, 9), language::lsp::Position::new(0, 10)),
+            severity: Some(language::lsp::DiagnosticSeverity::ERROR),
+            message: language::lsp::DiagnosticMessage::from("undefined variable 'A'"),
             ..Default::default()
         }],
     });
@@ -3732,7 +3732,7 @@ async fn test_disk_based_diagnostics_progress(cx: &mut gpui::TestAppContext) {
             &[DiagnosticEntryRef {
                 range: Point::new(0, 9)..Point::new(0, 10),
                 diagnostic: &Diagnostic {
-                    severity: lsp::DiagnosticSeverity::ERROR,
+                    severity: language::lsp::DiagnosticSeverity::ERROR,
                     message: "undefined variable 'A'".into(),
                     group_id: 0,
                     is_primary: true,
@@ -3744,7 +3744,7 @@ async fn test_disk_based_diagnostics_progress(cx: &mut gpui::TestAppContext) {
     });
 
     // Ensure publishing empty diagnostics twice only results in one update event.
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
         uri: Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
         version: None,
         diagnostics: Default::default(),
@@ -3757,7 +3757,7 @@ async fn test_disk_based_diagnostics_progress(cx: &mut gpui::TestAppContext) {
         }
     );
 
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
         uri: Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
         version: None,
         diagnostics: Default::default(),
@@ -3890,13 +3890,13 @@ async fn test_restarting_server_with_diagnostics_published(cx: &mut gpui::TestAp
 
     // Publish diagnostics
     let fake_server = fake_servers.next().await.unwrap();
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
         uri: Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
         version: None,
-        diagnostics: vec![lsp::Diagnostic {
-            range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 0)),
-            severity: Some(lsp::DiagnosticSeverity::ERROR),
-            message: lsp::DiagnosticMessage::from("the message"),
+        diagnostics: vec![language::lsp::Diagnostic {
+            range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 0)),
+            severity: Some(language::lsp::DiagnosticSeverity::ERROR),
+            message: language::lsp::DiagnosticMessage::from("the message"),
             ..Default::default()
         }],
     });
@@ -3971,8 +3971,8 @@ async fn test_restarted_server_reporting_invalid_buffer_version(cx: &mut gpui::T
 
     // Before restarting the server, report diagnostics with an unknown buffer version.
     let fake_server = fake_servers.next().await.unwrap();
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
-        uri: lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
+        uri: language::lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
         version: Some(10000),
         diagnostics: Vec::new(),
     });
@@ -3983,7 +3983,7 @@ async fn test_restarted_server_reporting_invalid_buffer_version(cx: &mut gpui::T
 
     let mut fake_server = fake_servers.next().await.unwrap();
     let notification = fake_server
-        .receive_notification::<lsp::notification::DidOpenTextDocument>()
+        .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
         .await
         .text_document;
     assert_eq!(notification.version, 0);
@@ -4014,13 +4014,13 @@ async fn test_selecting_a_language_clears_the_old_servers_diagnostics(
         .unwrap();
 
     let fake_server = fake_servers.next().await.unwrap();
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
-        uri: lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
+        uri: language::lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
         version: None,
-        diagnostics: vec![lsp::Diagnostic {
-            range: lsp::Range::new(lsp::Position::new(0, 6), lsp::Position::new(0, 7)),
-            severity: Some(lsp::DiagnosticSeverity::ERROR),
-            message: lsp::DiagnosticMessage::String("unused constant".to_string()),
+        diagnostics: vec![language::lsp::Diagnostic {
+            range: language::lsp::Range::new(language::lsp::Position::new(0, 6), language::lsp::Position::new(0, 7)),
+            severity: Some(language::lsp::DiagnosticSeverity::ERROR),
+            message: language::lsp::DiagnosticMessage::String("unused constant".to_string()),
             ..Default::default()
         }],
     });
@@ -4089,19 +4089,19 @@ async fn test_selecting_a_language_clears_diagnostics_when_the_server_keeps_othe
 
     let fake_server = fake_servers.next().await.unwrap();
     let mut shutdown_requests = fake_server
-        .set_request_handler::<lsp::request::Shutdown, _, _>(|_, _| future::ready(Ok(())));
+        .set_request_handler::<language::lsp::request::Shutdown, _, _>(|_, _| future::ready(Ok(())));
     for (path, message) in [
         (path!("/dir/a.rs"), "unused constant A"),
         (path!("/dir/b.rs"), "unused constant B"),
     ] {
-        fake_server.notify::<lsp::notification::PublishDiagnostics>(
-            lsp::PublishDiagnosticsParams {
-                uri: lsp::Uri::from_file_path(path).unwrap(),
+        fake_server.notify::<language::lsp::notification::PublishDiagnostics>(
+            language::lsp::PublishDiagnosticsParams {
+                uri: language::lsp::Uri::from_file_path(path).unwrap(),
                 version: None,
-                diagnostics: vec![lsp::Diagnostic {
-                    range: lsp::Range::new(lsp::Position::new(0, 6), lsp::Position::new(0, 7)),
-                    severity: Some(lsp::DiagnosticSeverity::ERROR),
-                    message: lsp::DiagnosticMessage::String(message.to_string()),
+                diagnostics: vec![language::lsp::Diagnostic {
+                    range: language::lsp::Range::new(language::lsp::Position::new(0, 6), language::lsp::Position::new(0, 7)),
+                    severity: Some(language::lsp::DiagnosticSeverity::ERROR),
+                    message: language::lsp::DiagnosticMessage::String(message.to_string()),
                     ..Default::default()
                 }],
             },
@@ -4177,29 +4177,29 @@ async fn test_registry_reload_detaches_buffers_from_language_servers(
 
     let mut fake_server = fake_servers.next().await.unwrap();
     let open_notification = fake_server
-        .receive_notification::<lsp::notification::DidOpenTextDocument>()
+        .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
         .await;
     assert_eq!(
         open_notification.text_document.uri,
-        lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap()
+        language::lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap()
     );
 
     language_registry.reload();
     cx.executor().run_until_parked();
 
     let close_notification = fake_server
-        .receive_notification::<lsp::notification::DidCloseTextDocument>()
+        .receive_notification::<language::lsp::notification::DidCloseTextDocument>()
         .await;
     assert_eq!(
         close_notification.text_document.uri,
-        lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap()
+        language::lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap()
     );
     let reopen_notification = fake_server
-        .receive_notification::<lsp::notification::DidOpenTextDocument>()
+        .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
         .await;
     assert_eq!(
         reopen_notification.text_document.uri,
-        lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap()
+        language::lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap()
     );
 }
 
@@ -4238,7 +4238,7 @@ async fn test_cancel_language_server_work(cx: &mut gpui::TestAppContext) {
     fake_server
         .start_progress_with(
             "another-token",
-            lsp::WorkDoneProgressBegin {
+            language::lsp::WorkDoneProgressBegin {
                 cancellable: Some(false),
                 ..Default::default()
             },
@@ -4251,7 +4251,7 @@ async fn test_cancel_language_server_work(cx: &mut gpui::TestAppContext) {
     fake_server
         .start_progress_with(
             progress_token,
-            lsp::WorkDoneProgressBegin {
+            language::lsp::WorkDoneProgressBegin {
                 cancellable: Some(true),
                 ..Default::default()
             },
@@ -4267,7 +4267,7 @@ async fn test_cancel_language_server_work(cx: &mut gpui::TestAppContext) {
     cx.executor().run_until_parked();
 
     let cancel_notification = fake_server
-        .receive_notification::<lsp::notification::WorkDoneProgressCancel>()
+        .receive_notification::<language::lsp::notification::WorkDoneProgressCancel>()
         .await;
     assert_eq!(
         cancel_notification.token,
@@ -4318,7 +4318,7 @@ async fn test_long_lines_disable_language_servers(cx: &mut gpui::TestAppContext)
     let mut fake_js_server = fake_js_servers.next().await.unwrap();
     assert_eq!(
         fake_js_server
-            .receive_notification::<lsp::notification::DidOpenTextDocument>()
+            .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
             .await
             .text_document
             .uri
@@ -4328,7 +4328,7 @@ async fn test_long_lines_disable_language_servers(cx: &mut gpui::TestAppContext)
     cx.executor().run_until_parked();
     assert!(
         fake_js_server
-            .receive_notification::<lsp::notification::DidOpenTextDocument>()
+            .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
             .now_or_never()
             .is_none()
     );
@@ -4376,7 +4376,7 @@ async fn test_max_buffer_line_length_can_be_overridden(cx: &mut gpui::TestAppCon
     let mut fake_js_server = fake_js_servers.next().await.unwrap();
     assert_eq!(
         fake_js_server
-            .receive_notification::<lsp::notification::DidOpenTextDocument>()
+            .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
             .await
             .text_document
             .uri
@@ -4429,7 +4429,7 @@ async fn test_toggling_enable_language_server(cx: &mut gpui::TestAppContext) {
     let mut fake_rust_server_1 = fake_rust_servers.next().await.unwrap();
     assert_eq!(
         fake_rust_server_1
-            .receive_notification::<lsp::notification::DidOpenTextDocument>()
+            .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
             .await
             .text_document
             .uri
@@ -4440,7 +4440,7 @@ async fn test_toggling_enable_language_server(cx: &mut gpui::TestAppContext) {
     let mut fake_js_server = fake_js_servers.next().await.unwrap();
     assert_eq!(
         fake_js_server
-            .receive_notification::<lsp::notification::DidOpenTextDocument>()
+            .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
             .await
             .text_document
             .uri
@@ -4463,7 +4463,7 @@ async fn test_toggling_enable_language_server(cx: &mut gpui::TestAppContext) {
         })
     });
     fake_rust_server_1
-        .receive_notification::<lsp::notification::Exit>()
+        .receive_notification::<language::lsp::notification::Exit>()
         .await;
 
     // Enable Rust and disable JavaScript language servers, ensuring that the
@@ -4491,7 +4491,7 @@ async fn test_toggling_enable_language_server(cx: &mut gpui::TestAppContext) {
     let mut fake_rust_server_2 = fake_rust_servers.next().await.unwrap();
     assert_eq!(
         fake_rust_server_2
-            .receive_notification::<lsp::notification::DidOpenTextDocument>()
+            .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
             .await
             .text_document
             .uri
@@ -4499,7 +4499,7 @@ async fn test_toggling_enable_language_server(cx: &mut gpui::TestAppContext) {
         uri!("file:///dir/a.rs")
     );
     fake_js_server
-        .receive_notification::<lsp::notification::Exit>()
+        .receive_notification::<language::lsp::notification::Exit>()
         .await;
 }
 
@@ -4534,7 +4534,7 @@ async fn test_updating_lsp_settings_sends_one_did_change_configuration(
     let fake_rust_server = fake_rust_servers.next().await.unwrap();
 
     let did_change_count = Arc::new(atomic::AtomicUsize::new(0));
-    fake_rust_server.handle_notification::<lsp::notification::DidChangeConfiguration, _>({
+    fake_rust_server.handle_notification::<language::lsp::notification::DidChangeConfiguration, _>({
         let did_change_count = did_change_count.clone();
         move |_, _| {
             did_change_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -4592,18 +4592,18 @@ async fn test_removing_worktree_notifies_settings_only_for_local_settings(
             initializer: Some(Box::new({
                 let did_change_count = did_change_count.clone();
                 move |fake_server| {
-                    fake_server.set_request_handler::<lsp::request::GotoDefinition, _, _>(
+                    fake_server.set_request_handler::<language::lsp::request::GotoDefinition, _, _>(
                         |_, _| async move {
-                            Ok(Some(lsp::GotoDefinitionResponse::Scalar(
-                                lsp::Location::new(
-                                    lsp::Uri::from_file_path(path!("/outside/b.rs")).unwrap(),
-                                    lsp::Range::default(),
+                            Ok(Some(language::lsp::GotoDefinitionResponse::Scalar(
+                                language::lsp::Location::new(
+                                    language::lsp::Uri::from_file_path(path!("/outside/b.rs")).unwrap(),
+                                    language::lsp::Range::default(),
                                 ),
                             )))
                         },
                     );
                     fake_server
-                        .handle_notification::<lsp::notification::DidChangeConfiguration, _>({
+                        .handle_notification::<language::lsp::notification::DidChangeConfiguration, _>({
                             let did_change_count = did_change_count.clone();
                             move |_, _| {
                                 did_change_count.fetch_add(1, atomic::Ordering::Release);
@@ -4717,40 +4717,40 @@ async fn test_transforming_diagnostics(cx: &mut gpui::TestAppContext) {
 
     let mut fake_server = fake_servers.next().await.unwrap();
     let open_notification = fake_server
-        .receive_notification::<lsp::notification::DidOpenTextDocument>()
+        .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
         .await;
 
     // Edit the buffer, moving the content down
     buffer.update(cx, |buffer, cx| buffer.edit([(0..0, "\n\n")], None, cx));
     let change_notification_1 = fake_server
-        .receive_notification::<lsp::notification::DidChangeTextDocument>()
+        .receive_notification::<language::lsp::notification::DidChangeTextDocument>()
         .await;
     assert!(change_notification_1.text_document.version > open_notification.text_document.version);
 
     // Report some diagnostics for the initial version of the buffer
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
-        uri: lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
+        uri: language::lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
         version: Some(open_notification.text_document.version),
         diagnostics: vec![
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(0, 9), lsp::Position::new(0, 10)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(0, 9), language::lsp::Position::new(0, 10)),
                 severity: Some(DiagnosticSeverity::ERROR),
-                message: lsp::DiagnosticMessage::from("undefined variable 'A'"),
+                message: language::lsp::DiagnosticMessage::from("undefined variable 'A'"),
                 source: Some("disk".to_string()),
                 ..Default::default()
             },
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(1, 9), lsp::Position::new(1, 11)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(1, 9), language::lsp::Position::new(1, 11)),
                 severity: Some(DiagnosticSeverity::ERROR),
-                message: lsp::DiagnosticMessage::from("undefined variable 'BB'"),
+                message: language::lsp::DiagnosticMessage::from("undefined variable 'BB'"),
                 source: Some("disk".to_string()),
                 ..Default::default()
             },
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(2, 9), lsp::Position::new(2, 12)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(2, 9), language::lsp::Position::new(2, 12)),
                 severity: Some(DiagnosticSeverity::ERROR),
                 source: Some("disk".to_string()),
-                message: lsp::DiagnosticMessage::from("undefined variable 'CCC'"),
+                message: language::lsp::DiagnosticMessage::from("undefined variable 'CCC'"),
                 ..Default::default()
             },
         ],
@@ -4816,21 +4816,21 @@ async fn test_transforming_diagnostics(cx: &mut gpui::TestAppContext) {
     });
 
     // Ensure overlapping diagnostics are highlighted correctly.
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
-        uri: lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
+        uri: language::lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
         version: Some(open_notification.text_document.version),
         diagnostics: vec![
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(0, 9), lsp::Position::new(0, 10)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(0, 9), language::lsp::Position::new(0, 10)),
                 severity: Some(DiagnosticSeverity::ERROR),
-                message: lsp::DiagnosticMessage::from("undefined variable 'A'"),
+                message: language::lsp::DiagnosticMessage::from("undefined variable 'A'"),
                 source: Some("disk".to_string()),
                 ..Default::default()
             },
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(0, 9), lsp::Position::new(0, 12)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(0, 9), language::lsp::Position::new(0, 12)),
                 severity: Some(DiagnosticSeverity::WARNING),
-                message: lsp::DiagnosticMessage::from("unreachable statement"),
+                message: language::lsp::DiagnosticMessage::from("unreachable statement"),
                 source: Some("disk".to_string()),
                 ..Default::default()
             },
@@ -4903,28 +4903,28 @@ async fn test_transforming_diagnostics(cx: &mut gpui::TestAppContext) {
         buffer.edit([(Point::new(3, 10)..Point::new(3, 10), "xxx")], None, cx);
     });
     let change_notification_2 = fake_server
-        .receive_notification::<lsp::notification::DidChangeTextDocument>()
+        .receive_notification::<language::lsp::notification::DidChangeTextDocument>()
         .await;
     assert!(
         change_notification_2.text_document.version > change_notification_1.text_document.version
     );
 
     // Handle out-of-order diagnostics
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
-        uri: lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
+        uri: language::lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
         version: Some(change_notification_2.text_document.version),
         diagnostics: vec![
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(1, 9), lsp::Position::new(1, 11)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(1, 9), language::lsp::Position::new(1, 11)),
                 severity: Some(DiagnosticSeverity::ERROR),
-                message: lsp::DiagnosticMessage::from("undefined variable 'BB'"),
+                message: language::lsp::DiagnosticMessage::from("undefined variable 'BB'"),
                 source: Some("disk".to_string()),
                 ..Default::default()
             },
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(0, 9), lsp::Position::new(0, 10)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(0, 9), language::lsp::Position::new(0, 10)),
                 severity: Some(DiagnosticSeverity::WARNING),
-                message: lsp::DiagnosticMessage::from("undefined variable 'A'"),
+                message: language::lsp::DiagnosticMessage::from("undefined variable 'A'"),
                 source: Some("disk".to_string()),
                 ..Default::default()
             },
@@ -5000,24 +5000,24 @@ async fn test_markup_content_diagnostic_messages(cx: &mut gpui::TestAppContext) 
     });
 
     let fake_server = fake_servers.next().await.unwrap();
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
-        uri: lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
+        uri: language::lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
         version: None,
         diagnostics: vec![
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(0, 9), lsp::Position::new(0, 10)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(0, 9), language::lsp::Position::new(0, 10)),
                 severity: Some(DiagnosticSeverity::ERROR),
-                message: lsp::DiagnosticMessage::MarkupContent(lsp::MarkupContent {
-                    kind: lsp::MarkupKind::Markdown,
+                message: language::lsp::DiagnosticMessage::MarkupContent(language::lsp::MarkupContent {
+                    kind: language::lsp::MarkupKind::Markdown,
                     value: "undefined variable `A`".to_string(),
                 }),
                 ..Default::default()
             },
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(1, 9), lsp::Position::new(1, 11)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(1, 9), language::lsp::Position::new(1, 11)),
                 severity: Some(DiagnosticSeverity::WARNING),
-                message: lsp::DiagnosticMessage::MarkupContent(lsp::MarkupContent {
-                    kind: lsp::MarkupKind::PlainText,
+                message: language::lsp::DiagnosticMessage::MarkupContent(language::lsp::MarkupContent {
+                    kind: language::lsp::MarkupKind::PlainText,
                     value: "undefined variable 'BB'".to_string(),
                 }),
                 ..Default::default()
@@ -5037,8 +5037,8 @@ async fn test_markup_content_diagnostic_messages(cx: &mut gpui::TestAppContext) 
                     range: Point::new(0, 9)..Point::new(0, 10),
                     diagnostic: Diagnostic {
                         severity: DiagnosticSeverity::ERROR,
-                        message: DiagnosticMessage::from_lsp_markup(&lsp::MarkupContent {
-                            kind: lsp::MarkupKind::Markdown,
+                        message: DiagnosticMessage::from_lsp_markup(&language::lsp::MarkupContent {
+                            kind: language::lsp::MarkupKind::Markdown,
                             value: "undefined variable `A`".to_string(),
                         }),
                         group_id: 0,
@@ -5052,8 +5052,8 @@ async fn test_markup_content_diagnostic_messages(cx: &mut gpui::TestAppContext) 
                     range: Point::new(1, 9)..Point::new(1, 11),
                     diagnostic: Diagnostic {
                         severity: DiagnosticSeverity::WARNING,
-                        message: DiagnosticMessage::from_lsp_markup(&lsp::MarkupContent {
-                            kind: lsp::MarkupKind::PlainText,
+                        message: DiagnosticMessage::from_lsp_markup(&language::lsp::MarkupContent {
+                            kind: language::lsp::MarkupKind::PlainText,
                             value: "undefined variable 'BB'".to_string(),
                         }),
                         group_id: 1,
@@ -5082,8 +5082,8 @@ async fn test_code_actions_downgrade_cross_server_markup_diagnostics(
     let language_registry = project.read_with(cx, |project, _| project.languages().clone());
     language_registry.add(rust_lang());
 
-    let capabilities = lsp::ServerCapabilities {
-        code_action_provider: Some(lsp::CodeActionProviderCapability::Simple(true)),
+    let capabilities = language::lsp::ServerCapabilities {
+        code_action_provider: Some(language::lsp::CodeActionProviderCapability::Simple(true)),
         ..Default::default()
     };
     let mut source_servers = language_registry.register_fake_lsp(
@@ -5114,32 +5114,32 @@ async fn test_code_actions_downgrade_cross_server_markup_diagnostics(
 
     let markdown_value = "\n`A` is invalid\n";
     let plain_text_value = "  B is invalid  ";
-    source_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
-        uri: lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
+    source_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
+        uri: language::lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
         version: None,
         diagnostics: vec![
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 1)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 1)),
                 severity: Some(DiagnosticSeverity::ERROR),
-                message: lsp::DiagnosticMessage::from(lsp::MarkupContent {
-                    kind: lsp::MarkupKind::Markdown,
+                message: language::lsp::DiagnosticMessage::from(language::lsp::MarkupContent {
+                    kind: language::lsp::MarkupKind::Markdown,
                     value: markdown_value.to_string(),
                 }),
                 ..Default::default()
             },
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(1, 0), lsp::Position::new(1, 1)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(1, 0), language::lsp::Position::new(1, 1)),
                 severity: Some(DiagnosticSeverity::WARNING),
-                message: lsp::DiagnosticMessage::from(lsp::MarkupContent {
-                    kind: lsp::MarkupKind::PlainText,
+                message: language::lsp::DiagnosticMessage::from(language::lsp::MarkupContent {
+                    kind: language::lsp::MarkupKind::PlainText,
                     value: plain_text_value.to_string(),
                 }),
                 ..Default::default()
             },
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(2, 0), lsp::Position::new(2, 1)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(2, 0), language::lsp::Position::new(2, 1)),
                 severity: Some(DiagnosticSeverity::INFORMATION),
-                message: lsp::DiagnosticMessage::from("C is invalid"),
+                message: language::lsp::DiagnosticMessage::from("C is invalid"),
                 ..Default::default()
             },
         ],
@@ -5147,7 +5147,7 @@ async fn test_code_actions_downgrade_cross_server_markup_diagnostics(
     cx.run_until_parked();
 
     let mut source_request = source_server
-        .set_request_handler::<lsp::request::CodeActionRequest, _, _>(
+        .set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(
             move |params, _| async move {
                 assert_eq!(
                     params
@@ -5157,22 +5157,22 @@ async fn test_code_actions_downgrade_cross_server_markup_diagnostics(
                         .map(|diagnostic| diagnostic.message)
                         .collect::<Vec<_>>(),
                     vec![
-                        lsp::DiagnosticMessage::MarkupContent(lsp::MarkupContent {
-                            kind: lsp::MarkupKind::Markdown,
+                        language::lsp::DiagnosticMessage::MarkupContent(language::lsp::MarkupContent {
+                            kind: language::lsp::MarkupKind::Markdown,
                             value: markdown_value.to_string(),
                         }),
-                        lsp::DiagnosticMessage::MarkupContent(lsp::MarkupContent {
-                            kind: lsp::MarkupKind::PlainText,
+                        language::lsp::DiagnosticMessage::MarkupContent(language::lsp::MarkupContent {
+                            kind: language::lsp::MarkupKind::PlainText,
                             value: plain_text_value.to_string(),
                         }),
-                        lsp::DiagnosticMessage::String("C is invalid".to_string()),
+                        language::lsp::DiagnosticMessage::String("C is invalid".to_string()),
                     ]
                 );
                 Ok(None)
             },
         );
     let mut other_request = other_server
-        .set_request_handler::<lsp::request::CodeActionRequest, _, _>(|params, _| async move {
+        .set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(|params, _| async move {
             assert_eq!(
                 params
                     .context
@@ -5181,9 +5181,9 @@ async fn test_code_actions_downgrade_cross_server_markup_diagnostics(
                     .map(|diagnostic| diagnostic.message)
                     .collect::<Vec<_>>(),
                 vec![
-                    lsp::DiagnosticMessage::String("`A` is invalid".to_string()),
-                    lsp::DiagnosticMessage::String("B is invalid".to_string()),
-                    lsp::DiagnosticMessage::String("C is invalid".to_string()),
+                    language::lsp::DiagnosticMessage::String("`A` is invalid".to_string()),
+                    language::lsp::DiagnosticMessage::String("B is invalid".to_string()),
+                    language::lsp::DiagnosticMessage::String("C is invalid".to_string()),
                 ]
             );
             Ok(None)
@@ -5580,13 +5580,13 @@ async fn test_diagnostic_summaries_cleared_on_server_restart(cx: &mut gpui::Test
         .unwrap();
 
     let fake_server = fake_servers.next().await.unwrap();
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
         uri: Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
         version: None,
-        diagnostics: vec![lsp::Diagnostic {
-            range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 1)),
-            severity: Some(lsp::DiagnosticSeverity::ERROR),
-            message: lsp::DiagnosticMessage::from("error before restart"),
+        diagnostics: vec![language::lsp::Diagnostic {
+            range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 1)),
+            severity: Some(language::lsp::DiagnosticSeverity::ERROR),
+            message: language::lsp::DiagnosticMessage::from("error before restart"),
             ..Default::default()
         }],
     });
@@ -5650,30 +5650,30 @@ async fn test_diagnostic_summaries_cleared_on_buffer_reload(cx: &mut gpui::TestA
     let mut fake_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                diagnostic_provider: Some(lsp::DiagnosticServerCapabilities::Options(
-                    lsp::DiagnosticOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                diagnostic_provider: Some(language::lsp::DiagnosticServerCapabilities::Options(
+                    language::lsp::DiagnosticOptions {
                         identifier: Some("test-reload".to_string()),
                         inter_file_dependencies: true,
                         workspace_diagnostics: false,
                         work_done_progress_options: Default::default(),
                     },
                 )),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
             initializer: Some(Box::new(move |fake_server| {
                 let pull_count = closure_pull_count.clone();
-                fake_server.set_request_handler::<lsp::request::DocumentDiagnosticRequest, _, _>(
+                fake_server.set_request_handler::<language::lsp::request::DocumentDiagnosticRequest, _, _>(
                     move |_, _| {
                         let pull_count = pull_count.clone();
                         async move {
                             pull_count.fetch_add(1, atomic::Ordering::SeqCst);
-                            Ok(lsp::DocumentDiagnosticReportResult::Report(
-                                lsp::DocumentDiagnosticReport::Full(
-                                    lsp::RelatedFullDocumentDiagnosticReport {
+                            Ok(language::lsp::DocumentDiagnosticReportResult::Report(
+                                language::lsp::DocumentDiagnosticReport::Full(
+                                    language::lsp::RelatedFullDocumentDiagnosticReport {
                                         related_documents: None,
                                         full_document_diagnostic_report:
-                                            lsp::FullDocumentDiagnosticReport {
+                                            language::lsp::FullDocumentDiagnosticReport {
                                                 result_id: None,
                                                 items: Vec::new(),
                                             },
@@ -5699,13 +5699,13 @@ async fn test_diagnostic_summaries_cleared_on_buffer_reload(cx: &mut gpui::TestA
     cx.executor().run_until_parked();
 
     // Publish initial diagnostics via the fake server.
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
         uri: Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
         version: None,
-        diagnostics: vec![lsp::Diagnostic {
-            range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 3)),
-            severity: Some(lsp::DiagnosticSeverity::ERROR),
-            message: lsp::DiagnosticMessage::from("error in a"),
+        diagnostics: vec![language::lsp::Diagnostic {
+            range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 3)),
+            severity: Some(language::lsp::DiagnosticSeverity::ERROR),
+            message: language::lsp::DiagnosticMessage::from("error in a"),
             ..Default::default()
         }],
     });
@@ -5753,22 +5753,22 @@ async fn test_diagnostic_summaries_cleared_on_buffer_close_without_workspace_dia
             inter_file_dependencies: true,
             workspace_diagnostics: false,
             initializer: Some(Box::new(move |fake_server| {
-                fake_server.set_request_handler::<lsp::request::DocumentDiagnosticRequest, _, _>(
+                fake_server.set_request_handler::<language::lsp::request::DocumentDiagnosticRequest, _, _>(
                     move |_, _| async move {
-                        Ok(lsp::DocumentDiagnosticReportResult::Report(
-                            lsp::DocumentDiagnosticReport::Full(
-                                lsp::RelatedFullDocumentDiagnosticReport {
+                        Ok(language::lsp::DocumentDiagnosticReportResult::Report(
+                            language::lsp::DocumentDiagnosticReport::Full(
+                                language::lsp::RelatedFullDocumentDiagnosticReport {
                                     related_documents: None,
                                     full_document_diagnostic_report:
-                                        lsp::FullDocumentDiagnosticReport {
+                                        language::lsp::FullDocumentDiagnosticReport {
                                             result_id: None,
-                                            items: vec![lsp::Diagnostic {
-                                                range: lsp::Range::new(
-                                                    lsp::Position::new(0, 0),
-                                                    lsp::Position::new(0, 3),
+                                            items: vec![language::lsp::Diagnostic {
+                                                range: language::lsp::Range::new(
+                                                    language::lsp::Position::new(0, 0),
+                                                    language::lsp::Position::new(0, 3),
                                                 ),
-                                                severity: Some(lsp::DiagnosticSeverity::ERROR),
-                                                message: lsp::DiagnosticMessage::from(
+                                                severity: Some(language::lsp::DiagnosticSeverity::ERROR),
+                                                message: language::lsp::DiagnosticMessage::from(
                                                     "pulled error no-ws",
                                                 ),
                                                 ..Default::default()
@@ -5841,22 +5841,22 @@ async fn test_diagnostic_summaries_retained_on_buffer_close_with_workspace_diagn
             inter_file_dependencies: true,
             workspace_diagnostics: true,
             initializer: Some(Box::new(move |fake_server| {
-                fake_server.set_request_handler::<lsp::request::DocumentDiagnosticRequest, _, _>(
+                fake_server.set_request_handler::<language::lsp::request::DocumentDiagnosticRequest, _, _>(
                     move |_, _| async move {
-                        Ok(lsp::DocumentDiagnosticReportResult::Report(
-                            lsp::DocumentDiagnosticReport::Full(
-                                lsp::RelatedFullDocumentDiagnosticReport {
+                        Ok(language::lsp::DocumentDiagnosticReportResult::Report(
+                            language::lsp::DocumentDiagnosticReport::Full(
+                                language::lsp::RelatedFullDocumentDiagnosticReport {
                                     related_documents: None,
                                     full_document_diagnostic_report:
-                                        lsp::FullDocumentDiagnosticReport {
+                                        language::lsp::FullDocumentDiagnosticReport {
                                             result_id: None,
-                                            items: vec![lsp::Diagnostic {
-                                                range: lsp::Range::new(
-                                                    lsp::Position::new(0, 0),
-                                                    lsp::Position::new(0, 3),
+                                            items: vec![language::lsp::Diagnostic {
+                                                range: language::lsp::Range::new(
+                                                    language::lsp::Position::new(0, 0),
+                                                    language::lsp::Position::new(0, 3),
                                                 ),
-                                                severity: Some(lsp::DiagnosticSeverity::ERROR),
-                                                message: lsp::DiagnosticMessage::from(
+                                                severity: Some(language::lsp::DiagnosticSeverity::ERROR),
+                                                message: language::lsp::DiagnosticMessage::from(
                                                     "pulled error ws",
                                                 ),
                                                 ..Default::default()
@@ -5867,10 +5867,10 @@ async fn test_diagnostic_summaries_retained_on_buffer_close_with_workspace_diagn
                         ))
                     },
                 );
-                fake_server.set_request_handler::<lsp::request::WorkspaceDiagnosticRequest, _, _>(
+                fake_server.set_request_handler::<language::lsp::request::WorkspaceDiagnosticRequest, _, _>(
                     move |_, _| async move {
-                        Ok(lsp::WorkspaceDiagnosticReportResult::Report(
-                            lsp::WorkspaceDiagnosticReport { items: Vec::new() },
+                        Ok(language::lsp::WorkspaceDiagnosticReportResult::Report(
+                            language::lsp::WorkspaceDiagnosticReport { items: Vec::new() },
                         ))
                     },
                 );
@@ -5936,7 +5936,7 @@ async fn test_workspace_diagnostics_pull_timeout_releases_waiters(cx: &mut gpui:
             initializer: Some(Box::new(move |fake_server| {
                 // Simulate a server that holds workspace diagnostic pull requests
                 // open forever without responding or streaming partial results.
-                fake_server.set_request_handler::<lsp::request::WorkspaceDiagnosticRequest, _, _>(
+                fake_server.set_request_handler::<language::lsp::request::WorkspaceDiagnosticRequest, _, _>(
                     move |_, _| async move {
                         future::pending::<()>().await;
                         Err(anyhow::anyhow!("should never respond"))
@@ -5988,7 +5988,7 @@ async fn test_workspace_diagnostics_long_poll_is_kept_open(cx: &mut gpui::TestAp
                 let partial_result_token = partial_result_token.clone();
                 move |fake_server| {
                     fake_server
-                        .set_request_handler::<lsp::request::WorkspaceDiagnosticRequest, _, _>({
+                        .set_request_handler::<language::lsp::request::WorkspaceDiagnosticRequest, _, _>({
                             let workspace_requests = workspace_requests.clone();
                             let partial_result_token = partial_result_token.clone();
                             move |params, _| {
@@ -6031,24 +6031,24 @@ async fn test_workspace_diagnostics_long_poll_is_kept_open(cx: &mut gpui::TestAp
         .lock()
         .clone()
         .expect("the workspace diagnostics pull should carry a partial result token");
-    fake_server.notify::<lsp::notification::Progress>(lsp::ProgressParams {
+    fake_server.notify::<language::lsp::notification::Progress>(language::lsp::ProgressParams {
         token,
-        value: lsp::ProgressParamsValue::WorkspaceDiagnostic(
-            lsp::WorkspaceDiagnosticReportResult::Report(lsp::WorkspaceDiagnosticReport {
-                items: vec![lsp::WorkspaceDocumentDiagnosticReport::Full(
-                    lsp::WorkspaceFullDocumentDiagnosticReport {
-                        uri: lsp::Uri::from_file_path(path!("/dir/b.rs")).unwrap(),
+        value: language::lsp::ProgressParamsValue::WorkspaceDiagnostic(
+            language::lsp::WorkspaceDiagnosticReportResult::Report(language::lsp::WorkspaceDiagnosticReport {
+                items: vec![language::lsp::WorkspaceDocumentDiagnosticReport::Full(
+                    language::lsp::WorkspaceFullDocumentDiagnosticReport {
+                        uri: language::lsp::Uri::from_file_path(path!("/dir/b.rs")).unwrap(),
                         version: None,
-                        full_document_diagnostic_report: lsp::FullDocumentDiagnosticReport {
+                        full_document_diagnostic_report: language::lsp::FullDocumentDiagnosticReport {
                             result_id: Some("ws-1".to_string()),
-                            items: vec![lsp::Diagnostic {
-                                range: lsp::Range::new(
-                                    lsp::Position::new(0, 0),
-                                    lsp::Position::new(0, 3),
+                            items: vec![language::lsp::Diagnostic {
+                                range: language::lsp::Range::new(
+                                    language::lsp::Position::new(0, 0),
+                                    language::lsp::Position::new(0, 3),
                                 ),
-                                severity: Some(lsp::DiagnosticSeverity::ERROR),
-                                message: lsp::DiagnosticMessage::from("streamed error"),
-                                ..lsp::Diagnostic::default()
+                                severity: Some(language::lsp::DiagnosticSeverity::ERROR),
+                                message: language::lsp::DiagnosticMessage::from("streamed error"),
+                                ..language::lsp::Diagnostic::default()
                             }],
                         },
                     },
@@ -6096,7 +6096,7 @@ async fn test_workspace_diagnostics_refresh_during_open_request_pulls_again(
                 let first_response_rx = first_response_rx.clone();
                 move |fake_server| {
                     fake_server
-                        .set_request_handler::<lsp::request::WorkspaceDiagnosticRequest, _, _>({
+                        .set_request_handler::<language::lsp::request::WorkspaceDiagnosticRequest, _, _>({
                             let workspace_requests = workspace_requests.clone();
                             let first_response_rx = first_response_rx.clone();
                             move |_, _| {
@@ -6106,8 +6106,8 @@ async fn test_workspace_diagnostics_refresh_during_open_request_pulls_again(
                                     if let Some(first_response_rx) = first_response_rx {
                                         first_response_rx.await.ok();
                                     }
-                                    Ok(lsp::WorkspaceDiagnosticReportResult::Report(
-                                        lsp::WorkspaceDiagnosticReport { items: Vec::new() },
+                                    Ok(language::lsp::WorkspaceDiagnosticReportResult::Report(
+                                        language::lsp::WorkspaceDiagnosticReport { items: Vec::new() },
                                     ))
                                 }
                             }
@@ -6175,7 +6175,7 @@ async fn test_workspace_diagnostics_refreshes_coalesce(cx: &mut gpui::TestAppCon
                 let first_response_rx = first_response_rx.clone();
                 move |fake_server| {
                     fake_server
-                        .set_request_handler::<lsp::request::WorkspaceDiagnosticRequest, _, _>({
+                        .set_request_handler::<language::lsp::request::WorkspaceDiagnosticRequest, _, _>({
                             let workspace_requests = workspace_requests.clone();
                             let first_response_rx = first_response_rx.clone();
                             move |_, _| {
@@ -6185,8 +6185,8 @@ async fn test_workspace_diagnostics_refreshes_coalesce(cx: &mut gpui::TestAppCon
                                     if let Some(first_response_rx) = first_response_rx {
                                         first_response_rx.await.ok();
                                     }
-                                    Ok(lsp::WorkspaceDiagnosticReportResult::Report(
-                                        lsp::WorkspaceDiagnosticReport { items: Vec::new() },
+                                    Ok(language::lsp::WorkspaceDiagnosticReportResult::Report(
+                                        language::lsp::WorkspaceDiagnosticReport { items: Vec::new() },
                                     ))
                                 }
                             }
@@ -6256,7 +6256,7 @@ async fn test_workspace_diagnostics_refresh_during_failed_request_pulls_again(
                 let first_response_rx = first_response_rx.clone();
                 move |fake_server| {
                     fake_server
-                        .set_request_handler::<lsp::request::WorkspaceDiagnosticRequest, _, _>({
+                        .set_request_handler::<language::lsp::request::WorkspaceDiagnosticRequest, _, _>({
                             let workspace_requests = workspace_requests.clone();
                             let first_response_rx = first_response_rx.clone();
                             move |_, _| {
@@ -6267,8 +6267,8 @@ async fn test_workspace_diagnostics_refresh_during_failed_request_pulls_again(
                                         first_response_rx.await.ok();
                                         anyhow::bail!("server cancelled the request");
                                     }
-                                    Ok(lsp::WorkspaceDiagnosticReportResult::Report(
-                                        lsp::WorkspaceDiagnosticReport { items: Vec::new() },
+                                    Ok(language::lsp::WorkspaceDiagnosticReportResult::Report(
+                                        language::lsp::WorkspaceDiagnosticReport { items: Vec::new() },
                                     ))
                                 }
                             }
@@ -6331,17 +6331,17 @@ async fn test_cross_buffer_pull_respects_inter_file_dependencies(cx: &mut gpui::
                         let pulled_uris = pulled_uris.clone();
                         move |fake_server| {
                             fake_server
-                            .set_request_handler::<lsp::request::DocumentDiagnosticRequest, _, _>({
+                            .set_request_handler::<language::lsp::request::DocumentDiagnosticRequest, _, _>({
                                 let pulled_uris = pulled_uris.clone();
                                 move |params, _| {
                                     pulled_uris.lock().push(params.text_document.uri);
                                     async move {
-                                        Ok(lsp::DocumentDiagnosticReportResult::Report(
-                                            lsp::DocumentDiagnosticReport::Full(
-                                                lsp::RelatedFullDocumentDiagnosticReport {
+                                        Ok(language::lsp::DocumentDiagnosticReportResult::Report(
+                                            language::lsp::DocumentDiagnosticReport::Full(
+                                                language::lsp::RelatedFullDocumentDiagnosticReport {
                                                     related_documents: None,
                                                     full_document_diagnostic_report:
-                                                        lsp::FullDocumentDiagnosticReport {
+                                                        language::lsp::FullDocumentDiagnosticReport {
                                                             result_id: None,
                                                             items: Vec::new(),
                                                         },
@@ -6385,7 +6385,7 @@ async fn test_cross_buffer_pull_respects_inter_file_dependencies(cx: &mut gpui::
         let cross_buffer_pulls = pulled_uris
             .lock()
             .drain(..)
-            .filter(|uri| *uri == lsp::Uri::from_file_path(path!("/dir/b.rs")).unwrap())
+            .filter(|uri| *uri == language::lsp::Uri::from_file_path(path!("/dir/b.rs")).unwrap())
             .count();
         if inter_file_dependencies {
             assert_eq!(
@@ -6417,13 +6417,13 @@ async fn test_workspace_diagnostics_repulled_after_server_closes_request(
                 let workspace_requests = workspace_requests.clone();
                 move |fake_server| {
                     fake_server
-                        .set_request_handler::<lsp::request::WorkspaceDiagnosticRequest, _, _>({
+                        .set_request_handler::<language::lsp::request::WorkspaceDiagnosticRequest, _, _>({
                             let workspace_requests = workspace_requests.clone();
                             move |_, _| {
                                 workspace_requests.fetch_add(1, atomic::Ordering::Release);
                                 async move {
-                                    Ok(lsp::WorkspaceDiagnosticReportResult::Report(
-                                        lsp::WorkspaceDiagnosticReport { items: Vec::new() },
+                                    Ok(language::lsp::WorkspaceDiagnosticReportResult::Report(
+                                        language::lsp::WorkspaceDiagnosticReport { items: Vec::new() },
                                     ))
                                 }
                             }
@@ -6481,10 +6481,10 @@ async fn test_document_diagnostics_content_modified_is_suppressed(cx: &mut gpui:
             inter_file_dependencies: false,
             workspace_diagnostics: false,
             initializer: Some(Box::new(move |fake_server| {
-                fake_server.set_request_handler::<lsp::request::DocumentDiagnosticRequest, _, _>(
+                fake_server.set_request_handler::<language::lsp::request::DocumentDiagnosticRequest, _, _>(
                     move |_, _| async move {
-                        Err(anyhow::Error::new(lsp::ResponseError::new(
-                            lsp::ResponseErrorCode::ContentModified,
+                        Err(anyhow::Error::new(language::lsp::ResponseError::new(
+                            language::lsp::ResponseErrorCode::ContentModified,
                             "content changed meanwhile",
                         )))
                     },
@@ -6530,7 +6530,7 @@ async fn test_workspace_diagnostics_stale_partial_results_are_ignored(
                 let partial_result_token = partial_result_token.clone();
                 move |fake_server| {
                     fake_server
-                        .set_request_handler::<lsp::request::WorkspaceDiagnosticRequest, _, _>({
+                        .set_request_handler::<language::lsp::request::WorkspaceDiagnosticRequest, _, _>({
                             let partial_result_token = partial_result_token.clone();
                             move |params, _| {
                                 *partial_result_token.lock() =
@@ -6558,7 +6558,7 @@ async fn test_workspace_diagnostics_stale_partial_results_are_ignored(
     cx.executor().advance_clock(Duration::from_secs(1));
     cx.executor().run_until_parked();
 
-    let lsp::ProgressToken::String(current_token) = partial_result_token
+    let language::lsp::ProgressToken::String(current_token) = partial_result_token
         .lock()
         .clone()
         .expect("the workspace diagnostics pull should carry a partial result token")
@@ -6571,27 +6571,27 @@ async fn test_workspace_diagnostics_stale_partial_results_are_ignored(
     let stale_token = format!("{token_prefix}/999");
 
     for token in [
-        lsp::NumberOrString::Number(1),
-        lsp::NumberOrString::String(stale_token),
+        language::lsp::NumberOrString::Number(1),
+        language::lsp::NumberOrString::String(stale_token),
     ] {
-        fake_server.notify::<lsp::notification::Progress>(lsp::ProgressParams {
+        fake_server.notify::<language::lsp::notification::Progress>(language::lsp::ProgressParams {
             token,
-            value: lsp::ProgressParamsValue::WorkspaceDiagnostic(
-                lsp::WorkspaceDiagnosticReportResult::Report(lsp::WorkspaceDiagnosticReport {
-                    items: vec![lsp::WorkspaceDocumentDiagnosticReport::Full(
-                        lsp::WorkspaceFullDocumentDiagnosticReport {
-                            uri: lsp::Uri::from_file_path(path!("/dir/b.rs")).unwrap(),
+            value: language::lsp::ProgressParamsValue::WorkspaceDiagnostic(
+                language::lsp::WorkspaceDiagnosticReportResult::Report(language::lsp::WorkspaceDiagnosticReport {
+                    items: vec![language::lsp::WorkspaceDocumentDiagnosticReport::Full(
+                        language::lsp::WorkspaceFullDocumentDiagnosticReport {
+                            uri: language::lsp::Uri::from_file_path(path!("/dir/b.rs")).unwrap(),
                             version: None,
-                            full_document_diagnostic_report: lsp::FullDocumentDiagnosticReport {
+                            full_document_diagnostic_report: language::lsp::FullDocumentDiagnosticReport {
                                 result_id: Some("stale".to_string()),
-                                items: vec![lsp::Diagnostic {
-                                    range: lsp::Range::new(
-                                        lsp::Position::new(0, 0),
-                                        lsp::Position::new(0, 3),
+                                items: vec![language::lsp::Diagnostic {
+                                    range: language::lsp::Range::new(
+                                        language::lsp::Position::new(0, 0),
+                                        language::lsp::Position::new(0, 3),
                                     ),
-                                    severity: Some(lsp::DiagnosticSeverity::ERROR),
-                                    message: lsp::DiagnosticMessage::from("stale error"),
-                                    ..lsp::Diagnostic::default()
+                                    severity: Some(language::lsp::DiagnosticSeverity::ERROR),
+                                    message: language::lsp::DiagnosticMessage::from("stale error"),
+                                    ..language::lsp::Diagnostic::default()
                                 }],
                             },
                         },
@@ -6609,24 +6609,24 @@ async fn test_workspace_diagnostics_stale_partial_results_are_ignored(
         );
     });
 
-    fake_server.notify::<lsp::notification::Progress>(lsp::ProgressParams {
-        token: lsp::ProgressToken::String(current_token),
-        value: lsp::ProgressParamsValue::WorkspaceDiagnostic(
-            lsp::WorkspaceDiagnosticReportResult::Report(lsp::WorkspaceDiagnosticReport {
-                items: vec![lsp::WorkspaceDocumentDiagnosticReport::Full(
-                    lsp::WorkspaceFullDocumentDiagnosticReport {
-                        uri: lsp::Uri::from_file_path(path!("/dir/b.rs")).unwrap(),
+    fake_server.notify::<language::lsp::notification::Progress>(language::lsp::ProgressParams {
+        token: language::lsp::ProgressToken::String(current_token),
+        value: language::lsp::ProgressParamsValue::WorkspaceDiagnostic(
+            language::lsp::WorkspaceDiagnosticReportResult::Report(language::lsp::WorkspaceDiagnosticReport {
+                items: vec![language::lsp::WorkspaceDocumentDiagnosticReport::Full(
+                    language::lsp::WorkspaceFullDocumentDiagnosticReport {
+                        uri: language::lsp::Uri::from_file_path(path!("/dir/b.rs")).unwrap(),
                         version: None,
-                        full_document_diagnostic_report: lsp::FullDocumentDiagnosticReport {
+                        full_document_diagnostic_report: language::lsp::FullDocumentDiagnosticReport {
                             result_id: Some("current".to_string()),
-                            items: vec![lsp::Diagnostic {
-                                range: lsp::Range::new(
-                                    lsp::Position::new(0, 0),
-                                    lsp::Position::new(0, 3),
+                            items: vec![language::lsp::Diagnostic {
+                                range: language::lsp::Range::new(
+                                    language::lsp::Position::new(0, 0),
+                                    language::lsp::Position::new(0, 3),
                                 ),
-                                severity: Some(lsp::DiagnosticSeverity::ERROR),
-                                message: lsp::DiagnosticMessage::from("current error"),
-                                ..lsp::Diagnostic::default()
+                                severity: Some(language::lsp::DiagnosticSeverity::ERROR),
+                                message: language::lsp::DiagnosticMessage::from("current error"),
+                                ..language::lsp::Diagnostic::default()
                             }],
                         },
                     },
@@ -6661,7 +6661,7 @@ async fn test_workspace_diagnostics_server_cancellation_retriggers(cx: &mut gpui
                 let workspace_requests = workspace_requests.clone();
                 move |fake_server| {
                     fake_server
-                        .set_request_handler::<lsp::request::WorkspaceDiagnosticRequest, _, _>({
+                        .set_request_handler::<language::lsp::request::WorkspaceDiagnosticRequest, _, _>({
                             let workspace_requests = workspace_requests.clone();
                             move |_, _| {
                                 let requests_received =
@@ -6669,11 +6669,11 @@ async fn test_workspace_diagnostics_server_cancellation_retriggers(cx: &mut gpui
                                 async move {
                                     if requests_received == 1 {
                                         Err(anyhow::Error::new(
-                                            lsp::ResponseError::server_cancelled(),
+                                            language::lsp::ResponseError::server_cancelled(),
                                         ))
                                     } else {
-                                        Ok(lsp::WorkspaceDiagnosticReportResult::Report(
-                                            lsp::WorkspaceDiagnosticReport { items: Vec::new() },
+                                        Ok(language::lsp::WorkspaceDiagnosticReportResult::Report(
+                                            language::lsp::WorkspaceDiagnosticReport { items: Vec::new() },
                                         ))
                                     }
                                 }
@@ -6720,7 +6720,7 @@ async fn test_document_diagnostics_server_cancellation_retriggers(cx: &mut gpui:
                 let document_requests = document_requests.clone();
                 move |fake_server| {
                     fake_server
-                        .set_request_handler::<lsp::request::DocumentDiagnosticRequest, _, _>({
+                        .set_request_handler::<language::lsp::request::DocumentDiagnosticRequest, _, _>({
                             let document_requests = document_requests.clone();
                             move |_, _| {
                                 let requests_received =
@@ -6728,26 +6728,26 @@ async fn test_document_diagnostics_server_cancellation_retriggers(cx: &mut gpui:
                                 async move {
                                     if requests_received == 1 {
                                         Err(anyhow::Error::new(
-                                            lsp::ResponseError::server_cancelled(),
+                                            language::lsp::ResponseError::server_cancelled(),
                                         ))
                                     } else {
-                                        Ok(lsp::DocumentDiagnosticReportResult::Report(
-                                            lsp::DocumentDiagnosticReport::Full(
-                                                lsp::RelatedFullDocumentDiagnosticReport {
+                                        Ok(language::lsp::DocumentDiagnosticReportResult::Report(
+                                            language::lsp::DocumentDiagnosticReport::Full(
+                                                language::lsp::RelatedFullDocumentDiagnosticReport {
                                                     related_documents: None,
                                                     full_document_diagnostic_report:
-                                                        lsp::FullDocumentDiagnosticReport {
+                                                        language::lsp::FullDocumentDiagnosticReport {
                                                             result_id: None,
-                                                            items: vec![lsp::Diagnostic {
-                                                                range: lsp::Range::new(
-                                                                    lsp::Position::new(0, 0),
-                                                                    lsp::Position::new(0, 3),
+                                                            items: vec![language::lsp::Diagnostic {
+                                                                range: language::lsp::Range::new(
+                                                                    language::lsp::Position::new(0, 0),
+                                                                    language::lsp::Position::new(0, 3),
                                                                 ),
                                                                 severity: Some(
-                                                                    lsp::DiagnosticSeverity::ERROR,
+                                                                    language::lsp::DiagnosticSeverity::ERROR,
                                                                 ),
                                                                 message:
-                                                                    lsp::DiagnosticMessage::from(
+                                                                    language::lsp::DiagnosticMessage::from(
                                                                         "retried error",
                                                                     ),
                                                                 ..Default::default()
@@ -6820,7 +6820,7 @@ async fn test_workspace_diagnostics_refresh_is_answered_before_pulling(
                     // own workspace/diagnostic/refresh request is answered, e.g. one that
                     // bounds its request concurrency.
                     fake_server
-                        .set_request_handler::<lsp::request::DocumentDiagnosticRequest, _, _>({
+                        .set_request_handler::<language::lsp::request::DocumentDiagnosticRequest, _, _>({
                             let document_pulls_received = document_pulls_received.clone();
                             move |_, _| {
                                 document_pulls_received.fetch_add(1, atomic::Ordering::Release);
@@ -6831,7 +6831,7 @@ async fn test_workspace_diagnostics_refresh_is_answered_before_pulling(
                             }
                         });
                     fake_server
-                        .set_request_handler::<lsp::request::WorkspaceDiagnosticRequest, _, _>(
+                        .set_request_handler::<language::lsp::request::WorkspaceDiagnosticRequest, _, _>(
                             move |_, _| async move {
                                 future::pending::<()>().await;
                                 Err(anyhow::anyhow!("should never respond"))
@@ -6855,7 +6855,7 @@ async fn test_workspace_diagnostics_refresh_is_answered_before_pulling(
 
     let refresh_response = cx.executor().spawn(async move {
         fake_server
-            .request::<lsp::request::WorkspaceDiagnosticRefresh>((), DEFAULT_LSP_REQUEST_TIMEOUT)
+            .request::<language::lsp::request::WorkspaceDiagnosticRefresh>((), DEFAULT_LSP_REQUEST_TIMEOUT)
             .await
     });
     cx.executor().run_until_parked();
@@ -6897,7 +6897,7 @@ async fn test_workspace_diagnostics_pulls_recover_after_repeated_failures(
                 let workspace_requests = workspace_requests.clone();
                 move |fake_server| {
                     fake_server
-                        .set_request_handler::<lsp::request::WorkspaceDiagnosticRequest, _, _>({
+                        .set_request_handler::<language::lsp::request::WorkspaceDiagnosticRequest, _, _>({
                             let healthy = healthy.clone();
                             let workspace_requests = workspace_requests.clone();
                             move |_, _| {
@@ -6905,8 +6905,8 @@ async fn test_workspace_diagnostics_pulls_recover_after_repeated_failures(
                                 let healthy = healthy.load(atomic::Ordering::Acquire);
                                 async move {
                                     if healthy {
-                                        Ok(lsp::WorkspaceDiagnosticReportResult::Report(
-                                            lsp::WorkspaceDiagnosticReport { items: Vec::new() },
+                                        Ok(language::lsp::WorkspaceDiagnosticReportResult::Report(
+                                            language::lsp::WorkspaceDiagnosticReport { items: Vec::new() },
                                         ))
                                     } else {
                                         anyhow::bail!("workspace diagnostics failed")
@@ -6999,7 +6999,7 @@ async fn test_edits_from_lsp2_with_past_version(cx: &mut gpui::TestAppContext) {
 
     let mut fake_server = fake_servers.next().await.unwrap();
     let lsp_document_version = fake_server
-        .receive_notification::<lsp::notification::DidOpenTextDocument>()
+        .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
         .await
         .text_document
         .version;
@@ -7056,8 +7056,8 @@ async fn test_edits_from_lsp2_with_past_version(cx: &mut gpui::TestAppContext) {
                 &buffer,
                 vec![
                     // replace body of first function
-                    lsp::TextEdit {
-                        range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(3, 0)),
+                    language::lsp::TextEdit {
+                        range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(3, 0)),
                         new_text: "
                             fn a() {
                                 f10();
@@ -7066,17 +7066,17 @@ async fn test_edits_from_lsp2_with_past_version(cx: &mut gpui::TestAppContext) {
                         .unindent(),
                     },
                     // edit inside second function
-                    lsp::TextEdit {
-                        range: lsp::Range::new(lsp::Position::new(4, 6), lsp::Position::new(4, 6)),
+                    language::lsp::TextEdit {
+                        range: language::lsp::Range::new(language::lsp::Position::new(4, 6), language::lsp::Position::new(4, 6)),
                         new_text: "00".into(),
                     },
                     // edit inside third function via two distinct edits
-                    lsp::TextEdit {
-                        range: lsp::Range::new(lsp::Position::new(7, 5), lsp::Position::new(7, 5)),
+                    language::lsp::TextEdit {
+                        range: language::lsp::Range::new(language::lsp::Position::new(7, 5), language::lsp::Position::new(7, 5)),
                         new_text: "4000".into(),
                     },
-                    lsp::TextEdit {
-                        range: lsp::Range::new(lsp::Position::new(7, 5), lsp::Position::new(7, 6)),
+                    language::lsp::TextEdit {
+                        range: language::lsp::Range::new(language::lsp::Position::new(7, 5), language::lsp::Position::new(7, 6)),
                         new_text: "".into(),
                     },
                 ],
@@ -7153,18 +7153,18 @@ async fn test_edits_from_lsp2_with_edits_on_adjacent_lines(cx: &mut gpui::TestAp
                 &buffer,
                 [
                     // Replace the first use statement without editing the semicolon.
-                    lsp::TextEdit {
-                        range: lsp::Range::new(lsp::Position::new(0, 4), lsp::Position::new(0, 8)),
+                    language::lsp::TextEdit {
+                        range: language::lsp::Range::new(language::lsp::Position::new(0, 4), language::lsp::Position::new(0, 8)),
                         new_text: "a::{b, c}".into(),
                     },
                     // Reinsert the remainder of the file between the semicolon and the final
                     // newline of the file.
-                    lsp::TextEdit {
-                        range: lsp::Range::new(lsp::Position::new(0, 9), lsp::Position::new(0, 9)),
+                    language::lsp::TextEdit {
+                        range: language::lsp::Range::new(language::lsp::Position::new(0, 9), language::lsp::Position::new(0, 9)),
                         new_text: "\n\n".into(),
                     },
-                    lsp::TextEdit {
-                        range: lsp::Range::new(lsp::Position::new(0, 9), lsp::Position::new(0, 9)),
+                    language::lsp::TextEdit {
+                        range: language::lsp::Range::new(language::lsp::Position::new(0, 9), language::lsp::Position::new(0, 9)),
                         new_text: "
                             fn f() {
                                 b();
@@ -7173,8 +7173,8 @@ async fn test_edits_from_lsp2_with_edits_on_adjacent_lines(cx: &mut gpui::TestAp
                         .unindent(),
                     },
                     // Delete everything after the first newline of the file.
-                    lsp::TextEdit {
-                        range: lsp::Range::new(lsp::Position::new(1, 0), lsp::Position::new(7, 0)),
+                    language::lsp::TextEdit {
+                        range: language::lsp::Range::new(language::lsp::Position::new(1, 0), language::lsp::Position::new(7, 0)),
                         new_text: "".into(),
                     },
                 ],
@@ -7256,12 +7256,12 @@ async fn test_edits_from_lsp_with_replacement_followed_by_adjacent_insertion(
             lsp_store.as_local_mut().unwrap().edits_from_lsp(
                 &buffer,
                 [
-                    lsp::TextEdit {
-                        range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 4)),
+                    language::lsp::TextEdit {
+                        range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 4)),
                         new_text: "Path".into(),
                     },
-                    lsp::TextEdit {
-                        range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 0)),
+                    language::lsp::TextEdit {
+                        range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 0)),
                         new_text: "from path import Path\n\n\n".into(),
                     },
                 ],
@@ -7319,20 +7319,20 @@ async fn test_invalid_edits_from_lsp2(cx: &mut gpui::TestAppContext) {
             lsp_store.as_local_mut().unwrap().edits_from_lsp(
                 &buffer,
                 [
-                    lsp::TextEdit {
-                        range: lsp::Range::new(lsp::Position::new(0, 9), lsp::Position::new(0, 9)),
+                    language::lsp::TextEdit {
+                        range: language::lsp::Range::new(language::lsp::Position::new(0, 9), language::lsp::Position::new(0, 9)),
                         new_text: "\n\n".into(),
                     },
-                    lsp::TextEdit {
-                        range: lsp::Range::new(lsp::Position::new(0, 8), lsp::Position::new(0, 4)),
+                    language::lsp::TextEdit {
+                        range: language::lsp::Range::new(language::lsp::Position::new(0, 8), language::lsp::Position::new(0, 4)),
                         new_text: "a::{b, c}".into(),
                     },
-                    lsp::TextEdit {
-                        range: lsp::Range::new(lsp::Position::new(1, 0), lsp::Position::new(99, 0)),
+                    language::lsp::TextEdit {
+                        range: language::lsp::Range::new(language::lsp::Position::new(1, 0), language::lsp::Position::new(99, 0)),
                         new_text: "".into(),
                     },
-                    lsp::TextEdit {
-                        range: lsp::Range::new(lsp::Position::new(0, 9), lsp::Position::new(0, 9)),
+                    language::lsp::TextEdit {
+                        range: language::lsp::Range::new(language::lsp::Position::new(0, 9), language::lsp::Position::new(0, 9)),
                         new_text: "
                             fn f() {
                                 b();
@@ -7448,8 +7448,8 @@ async fn test_edits_from_lsp_with_crlf_line_endings(cx: &mut gpui::TestAppContex
         .update(cx, |lsp_store, cx| {
             lsp_store.as_local_mut().unwrap().edits_from_lsp(
                 &buffer,
-                [lsp::TextEdit {
-                    range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(3, 0)),
+                [language::lsp::TextEdit {
+                    range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(3, 0)),
                     new_text: "fn a() {}\r\nfn b() {}\r\nfn c() {}\r\n".into(),
                 }],
                 LanguageServerId(0),
@@ -7467,8 +7467,8 @@ async fn test_edits_from_lsp_with_crlf_line_endings(cx: &mut gpui::TestAppContex
         .update(cx, |lsp_store, cx| {
             lsp_store.as_local_mut().unwrap().edits_from_lsp(
                 &buffer,
-                [lsp::TextEdit {
-                    range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(3, 0)),
+                [language::lsp::TextEdit {
+                    range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(3, 0)),
                     new_text: "fn a() {}\r\nfn b(x: u32) {}\r\nfn c() {}\r\n".into(),
                 }],
                 LanguageServerId(0),
@@ -7514,7 +7514,7 @@ async fn test_edits_from_lsp_with_crlf_line_endings(cx: &mut gpui::TestAppContex
 async fn test_lsp_server_document_matches_buffer_line_endings(cx: &mut gpui::TestAppContext) {
     init_test(cx);
 
-    fn offset_of(document: &str, position: lsp::Position) -> usize {
+    fn offset_of(document: &str, position: language::lsp::Position) -> usize {
         let mut offset = 0;
         for _ in 0..position.line {
             offset += document[offset..]
@@ -7539,22 +7539,22 @@ async fn test_lsp_server_document_matches_buffer_line_endings(cx: &mut gpui::Tes
     let mut fake_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                text_document_sync: Some(lsp::TextDocumentSyncCapability::Kind(
-                    lsp::TextDocumentSyncKind::INCREMENTAL,
+            capabilities: language::lsp::ServerCapabilities {
+                text_document_sync: Some(language::lsp::TextDocumentSyncCapability::Kind(
+                    language::lsp::TextDocumentSyncKind::INCREMENTAL,
                 )),
                 ..Default::default()
             },
             initializer: Some({
                 let server_document = server_document.clone();
                 Box::new(move |fake_server| {
-                    fake_server.handle_notification::<lsp::notification::DidOpenTextDocument, _>({
+                    fake_server.handle_notification::<language::lsp::notification::DidOpenTextDocument, _>({
                         let server_document = server_document.clone();
                         move |params, _| {
                             *server_document.lock() = params.text_document.text;
                         }
                     });
-                    fake_server.handle_notification::<lsp::notification::DidChangeTextDocument, _>(
+                    fake_server.handle_notification::<language::lsp::notification::DidChangeTextDocument, _>(
                         {
                             let server_document = server_document.clone();
                             move |params, _| {
@@ -7676,18 +7676,18 @@ async fn test_definition(cx: &mut gpui::TestAppContext) {
     let fake_server = fake_servers.next().await.unwrap();
     cx.executor().run_until_parked();
 
-    fake_server.set_request_handler::<lsp::request::GotoDefinition, _, _>(|params, _| async move {
+    fake_server.set_request_handler::<language::lsp::request::GotoDefinition, _, _>(|params, _| async move {
         let params = params.text_document_position_params;
         assert_eq!(
             params.text_document.uri.to_file_path().unwrap(),
             Path::new(path!("/dir/b.rs")),
         );
-        assert_eq!(params.position, lsp::Position::new(0, 22));
+        assert_eq!(params.position, language::lsp::Position::new(0, 22));
 
-        Ok(Some(lsp::GotoDefinitionResponse::Scalar(
-            lsp::Location::new(
-                lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
-                lsp::Range::new(lsp::Position::new(0, 9), lsp::Position::new(0, 10)),
+        Ok(Some(language::lsp::GotoDefinitionResponse::Scalar(
+            language::lsp::Location::new(
+                language::lsp::Uri::from_file_path(path!("/dir/a.rs")).unwrap(),
+                language::lsp::Range::new(language::lsp::Position::new(0, 9), language::lsp::Position::new(0, 10)),
             ),
         )))
     });
@@ -7774,11 +7774,11 @@ async fn test_completion_context_uses_target_server_triggers(cx: &mut gpui::Test
                 "TypeScript",
                 FakeLspAdapter {
                     name,
-                    capabilities: lsp::ServerCapabilities {
+                    capabilities: language::lsp::ServerCapabilities {
                         completion_provider: if dynamic && name == "typescript" {
                             None
                         } else {
-                            Some(lsp::CompletionOptions {
+                            Some(language::lsp::CompletionOptions {
                                 trigger_characters: triggers,
                                 ..Default::default()
                             })
@@ -7804,9 +7804,9 @@ async fn test_completion_context_uses_target_server_triggers(cx: &mut gpui::Test
 
         if dynamic {
             fake_servers[0]
-                .request::<lsp::request::RegisterCapability>(
-                    lsp::RegistrationParams {
-                        registrations: vec![lsp::Registration {
+                .request::<language::lsp::request::RegisterCapability>(
+                    language::lsp::RegistrationParams {
+                        registrations: vec![language::lsp::Registration {
                             id: "completion".into(),
                             method: "textDocument/completion".into(),
                             register_options: Some(json!({
@@ -7833,11 +7833,11 @@ async fn test_completion_context_uses_target_server_triggers(cx: &mut gpui::Test
             .enumerate()
             .map(|(index, server)| {
                 let contexts = contexts.clone();
-                server.set_request_handler::<lsp::request::Completion, _, _>(move |params, _| {
+                server.set_request_handler::<language::lsp::request::Completion, _, _>(move |params, _| {
                     contexts.lock().insert(index, params.context.unwrap());
                     async move {
-                        Ok(Some(lsp::CompletionResponse::Array(vec![
-                            lsp::CompletionItem {
+                        Ok(Some(language::lsp::CompletionResponse::Array(vec![
+                            language::lsp::CompletionItem {
                                 label: "available".into(),
                                 ..Default::default()
                             },
@@ -7848,17 +7848,17 @@ async fn test_completion_context_uses_target_server_triggers(cx: &mut gpui::Test
             .collect::<Vec<_>>();
 
         for (kind, trigger) in [
-            (lsp::CompletionTriggerKind::TRIGGER_CHARACTER, Some("a")),
-            (lsp::CompletionTriggerKind::TRIGGER_CHARACTER, Some(".")),
-            (lsp::CompletionTriggerKind::TRIGGER_CHARACTER, Some("!")),
-            (lsp::CompletionTriggerKind::INVOKED, None),
+            (language::lsp::CompletionTriggerKind::TRIGGER_CHARACTER, Some("a")),
+            (language::lsp::CompletionTriggerKind::TRIGGER_CHARACTER, Some(".")),
+            (language::lsp::CompletionTriggerKind::TRIGGER_CHARACTER, Some("!")),
+            (language::lsp::CompletionTriggerKind::INVOKED, None),
             (
-                lsp::CompletionTriggerKind::TRIGGER_FOR_INCOMPLETE_COMPLETIONS,
+                language::lsp::CompletionTriggerKind::TRIGGER_FOR_INCOMPLETE_COMPLETIONS,
                 None,
             ),
         ] {
             contexts.lock().clear();
-            let context = lsp::CompletionContext {
+            let context = language::lsp::CompletionContext {
                 trigger_kind: kind,
                 trigger_character: trigger.map(str::to_string),
             };
@@ -7878,7 +7878,7 @@ async fn test_completion_context_uses_target_server_triggers(cx: &mut gpui::Test
             let contexts = contexts.lock();
             assert_eq!(contexts.len(), 3);
             for (index, own_trigger) in [Some("."), Some("a"), None].into_iter().enumerate() {
-                let expected = if kind == lsp::CompletionTriggerKind::TRIGGER_CHARACTER
+                let expected = if kind == language::lsp::CompletionTriggerKind::TRIGGER_CHARACTER
                     && trigger != own_trigger
                 {
                     DEFAULT_COMPLETION_CONTEXT
@@ -7906,8 +7906,8 @@ async fn test_completion_context_survives_stale_trigger_replay(cx: &mut gpui::Te
                 "TypeScript",
                 FakeLspAdapter {
                     name,
-                    capabilities: lsp::ServerCapabilities {
-                        completion_provider: Some(lsp::CompletionOptions {
+                    capabilities: language::lsp::ServerCapabilities {
+                        completion_provider: Some(language::lsp::CompletionOptions {
                             trigger_characters: Some(vec![trigger.to_string()]),
                             ..Default::default()
                         }),
@@ -7940,9 +7940,9 @@ async fn test_completion_context_survives_stale_trigger_replay(cx: &mut gpui::Te
         .expect("deserialize the collaborator's old buffer state");
 
     primary_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "additional-completion-trigger".into(),
                     method: "textDocument/completion".into(),
                     register_options: Some(json!({
@@ -7964,13 +7964,13 @@ async fn test_completion_context_survives_stale_trigger_replay(cx: &mut gpui::Te
     let _handlers = [primary_server, secondary_server].map(|server| {
         let contexts = contexts.clone();
         let server_id = server.server.server_id();
-        server.set_request_handler::<lsp::request::Completion, _, _>(move |params, _| {
+        server.set_request_handler::<language::lsp::request::Completion, _, _>(move |params, _| {
             contexts.lock().insert(server_id, params.context);
-            async move { Ok(Some(lsp::CompletionResponse::Array(Vec::new()))) }
+            async move { Ok(Some(language::lsp::CompletionResponse::Array(Vec::new()))) }
         })
     });
-    let context = lsp::CompletionContext {
-        trigger_kind: lsp::CompletionTriggerKind::TRIGGER_CHARACTER,
+    let context = language::lsp::CompletionContext {
+        trigger_kind: language::lsp::CompletionTriggerKind::TRIGGER_CHARACTER,
         trigger_character: Some(".".to_string()),
     };
 
@@ -8026,8 +8026,8 @@ async fn test_completions_with_text_edit(cx: &mut gpui::TestAppContext) {
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "TypeScript",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                completion_provider: Some(lsp::CompletionOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                completion_provider: Some(language::lsp::CompletionOptions {
                     trigger_characters: Some(vec![".".to_string()]),
                     ..Default::default()
                 }),
@@ -8055,15 +8055,15 @@ async fn test_completions_with_text_edit(cx: &mut gpui::TestAppContext) {
     });
 
     fake_server
-        .set_request_handler::<lsp::request::Completion, _, _>(|_, _| async {
-            Ok(Some(lsp::CompletionResponse::Array(vec![
-                lsp::CompletionItem {
+        .set_request_handler::<language::lsp::request::Completion, _, _>(|_, _| async {
+            Ok(Some(language::lsp::CompletionResponse::Array(vec![
+                language::lsp::CompletionItem {
                     label: "labelText".into(),
                     insert_text: Some("insertText".into()),
-                    text_edit: Some(lsp::CompletionTextEdit::Edit(lsp::TextEdit {
-                        range: lsp::Range::new(
-                            lsp::Position::new(0, text.len() as u32 - 3),
-                            lsp::Position::new(0, text.len() as u32),
+                    text_edit: Some(language::lsp::CompletionTextEdit::Edit(language::lsp::TextEdit {
+                        range: language::lsp::Range::new(
+                            language::lsp::Position::new(0, text.len() as u32 - 3),
+                            language::lsp::Position::new(0, text.len() as u32),
                         ),
                         new_text: "textEditText".into(),
                     })),
@@ -8106,12 +8106,12 @@ async fn test_dynamic_completion_registration_honors_document_selector(
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                text_document_sync: Some(lsp::TextDocumentSyncCapability::Options(
-                    lsp::TextDocumentSyncOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                text_document_sync: Some(language::lsp::TextDocumentSyncCapability::Options(
+                    language::lsp::TextDocumentSyncOptions {
                         open_close: Some(true),
-                        change: Some(lsp::TextDocumentSyncKind::FULL),
-                        ..lsp::TextDocumentSyncOptions::default()
+                        change: Some(language::lsp::TextDocumentSyncKind::FULL),
+                        ..language::lsp::TextDocumentSyncOptions::default()
                     },
                 )),
                 ..Default::default()
@@ -8131,22 +8131,22 @@ async fn test_dynamic_completion_registration_honors_document_selector(
     cx.executor().run_until_parked();
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "untitled-completion".to_string(),
                     method: "textDocument/completion".to_string(),
-                    register_options: serde_json::to_value(lsp::CompletionRegistrationOptions {
-                        text_document_registration_options: lsp::TextDocumentRegistrationOptions {
-                            document_selector: Some(vec![lsp::DocumentFilter {
+                    register_options: serde_json::to_value(language::lsp::CompletionRegistrationOptions {
+                        text_document_registration_options: language::lsp::TextDocumentRegistrationOptions {
+                            document_selector: Some(vec![language::lsp::DocumentFilter {
                                 language: Some("rust".to_string()),
                                 scheme: Some("untitled".to_string()),
                                 pattern: None,
                             }]),
                         },
-                        completion_options: lsp::CompletionOptions {
+                        completion_options: language::lsp::CompletionOptions {
                             trigger_characters: Some(vec![".".to_string()]),
-                            ..lsp::CompletionOptions::default()
+                            ..language::lsp::CompletionOptions::default()
                         },
                     })
                     .ok(),
@@ -8162,13 +8162,13 @@ async fn test_dynamic_completion_registration_honors_document_selector(
     assert!(buffer.read_with(cx, |buffer, _| buffer.completion_triggers().is_empty()));
 
     let completion_contexts = Arc::new(Mutex::new(Vec::new()));
-    let _completion_requests = fake_server.set_request_handler::<lsp::request::Completion, _, _>({
+    let _completion_requests = fake_server.set_request_handler::<language::lsp::request::Completion, _, _>({
         let completion_contexts = completion_contexts.clone();
         move |params, _| {
             completion_contexts.lock().push(params.context.unwrap());
             async move {
-                Ok(Some(lsp::CompletionResponse::Array(vec![
-                    lsp::CompletionItem {
+                Ok(Some(language::lsp::CompletionResponse::Array(vec![
+                    language::lsp::CompletionItem {
                         label: "matched".into(),
                         ..Default::default()
                     },
@@ -8187,22 +8187,22 @@ async fn test_dynamic_completion_registration_honors_document_selector(
     assert!(completion_contexts.lock().is_empty());
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "file-completion".to_string(),
                     method: "textDocument/completion".to_string(),
-                    register_options: serde_json::to_value(lsp::CompletionRegistrationOptions {
-                        text_document_registration_options: lsp::TextDocumentRegistrationOptions {
-                            document_selector: Some(vec![lsp::DocumentFilter {
+                    register_options: serde_json::to_value(language::lsp::CompletionRegistrationOptions {
+                        text_document_registration_options: language::lsp::TextDocumentRegistrationOptions {
+                            document_selector: Some(vec![language::lsp::DocumentFilter {
                                 language: Some("rust".to_string()),
                                 scheme: Some("file".to_string()),
                                 pattern: None,
                             }]),
                         },
-                        completion_options: lsp::CompletionOptions {
+                        completion_options: language::lsp::CompletionOptions {
                             trigger_characters: Some(vec![":".to_string()]),
-                            ..lsp::CompletionOptions::default()
+                            ..language::lsp::CompletionOptions::default()
                         },
                     })
                     .ok(),
@@ -8220,8 +8220,8 @@ async fn test_dynamic_completion_registration_honors_document_selector(
         BTreeSet::from([":".to_string()])
     );
 
-    let colon_context = lsp::CompletionContext {
-        trigger_kind: lsp::CompletionTriggerKind::TRIGGER_CHARACTER,
+    let colon_context = language::lsp::CompletionContext {
+        trigger_kind: language::lsp::CompletionTriggerKind::TRIGGER_CHARACTER,
         trigger_character: Some(":".to_string()),
     };
     for (trigger_character, expected_context) in [
@@ -8233,8 +8233,8 @@ async fn test_dynamic_completion_registration_honors_document_selector(
                 project.completions(
                     &buffer,
                     15,
-                    lsp::CompletionContext {
-                        trigger_kind: lsp::CompletionTriggerKind::TRIGGER_CHARACTER,
+                    language::lsp::CompletionContext {
+                        trigger_kind: language::lsp::CompletionTriggerKind::TRIGGER_CHARACTER,
                         trigger_character: Some(trigger_character.to_string()),
                     },
                     cx,
@@ -8253,22 +8253,22 @@ async fn test_dynamic_completion_registration_honors_document_selector(
     assert_eq!(completion_contexts.lock().len(), 2);
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "second-file-completion".to_string(),
                     method: "textDocument/completion".to_string(),
-                    register_options: serde_json::to_value(lsp::CompletionRegistrationOptions {
-                        text_document_registration_options: lsp::TextDocumentRegistrationOptions {
-                            document_selector: Some(vec![lsp::DocumentFilter {
+                    register_options: serde_json::to_value(language::lsp::CompletionRegistrationOptions {
+                        text_document_registration_options: language::lsp::TextDocumentRegistrationOptions {
+                            document_selector: Some(vec![language::lsp::DocumentFilter {
                                 language: Some("rust".to_string()),
                                 scheme: Some("file".to_string()),
                                 pattern: None,
                             }]),
                         },
-                        completion_options: lsp::CompletionOptions {
+                        completion_options: language::lsp::CompletionOptions {
                             trigger_characters: Some(vec!["!".to_string()]),
-                            ..lsp::CompletionOptions::default()
+                            ..language::lsp::CompletionOptions::default()
                         },
                     })
                     .ok(),
@@ -8287,9 +8287,9 @@ async fn test_dynamic_completion_registration_honors_document_selector(
     );
 
     fake_server
-        .request::<lsp::request::UnregisterCapability>(
-            lsp::UnregistrationParams {
-                unregisterations: vec![lsp::Unregistration {
+        .request::<language::lsp::request::UnregisterCapability>(
+            language::lsp::UnregistrationParams {
+                unregisterations: vec![language::lsp::Unregistration {
                     id: "file-completion".to_string(),
                     method: "textDocument/completion".to_string(),
                 }],
@@ -8315,8 +8315,8 @@ async fn test_dynamic_completion_registration_honors_document_selector(
     assert_eq!(
         completion_contexts.lock().as_slice(),
         &[
-            lsp::CompletionContext {
-                trigger_kind: lsp::CompletionTriggerKind::TRIGGER_CHARACTER,
+            language::lsp::CompletionContext {
+                trigger_kind: language::lsp::CompletionTriggerKind::TRIGGER_CHARACTER,
                 trigger_character: Some(":".to_string()),
             },
             DEFAULT_COMPLETION_CONTEXT,
@@ -8325,9 +8325,9 @@ async fn test_dynamic_completion_registration_honors_document_selector(
     );
 
     fake_server
-        .request::<lsp::request::UnregisterCapability>(
-            lsp::UnregistrationParams {
-                unregisterations: vec![lsp::Unregistration {
+        .request::<language::lsp::request::UnregisterCapability>(
+            language::lsp::UnregistrationParams {
+                unregisterations: vec![language::lsp::Unregistration {
                     id: "second-file-completion".to_string(),
                     method: "textDocument/completion".to_string(),
                 }],
@@ -8366,12 +8366,12 @@ async fn test_dynamic_diagnostic_registrations_honor_their_own_document_selector
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                text_document_sync: Some(lsp::TextDocumentSyncCapability::Options(
-                    lsp::TextDocumentSyncOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                text_document_sync: Some(language::lsp::TextDocumentSyncCapability::Options(
+                    language::lsp::TextDocumentSyncOptions {
                         open_close: Some(true),
-                        change: Some(lsp::TextDocumentSyncKind::FULL),
-                        ..lsp::TextDocumentSyncOptions::default()
+                        change: Some(language::lsp::TextDocumentSyncKind::FULL),
+                        ..language::lsp::TextDocumentSyncOptions::default()
                     },
                 )),
                 ..Default::default()
@@ -8392,7 +8392,7 @@ async fn test_dynamic_diagnostic_registrations_honor_their_own_document_selector
     let file_diagnostic_requests = Arc::new(atomic::AtomicUsize::new(0));
     let untitled_diagnostic_requests = Arc::new(atomic::AtomicUsize::new(0));
     let _diagnostic_requests = fake_server
-        .set_request_handler::<lsp::request::DocumentDiagnosticRequest, _, _>({
+        .set_request_handler::<language::lsp::request::DocumentDiagnosticRequest, _, _>({
             let file_diagnostic_requests = file_diagnostic_requests.clone();
             let untitled_diagnostic_requests = untitled_diagnostic_requests.clone();
             move |params, _| {
@@ -8406,12 +8406,12 @@ async fn test_dynamic_diagnostic_registrations_honor_their_own_document_selector
                     identifier => panic!("unexpected diagnostic identifier: {identifier:?}"),
                 }
                 async {
-                    Ok(lsp::DocumentDiagnosticReportResult::Report(
-                        lsp::DocumentDiagnosticReport::Full(
-                            lsp::RelatedFullDocumentDiagnosticReport {
+                    Ok(language::lsp::DocumentDiagnosticReportResult::Report(
+                        language::lsp::DocumentDiagnosticReport::Full(
+                            language::lsp::RelatedFullDocumentDiagnosticReport {
                                 related_documents: None,
                                 full_document_diagnostic_report:
-                                    lsp::FullDocumentDiagnosticReport {
+                                    language::lsp::FullDocumentDiagnosticReport {
                                         result_id: None,
                                         items: Vec::new(),
                                     },
@@ -8423,34 +8423,34 @@ async fn test_dynamic_diagnostic_registrations_honor_their_own_document_selector
         });
 
     let diagnostic_registration = |identifier: &str, scheme: &str| {
-        serde_json::to_value(lsp::DiagnosticRegistrationOptions {
-            text_document_registration_options: lsp::TextDocumentRegistrationOptions {
-                document_selector: Some(vec![lsp::DocumentFilter {
+        serde_json::to_value(language::lsp::DiagnosticRegistrationOptions {
+            text_document_registration_options: language::lsp::TextDocumentRegistrationOptions {
+                document_selector: Some(vec![language::lsp::DocumentFilter {
                     language: Some("rust".to_string()),
                     scheme: Some(scheme.to_string()),
                     pattern: None,
                 }]),
             },
-            diagnostic_options: lsp::DiagnosticOptions {
+            diagnostic_options: language::lsp::DiagnosticOptions {
                 identifier: Some(identifier.to_string()),
                 inter_file_dependencies: false,
                 workspace_diagnostics: false,
-                ..lsp::DiagnosticOptions::default()
+                ..language::lsp::DiagnosticOptions::default()
             },
-            static_registration_options: lsp::StaticRegistrationOptions::default(),
+            static_registration_options: language::lsp::StaticRegistrationOptions::default(),
         })
         .ok()
     };
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
                 registrations: vec![
-                    lsp::Registration {
+                    language::lsp::Registration {
                         id: "untitled-diagnostics".to_string(),
                         method: "textDocument/diagnostic".to_string(),
                         register_options: diagnostic_registration("untitled", "untitled"),
                     },
-                    lsp::Registration {
+                    language::lsp::Registration {
                         id: "file-diagnostics".to_string(),
                         method: "textDocument/diagnostic".to_string(),
                         register_options: diagnostic_registration("file", "file"),
@@ -8488,8 +8488,8 @@ async fn test_unregistering_dynamic_completion_preserves_static_capability(
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                completion_provider: Some(lsp::CompletionOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                completion_provider: Some(language::lsp::CompletionOptions {
                     trigger_characters: Some(vec![".".to_string()]),
                     ..Default::default()
                 }),
@@ -8509,22 +8509,22 @@ async fn test_unregistering_dynamic_completion_preserves_static_capability(
     cx.executor().run_until_parked();
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "dynamic-completion".to_string(),
                     method: "textDocument/completion".to_string(),
-                    register_options: serde_json::to_value(lsp::CompletionRegistrationOptions {
-                        text_document_registration_options: lsp::TextDocumentRegistrationOptions {
-                            document_selector: Some(vec![lsp::DocumentFilter {
+                    register_options: serde_json::to_value(language::lsp::CompletionRegistrationOptions {
+                        text_document_registration_options: language::lsp::TextDocumentRegistrationOptions {
+                            document_selector: Some(vec![language::lsp::DocumentFilter {
                                 language: Some("rust".to_string()),
                                 scheme: Some("file".to_string()),
                                 pattern: None,
                             }]),
                         },
-                        completion_options: lsp::CompletionOptions {
+                        completion_options: language::lsp::CompletionOptions {
                             trigger_characters: Some(vec![":".to_string()]),
-                            ..lsp::CompletionOptions::default()
+                            ..language::lsp::CompletionOptions::default()
                         },
                     })
                     .ok(),
@@ -8543,18 +8543,18 @@ async fn test_unregistering_dynamic_completion_preserves_static_capability(
     );
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "global-completion".to_string(),
                     method: "textDocument/completion".to_string(),
-                    register_options: serde_json::to_value(lsp::CompletionRegistrationOptions {
-                        text_document_registration_options: lsp::TextDocumentRegistrationOptions {
+                    register_options: serde_json::to_value(language::lsp::CompletionRegistrationOptions {
+                        text_document_registration_options: language::lsp::TextDocumentRegistrationOptions {
                             document_selector: None,
                         },
-                        completion_options: lsp::CompletionOptions {
+                        completion_options: language::lsp::CompletionOptions {
                             trigger_characters: Some(vec!["@".to_string()]),
-                            ..lsp::CompletionOptions::default()
+                            ..language::lsp::CompletionOptions::default()
                         },
                     })
                     .ok(),
@@ -8574,9 +8574,9 @@ async fn test_unregistering_dynamic_completion_preserves_static_capability(
     );
 
     fake_server
-        .request::<lsp::request::UnregisterCapability>(
-            lsp::UnregistrationParams {
-                unregisterations: vec![lsp::Unregistration {
+        .request::<language::lsp::request::UnregisterCapability>(
+            language::lsp::UnregistrationParams {
+                unregisterations: vec![language::lsp::Unregistration {
                     id: "global-completion".to_string(),
                     method: "textDocument/completion".to_string(),
                 }],
@@ -8594,9 +8594,9 @@ async fn test_unregistering_dynamic_completion_preserves_static_capability(
     );
 
     fake_server
-        .request::<lsp::request::UnregisterCapability>(
-            lsp::UnregistrationParams {
-                unregisterations: vec![lsp::Unregistration {
+        .request::<language::lsp::request::UnregisterCapability>(
+            language::lsp::UnregistrationParams {
+                unregisterations: vec![language::lsp::Unregistration {
                     id: "dynamic-completion".to_string(),
                     method: "textDocument/completion".to_string(),
                 }],
@@ -8614,8 +8614,8 @@ async fn test_unregistering_dynamic_completion_preserves_static_capability(
     );
 
     let mut completion_request =
-        fake_server.set_request_handler::<lsp::request::Completion, _, _>(|_, _| async {
-            Ok(Some(lsp::CompletionResponse::Array(Vec::new())))
+        fake_server.set_request_handler::<language::lsp::request::Completion, _, _>(|_, _| async {
+            Ok(Some(language::lsp::CompletionResponse::Array(Vec::new())))
         });
     let completions = project.update(cx, |project, cx| {
         project.completions(&buffer, 15, DEFAULT_COMPLETION_CONTEXT, cx)
@@ -8655,12 +8655,12 @@ async fn test_completions_with_edit_ranges(cx: &mut gpui::TestAppContext) {
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "TypeScript",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                completion_provider: Some(lsp::CompletionOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                completion_provider: Some(language::lsp::CompletionOptions {
                     trigger_characters: Some(vec![".".to_string()]),
-                    ..lsp::CompletionOptions::default()
+                    ..language::lsp::CompletionOptions::default()
                 }),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -8685,23 +8685,23 @@ async fn test_completions_with_edit_ranges(cx: &mut gpui::TestAppContext) {
         });
 
         fake_server
-            .set_request_handler::<lsp::request::Completion, _, _>(|_, _| async {
-                Ok(Some(lsp::CompletionResponse::List(lsp::CompletionList {
+            .set_request_handler::<language::lsp::request::Completion, _, _>(|_, _| async {
+                Ok(Some(language::lsp::CompletionResponse::List(language::lsp::CompletionList {
                     is_incomplete: false,
-                    item_defaults: Some(lsp::CompletionListItemDefaults {
-                        edit_range: Some(lsp::CompletionListItemDefaultsEditRange::Range(
-                            lsp::Range::new(
-                                lsp::Position::new(0, text.len() as u32 - 3),
-                                lsp::Position::new(0, text.len() as u32),
+                    item_defaults: Some(language::lsp::CompletionListItemDefaults {
+                        edit_range: Some(language::lsp::CompletionListItemDefaultsEditRange::Range(
+                            language::lsp::Range::new(
+                                language::lsp::Position::new(0, text.len() as u32 - 3),
+                                language::lsp::Position::new(0, text.len() as u32),
                             ),
                         )),
-                        ..lsp::CompletionListItemDefaults::default()
+                        ..language::lsp::CompletionListItemDefaults::default()
                     }),
-                    items: vec![lsp::CompletionItem {
+                    items: vec![language::lsp::CompletionItem {
                         label: "labelText".into(),
                         text_edit_text: Some("textEditText".into()),
                         text_edit: None,
-                        ..lsp::CompletionItem::default()
+                        ..language::lsp::CompletionItem::default()
                     }],
                 })))
             })
@@ -8732,24 +8732,24 @@ async fn test_completions_with_edit_ranges(cx: &mut gpui::TestAppContext) {
         });
 
         fake_server
-            .set_request_handler::<lsp::request::Completion, _, _>(|_, _| async {
-                Ok(Some(lsp::CompletionResponse::List(lsp::CompletionList {
+            .set_request_handler::<language::lsp::request::Completion, _, _>(|_, _| async {
+                Ok(Some(language::lsp::CompletionResponse::List(language::lsp::CompletionList {
                     is_incomplete: false,
-                    item_defaults: Some(lsp::CompletionListItemDefaults {
-                        edit_range: Some(lsp::CompletionListItemDefaultsEditRange::Range(
-                            lsp::Range::new(
-                                lsp::Position::new(0, text.len() as u32 - 3),
-                                lsp::Position::new(0, text.len() as u32),
+                    item_defaults: Some(language::lsp::CompletionListItemDefaults {
+                        edit_range: Some(language::lsp::CompletionListItemDefaultsEditRange::Range(
+                            language::lsp::Range::new(
+                                language::lsp::Position::new(0, text.len() as u32 - 3),
+                                language::lsp::Position::new(0, text.len() as u32),
                             ),
                         )),
-                        ..lsp::CompletionListItemDefaults::default()
+                        ..language::lsp::CompletionListItemDefaults::default()
                     }),
-                    items: vec![lsp::CompletionItem {
+                    items: vec![language::lsp::CompletionItem {
                         label: "labelText".into(),
                         text_edit_text: None,
                         insert_text: Some("irrelevant".into()),
                         text_edit: None,
-                        ..lsp::CompletionItem::default()
+                        ..language::lsp::CompletionItem::default()
                     }],
                 })))
             })
@@ -8793,12 +8793,12 @@ async fn test_completions_without_edit_ranges(cx: &mut gpui::TestAppContext) {
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "TypeScript",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                completion_provider: Some(lsp::CompletionOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                completion_provider: Some(language::lsp::CompletionOptions {
                     trigger_characters: Some(vec![":".to_string()]),
-                    ..lsp::CompletionOptions::default()
+                    ..language::lsp::CompletionOptions::default()
                 }),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -8822,12 +8822,12 @@ async fn test_completions_without_edit_ranges(cx: &mut gpui::TestAppContext) {
     });
 
     fake_server
-        .set_request_handler::<lsp::request::Completion, _, _>(|_, _| async move {
-            Ok(Some(lsp::CompletionResponse::Array(vec![
-                lsp::CompletionItem {
+        .set_request_handler::<language::lsp::request::Completion, _, _>(|_, _| async move {
+            Ok(Some(language::lsp::CompletionResponse::Array(vec![
+                language::lsp::CompletionItem {
                     label: "fullyQualifiedName?".into(),
                     insert_text: Some("fullyQualifiedName".into()),
-                    ..lsp::CompletionItem::default()
+                    ..language::lsp::CompletionItem::default()
                 },
             ])))
         })
@@ -8855,11 +8855,11 @@ async fn test_completions_without_edit_ranges(cx: &mut gpui::TestAppContext) {
     });
 
     fake_server
-        .set_request_handler::<lsp::request::Completion, _, _>(|_, _| async move {
-            Ok(Some(lsp::CompletionResponse::Array(vec![
-                lsp::CompletionItem {
+        .set_request_handler::<language::lsp::request::Completion, _, _>(|_, _| async move {
+            Ok(Some(language::lsp::CompletionResponse::Array(vec![
+                language::lsp::CompletionItem {
                     label: "component".into(),
-                    ..lsp::CompletionItem::default()
+                    ..language::lsp::CompletionItem::default()
                 },
             ])))
         })
@@ -8894,9 +8894,9 @@ async fn test_completions_without_edit_ranges_after_concurrent_edits(
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "TypeScript",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                completion_provider: Some(lsp::CompletionOptions::default()),
-                ..lsp::ServerCapabilities::default()
+            capabilities: language::lsp::ServerCapabilities {
+                completion_provider: Some(language::lsp::CompletionOptions::default()),
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -8912,11 +8912,11 @@ async fn test_completions_without_edit_ranges_after_concurrent_edits(
         .await
         .expect("start the language server");
     cx.executor().run_until_parked();
-    fake_server.set_request_handler::<lsp::request::Completion, _, _>(|_, _| async move {
-        Ok(Some(lsp::CompletionResponse::Array(vec![
-            lsp::CompletionItem {
+    fake_server.set_request_handler::<language::lsp::request::Completion, _, _>(|_, _| async move {
+        Ok(Some(language::lsp::CompletionResponse::Array(vec![
+            language::lsp::CompletionItem {
                 label: String::from("foobar"),
-                ..lsp::CompletionItem::default()
+                ..language::lsp::CompletionItem::default()
             },
         ])))
     });
@@ -8996,9 +8996,9 @@ async fn test_completions_without_edit_ranges_after_reparse(cx: &mut gpui::TestA
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "TypeScript",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                completion_provider: Some(lsp::CompletionOptions::default()),
-                ..lsp::ServerCapabilities::default()
+            capabilities: language::lsp::ServerCapabilities {
+                completion_provider: Some(language::lsp::CompletionOptions::default()),
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -9036,16 +9036,16 @@ async fn test_completions_without_edit_ranges_after_reparse(cx: &mut gpui::TestA
         cx.executor().run_until_parked();
         let (respond_tx, respond_rx) = oneshot::channel();
         let mut respond_rx = Some(respond_rx);
-        fake_server.set_request_handler::<lsp::request::Completion, _, _>(move |_, _| {
+        fake_server.set_request_handler::<language::lsp::request::Completion, _, _>(move |_, _| {
             let respond_rx = respond_rx.take();
             async move {
                 if let Some(respond_rx) = respond_rx {
                     respond_rx.await?;
                 }
-                Ok(Some(lsp::CompletionResponse::Array(vec![
-                    lsp::CompletionItem {
+                Ok(Some(language::lsp::CompletionResponse::Array(vec![
+                    language::lsp::CompletionItem {
                         label: String::from("alpha-beta"),
-                        ..lsp::CompletionItem::default()
+                        ..language::lsp::CompletionItem::default()
                     },
                 ])))
             }
@@ -9091,9 +9091,9 @@ async fn test_completions_without_edit_ranges_after_edits_between_servers(
             "TypeScript",
             FakeLspAdapter {
                 name,
-                capabilities: lsp::ServerCapabilities {
-                    completion_provider: Some(lsp::CompletionOptions::default()),
-                    ..lsp::ServerCapabilities::default()
+                capabilities: language::lsp::ServerCapabilities {
+                    completion_provider: Some(language::lsp::CompletionOptions::default()),
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 ..FakeLspAdapter::default()
             },
@@ -9108,19 +9108,19 @@ async fn test_completions_without_edit_ranges_after_edits_between_servers(
     let fast_server = fast_servers.next().await.expect("start the fast server");
     let slow_server = slow_servers.next().await.expect("start the slow server");
     cx.executor().run_until_parked();
-    fast_server.set_request_handler::<lsp::request::Completion, _, _>(|_, _| async move {
-        Ok(Some(lsp::CompletionResponse::Array(vec![
-            lsp::CompletionItem {
+    fast_server.set_request_handler::<language::lsp::request::Completion, _, _>(|_, _| async move {
+        Ok(Some(language::lsp::CompletionResponse::Array(vec![
+            language::lsp::CompletionItem {
                 label: String::from("kept"),
-                text_edit: Some(lsp::CompletionTextEdit::Edit(lsp::TextEdit {
-                    range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 4)),
+                text_edit: Some(language::lsp::CompletionTextEdit::Edit(language::lsp::TextEdit {
+                    range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 4)),
                     new_text: String::from("kept"),
                 })),
-                ..lsp::CompletionItem::default()
+                ..language::lsp::CompletionItem::default()
             },
-            lsp::CompletionItem {
+            language::lsp::CompletionItem {
                 label: String::from("foobar"),
-                ..lsp::CompletionItem::default()
+                ..language::lsp::CompletionItem::default()
             },
         ])))
     });
@@ -9136,13 +9136,13 @@ async fn test_completions_without_edit_ranges_after_edits_between_servers(
         buffer.update(cx, |buffer, cx| buffer.set_text("keep foo bar", cx));
         let (respond_tx, respond_rx) = oneshot::channel();
         let mut respond_rx = Some(respond_rx);
-        slow_server.set_request_handler::<lsp::request::Completion, _, _>(move |_, _| {
+        slow_server.set_request_handler::<language::lsp::request::Completion, _, _>(move |_, _| {
             let respond_rx = respond_rx.take();
             async move {
                 if let Some(respond_rx) = respond_rx {
                     respond_rx.await?;
                 }
-                Ok(Some(lsp::CompletionResponse::Array(Vec::new())))
+                Ok(Some(language::lsp::CompletionResponse::Array(Vec::new())))
             }
         });
         let completions = project.update(cx, |project, cx| {
@@ -9190,8 +9190,8 @@ async fn test_completions_with_carriage_returns(cx: &mut gpui::TestAppContext) {
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "TypeScript",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                completion_provider: Some(lsp::CompletionOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                completion_provider: Some(language::lsp::CompletionOptions {
                     trigger_characters: Some(vec![":".to_string()]),
                     ..Default::default()
                 }),
@@ -9218,12 +9218,12 @@ async fn test_completions_with_carriage_returns(cx: &mut gpui::TestAppContext) {
     });
 
     fake_server
-        .set_request_handler::<lsp::request::Completion, _, _>(|_, _| async move {
-            Ok(Some(lsp::CompletionResponse::Array(vec![
-                lsp::CompletionItem {
+        .set_request_handler::<language::lsp::request::Completion, _, _>(|_, _| async move {
+            Ok(Some(language::lsp::CompletionResponse::Array(vec![
+                language::lsp::CompletionItem {
                     label: "fullyQualifiedName?".into(),
                     insert_text: Some("fully\rQualified\r\nName".into()),
-                    ..lsp::CompletionItem::default()
+                    ..language::lsp::CompletionItem::default()
                 },
             ])))
         })
@@ -9273,9 +9273,9 @@ async fn test_supports_range_formatting_ignores_unrelated_language_servers(
         "TypeScript",
         FakeLspAdapter {
             name: "typescript-fake-language-server",
-            capabilities: lsp::ServerCapabilities {
-                document_range_formatting_provider: Some(lsp::OneOf::Left(true)),
-                ..lsp::ServerCapabilities::default()
+            capabilities: language::lsp::ServerCapabilities {
+                document_range_formatting_provider: Some(language::lsp::OneOf::Left(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -9284,10 +9284,10 @@ async fn test_supports_range_formatting_ignores_unrelated_language_servers(
         "Rust",
         FakeLspAdapter {
             name: "rust-fake-language-server",
-            capabilities: lsp::ServerCapabilities {
-                document_formatting_provider: Some(lsp::OneOf::Left(true)),
-                document_range_formatting_provider: Some(lsp::OneOf::Left(false)),
-                ..lsp::ServerCapabilities::default()
+            capabilities: language::lsp::ServerCapabilities {
+                document_formatting_provider: Some(language::lsp::OneOf::Left(true)),
+                document_range_formatting_provider: Some(language::lsp::OneOf::Left(false)),
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -9341,9 +9341,9 @@ async fn test_range_formatting_prefers_range_capable_current_server(cx: &mut gpu
         "Rust",
         FakeLspAdapter {
             name: "full-format-server",
-            capabilities: lsp::ServerCapabilities {
-                document_formatting_provider: Some(lsp::OneOf::Left(true)),
-                ..lsp::ServerCapabilities::default()
+            capabilities: language::lsp::ServerCapabilities {
+                document_formatting_provider: Some(language::lsp::OneOf::Left(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -9352,9 +9352,9 @@ async fn test_range_formatting_prefers_range_capable_current_server(cx: &mut gpu
         "Rust",
         FakeLspAdapter {
             name: "range-format-server",
-            capabilities: lsp::ServerCapabilities {
-                document_range_formatting_provider: Some(lsp::OneOf::Left(true)),
-                ..lsp::ServerCapabilities::default()
+            capabilities: language::lsp::ServerCapabilities {
+                document_range_formatting_provider: Some(language::lsp::OneOf::Left(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -9372,7 +9372,7 @@ async fn test_range_formatting_prefers_range_capable_current_server(cx: &mut gpu
 
     let full_format_request_count = Arc::new(atomic::AtomicUsize::new(0));
     let _full_format_requests = full_format_server
-        .set_request_handler::<lsp::request::Formatting, _, _>({
+        .set_request_handler::<language::lsp::request::Formatting, _, _>({
             let full_format_request_count = full_format_request_count.clone();
             move |_, _| {
                 full_format_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -9381,7 +9381,7 @@ async fn test_range_formatting_prefers_range_capable_current_server(cx: &mut gpu
         });
     let range_format_request_count = Arc::new(atomic::AtomicUsize::new(0));
     let _range_format_requests = range_format_server
-        .set_request_handler::<lsp::request::RangeFormatting, _, _>({
+        .set_request_handler::<language::lsp::request::RangeFormatting, _, _>({
             let range_format_request_count = range_format_request_count.clone();
             move |_, _| {
                 range_format_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -9449,9 +9449,9 @@ async fn test_full_buffer_formatting_edit_preserves_unchanged_anchors(
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                document_formatting_provider: Some(lsp::OneOf::Left(true)),
-                ..lsp::ServerCapabilities::default()
+            capabilities: language::lsp::ServerCapabilities {
+                document_formatting_provider: Some(language::lsp::OneOf::Left(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -9466,13 +9466,13 @@ async fn test_full_buffer_formatting_edit_preserves_unchanged_anchors(
     let fake_server = fake_language_servers.next().await.unwrap();
     cx.executor().run_until_parked();
 
-    let _format_requests = fake_server.set_request_handler::<lsp::request::Formatting, _, _>({
+    let _format_requests = fake_server.set_request_handler::<language::lsp::request::Formatting, _, _>({
         let formatted_text = formatted_text.to_string();
         move |_, _| {
             let formatted_text = formatted_text.clone();
             async move {
-                Ok(Some(vec![lsp::TextEdit {
-                    range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(3, 0)),
+                Ok(Some(vec![language::lsp::TextEdit {
+                    range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(3, 0)),
                     new_text: formatted_text,
                 }]))
             }
@@ -9524,18 +9524,18 @@ async fn test_apply_code_actions_with_commands(cx: &mut gpui::TestAppContext) {
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "TypeScript",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                code_action_provider: Some(lsp::CodeActionProviderCapability::Options(
-                    lsp::CodeActionOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                code_action_provider: Some(language::lsp::CodeActionProviderCapability::Options(
+                    language::lsp::CodeActionOptions {
                         resolve_provider: Some(true),
-                        ..lsp::CodeActionOptions::default()
+                        ..language::lsp::CodeActionOptions::default()
                     },
                 )),
-                execute_command_provider: Some(lsp::ExecuteCommandOptions {
+                execute_command_provider: Some(language::lsp::ExecuteCommandOptions {
                     commands: vec!["_the/command".to_string()],
-                    ..lsp::ExecuteCommandOptions::default()
+                    ..language::lsp::ExecuteCommandOptions::default()
                 }),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -9556,18 +9556,18 @@ async fn test_apply_code_actions_with_commands(cx: &mut gpui::TestAppContext) {
         project.code_actions(&buffer, 0..0, None, cx)
     });
     fake_server
-        .set_request_handler::<lsp::request::CodeActionRequest, _, _>(|_, _| async move {
+        .set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(|_, _| async move {
             Ok(Some(vec![
-                lsp::CodeActionOrCommand::CodeAction(lsp::CodeAction {
+                language::lsp::CodeActionOrCommand::CodeAction(language::lsp::CodeAction {
                     title: "The code action".into(),
                     data: Some(serde_json::json!({
                         "command": "_the/command",
                     })),
-                    ..lsp::CodeAction::default()
+                    ..language::lsp::CodeAction::default()
                 }),
-                lsp::CodeActionOrCommand::CodeAction(lsp::CodeAction {
+                language::lsp::CodeActionOrCommand::CodeAction(language::lsp::CodeAction {
                     title: "two".into(),
-                    ..lsp::CodeAction::default()
+                    ..language::lsp::CodeAction::default()
                 }),
             ]))
         })
@@ -9581,10 +9581,10 @@ async fn test_apply_code_actions_with_commands(cx: &mut gpui::TestAppContext) {
 
     // Resolving the code action does not populate its edits. In absence of
     // edits, we must execute the given command.
-    fake_server.set_request_handler::<lsp::request::CodeActionResolveRequest, _, _>(
+    fake_server.set_request_handler::<language::lsp::request::CodeActionResolveRequest, _, _>(
         |mut action, _| async move {
             if action.data.is_some() {
-                action.command = Some(lsp::Command {
+                action.command = Some(language::lsp::Command {
                     title: "The command".into(),
                     command: "_the/command".into(),
                     arguments: Some(vec![json!("the-argument")]),
@@ -9597,24 +9597,24 @@ async fn test_apply_code_actions_with_commands(cx: &mut gpui::TestAppContext) {
     // While executing the command, the language server sends the editor
     // a `workspaceEdit` request.
     fake_server
-        .set_request_handler::<lsp::request::ExecuteCommand, _, _>({
+        .set_request_handler::<language::lsp::request::ExecuteCommand, _, _>({
             let fake = fake_server.clone();
             move |params, _| {
                 assert_eq!(params.command, "_the/command");
                 let fake = fake.clone();
                 async move {
                     fake.server
-                        .request::<lsp::request::ApplyWorkspaceEdit>(
-                            lsp::ApplyWorkspaceEditParams {
+                        .request::<language::lsp::request::ApplyWorkspaceEdit>(
+                            language::lsp::ApplyWorkspaceEditParams {
                                 label: None,
-                                edit: lsp::WorkspaceEdit {
+                                edit: language::lsp::WorkspaceEdit {
                                     changes: Some(
                                         [(
-                                            lsp::Uri::from_file_path(path!("/dir/a.ts")).unwrap(),
-                                            vec![lsp::TextEdit {
-                                                range: lsp::Range::new(
-                                                    lsp::Position::new(0, 0),
-                                                    lsp::Position::new(0, 0),
+                                            language::lsp::Uri::from_file_path(path!("/dir/a.ts")).unwrap(),
+                                            vec![language::lsp::TextEdit {
+                                                range: language::lsp::Range::new(
+                                                    language::lsp::Position::new(0, 0),
+                                                    language::lsp::Position::new(0, 0),
                                                 ),
                                                 new_text: "X".into(),
                                             }],
@@ -9622,7 +9622,7 @@ async fn test_apply_code_actions_with_commands(cx: &mut gpui::TestAppContext) {
                                         .into_iter()
                                         .collect(),
                                     ),
-                                    ..lsp::WorkspaceEdit::default()
+                                    ..language::lsp::WorkspaceEdit::default()
                                 },
                             },
                             DEFAULT_LSP_REQUEST_TIMEOUT,
@@ -9810,18 +9810,18 @@ async fn test_save_file_spawns_language_server(cx: &mut gpui::TestAppContext) {
         "Rust",
         FakeLspAdapter {
             name: "the-rust-language-server",
-            capabilities: lsp::ServerCapabilities {
-                completion_provider: Some(lsp::CompletionOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                completion_provider: Some(language::lsp::CompletionOptions {
                     trigger_characters: Some(vec![".".to_string(), "::".to_string()]),
-                    ..lsp::CompletionOptions::default()
+                    ..language::lsp::CompletionOptions::default()
                 }),
-                text_document_sync: Some(lsp::TextDocumentSyncCapability::Options(
-                    lsp::TextDocumentSyncOptions {
-                        save: Some(lsp::TextDocumentSyncSaveOptions::Supported(true)),
-                        ..lsp::TextDocumentSyncOptions::default()
+                text_document_sync: Some(language::lsp::TextDocumentSyncCapability::Options(
+                    language::lsp::TextDocumentSyncOptions {
+                        save: Some(language::lsp::TextDocumentSyncSaveOptions::Supported(true)),
+                        ..language::lsp::TextDocumentSyncOptions::default()
                     },
                 )),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -9856,11 +9856,11 @@ async fn test_save_file_spawns_language_server(cx: &mut gpui::TestAppContext) {
     let mut fake_rust_server = fake_rust_servers.next().await.unwrap();
     assert_eq!(
         fake_rust_server
-            .receive_notification::<lsp::notification::DidOpenTextDocument>()
+            .receive_notification::<language::lsp::notification::DidOpenTextDocument>()
             .await
             .text_document,
-        lsp::TextDocumentItem {
-            uri: lsp::Uri::from_file_path(path!("/dir/file.rs")).unwrap(),
+        language::lsp::TextDocumentItem {
+            uri: language::lsp::Uri::from_file_path(path!("/dir/file.rs")).unwrap(),
             version: 0,
             text: "".to_string(),
             language_id: "rust".to_string(),
@@ -10143,7 +10143,7 @@ async fn test_save_as_existing_file(cx: &mut gpui::TestAppContext) {
 
 #[gpui::test(retries = 5)]
 async fn test_rescan_and_remote_updates(cx: &mut gpui::TestAppContext) {
-    use worktree::WorktreeModelHandle as _;
+    use crate::worktree::WorktreeModelHandle as _;
 
     init_test(cx);
     cx.executor().allow_parking();
@@ -11207,83 +11207,83 @@ async fn test_grouped_diagnostics(cx: &mut gpui::TestAppContext) {
         .unwrap();
 
     let buffer_uri = Uri::from_file_path(path!("/dir/a.rs")).unwrap();
-    let error_1_related_information: Arc<[lsp::DiagnosticRelatedInformation]> =
-        Arc::from([lsp::DiagnosticRelatedInformation {
-            location: lsp::Location {
+    let error_1_related_information: Arc<[language::lsp::DiagnosticRelatedInformation]> =
+        Arc::from([language::lsp::DiagnosticRelatedInformation {
+            location: language::lsp::Location {
                 uri: buffer_uri.clone(),
-                range: lsp::Range::new(lsp::Position::new(1, 8), lsp::Position::new(1, 9)),
+                range: language::lsp::Range::new(language::lsp::Position::new(1, 8), language::lsp::Position::new(1, 9)),
             },
             message: "error 1 hint 1".to_string(),
         }]);
-    let error_2_related_information: Arc<[lsp::DiagnosticRelatedInformation]> = Arc::from([
-        lsp::DiagnosticRelatedInformation {
-            location: lsp::Location {
+    let error_2_related_information: Arc<[language::lsp::DiagnosticRelatedInformation]> = Arc::from([
+        language::lsp::DiagnosticRelatedInformation {
+            location: language::lsp::Location {
                 uri: buffer_uri.clone(),
-                range: lsp::Range::new(lsp::Position::new(1, 13), lsp::Position::new(1, 15)),
+                range: language::lsp::Range::new(language::lsp::Position::new(1, 13), language::lsp::Position::new(1, 15)),
             },
             message: "error 2 hint 1".to_string(),
         },
-        lsp::DiagnosticRelatedInformation {
-            location: lsp::Location {
+        language::lsp::DiagnosticRelatedInformation {
+            location: language::lsp::Location {
                 uri: buffer_uri.clone(),
-                range: lsp::Range::new(lsp::Position::new(1, 13), lsp::Position::new(1, 15)),
+                range: language::lsp::Range::new(language::lsp::Position::new(1, 13), language::lsp::Position::new(1, 15)),
             },
             message: "error 2 hint 2".to_string(),
         },
     ]);
-    let error_1_hint_related_information: Arc<[lsp::DiagnosticRelatedInformation]> =
-        Arc::from([lsp::DiagnosticRelatedInformation {
-            location: lsp::Location {
+    let error_1_hint_related_information: Arc<[language::lsp::DiagnosticRelatedInformation]> =
+        Arc::from([language::lsp::DiagnosticRelatedInformation {
+            location: language::lsp::Location {
                 uri: buffer_uri.clone(),
-                range: lsp::Range::new(lsp::Position::new(1, 8), lsp::Position::new(1, 9)),
+                range: language::lsp::Range::new(language::lsp::Position::new(1, 8), language::lsp::Position::new(1, 9)),
             },
             message: "original diagnostic".to_string(),
         }]);
-    let error_2_hint_related_information: Arc<[lsp::DiagnosticRelatedInformation]> =
-        Arc::from([lsp::DiagnosticRelatedInformation {
-            location: lsp::Location {
+    let error_2_hint_related_information: Arc<[language::lsp::DiagnosticRelatedInformation]> =
+        Arc::from([language::lsp::DiagnosticRelatedInformation {
+            location: language::lsp::Location {
                 uri: buffer_uri.clone(),
-                range: lsp::Range::new(lsp::Position::new(2, 8), lsp::Position::new(2, 17)),
+                range: language::lsp::Range::new(language::lsp::Position::new(2, 8), language::lsp::Position::new(2, 17)),
             },
             message: "original diagnostic".to_string(),
         }]);
-    let message = lsp::PublishDiagnosticsParams {
+    let message = language::lsp::PublishDiagnosticsParams {
         uri: buffer_uri,
         diagnostics: vec![
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(1, 8), lsp::Position::new(1, 9)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(1, 8), language::lsp::Position::new(1, 9)),
                 severity: Some(DiagnosticSeverity::WARNING),
-                message: lsp::DiagnosticMessage::from("error 1"),
+                message: language::lsp::DiagnosticMessage::from("error 1"),
                 related_information: Some(error_1_related_information.to_vec()),
-                ..lsp::Diagnostic::default()
+                ..language::lsp::Diagnostic::default()
             },
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(1, 8), lsp::Position::new(1, 9)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(1, 8), language::lsp::Position::new(1, 9)),
                 severity: Some(DiagnosticSeverity::HINT),
-                message: lsp::DiagnosticMessage::from("error 1 hint 1"),
+                message: language::lsp::DiagnosticMessage::from("error 1 hint 1"),
                 related_information: Some(error_1_hint_related_information.to_vec()),
-                ..lsp::Diagnostic::default()
+                ..language::lsp::Diagnostic::default()
             },
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(2, 8), lsp::Position::new(2, 17)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(2, 8), language::lsp::Position::new(2, 17)),
                 severity: Some(DiagnosticSeverity::ERROR),
-                message: lsp::DiagnosticMessage::from("error 2"),
+                message: language::lsp::DiagnosticMessage::from("error 2"),
                 related_information: Some(error_2_related_information.to_vec()),
-                ..lsp::Diagnostic::default()
+                ..language::lsp::Diagnostic::default()
             },
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(1, 13), lsp::Position::new(1, 15)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(1, 13), language::lsp::Position::new(1, 15)),
                 severity: Some(DiagnosticSeverity::HINT),
-                message: lsp::DiagnosticMessage::from("error 2 hint 1"),
+                message: language::lsp::DiagnosticMessage::from("error 2 hint 1"),
                 related_information: Some(error_2_hint_related_information.to_vec()),
-                ..lsp::Diagnostic::default()
+                ..language::lsp::Diagnostic::default()
             },
-            lsp::Diagnostic {
-                range: lsp::Range::new(lsp::Position::new(1, 13), lsp::Position::new(1, 15)),
+            language::lsp::Diagnostic {
+                range: language::lsp::Range::new(language::lsp::Position::new(1, 13), language::lsp::Position::new(1, 15)),
                 severity: Some(DiagnosticSeverity::HINT),
-                message: lsp::DiagnosticMessage::from("error 2 hint 2"),
+                message: language::lsp::DiagnosticMessage::from("error 2 hint 2"),
                 related_information: Some(error_2_hint_related_information.to_vec()),
-                ..lsp::Diagnostic::default()
+                ..language::lsp::Diagnostic::default()
             },
         ],
         version: None,
@@ -11479,21 +11479,21 @@ async fn test_lsp_rename_notifications(cx: &mut gpui::TestAppContext) {
 
     let language_registry = project.read_with(cx, |project, _| project.languages().clone());
     language_registry.add(rust_lang());
-    let watched_paths = lsp::FileOperationRegistrationOptions {
+    let watched_paths = language::lsp::FileOperationRegistrationOptions {
         filters: vec![
             FileOperationFilter {
                 scheme: Some("file".to_owned()),
-                pattern: lsp::FileOperationPattern {
+                pattern: language::lsp::FileOperationPattern {
                     glob: "**/*.rs".to_owned(),
-                    matches: Some(lsp::FileOperationPatternKind::File),
+                    matches: Some(language::lsp::FileOperationPatternKind::File),
                     options: None,
                 },
             },
             FileOperationFilter {
                 scheme: Some("file".to_owned()),
-                pattern: lsp::FileOperationPattern {
+                pattern: language::lsp::FileOperationPattern {
                     glob: "**/**".to_owned(),
-                    matches: Some(lsp::FileOperationPatternKind::Folder),
+                    matches: Some(language::lsp::FileOperationPatternKind::Folder),
                     options: None,
                 },
             },
@@ -11502,16 +11502,16 @@ async fn test_lsp_rename_notifications(cx: &mut gpui::TestAppContext) {
     let mut fake_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                workspace: Some(lsp::WorkspaceServerCapabilities {
+            capabilities: language::lsp::ServerCapabilities {
+                workspace: Some(language::lsp::WorkspaceServerCapabilities {
                     workspace_folders: None,
-                    file_operations: Some(lsp::WorkspaceFileOperationsServerCapabilities {
+                    file_operations: Some(language::lsp::WorkspaceFileOperationsServerCapabilities {
                         did_rename: Some(watched_paths.clone()),
                         will_rename: Some(watched_paths),
-                        ..lsp::WorkspaceFileOperationsServerCapabilities::default()
+                        ..language::lsp::WorkspaceFileOperationsServerCapabilities::default()
                     }),
                 }),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -11538,24 +11538,24 @@ async fn test_lsp_rename_notifications(cx: &mut gpui::TestAppContext) {
             cx,
         )
     });
-    let expected_edit = lsp::WorkspaceEdit {
+    let expected_edit = language::lsp::WorkspaceEdit {
         changes: None,
         document_changes: Some(DocumentChanges::Edits({
             vec![TextDocumentEdit {
-                edits: vec![lsp::Edit::Plain(lsp::TextEdit {
-                    range: lsp::Range {
-                        start: lsp::Position {
+                edits: vec![language::lsp::Edit::Plain(language::lsp::TextEdit {
+                    range: language::lsp::Range {
+                        start: language::lsp::Position {
                             line: 0,
                             character: 1,
                         },
-                        end: lsp::Position {
+                        end: language::lsp::Position {
                             line: 0,
                             character: 3,
                         },
                     },
                     new_text: "This is not a drill".to_owned(),
                 })],
-                text_document: lsp::OptionalVersionedTextDocumentIdentifier {
+                text_document: language::lsp::OptionalVersionedTextDocumentIdentifier {
                     uri: Uri::from_str(uri!("file:///dir/two/two.rs")).unwrap(),
                     version: Some(1337),
                 },
@@ -11615,7 +11615,7 @@ async fn test_dynamic_call_hierarchy_followups_use_prepared_server(cx: &mut gpui
     let mut fake_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities::default(),
+            capabilities: language::lsp::ServerCapabilities::default(),
             ..FakeLspAdapter::default()
         },
     );
@@ -11630,9 +11630,9 @@ async fn test_dynamic_call_hierarchy_followups_use_prepared_server(cx: &mut gpui
     cx.executor().run_until_parked();
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "file-call-hierarchy".to_string(),
                     method: "textDocument/prepareCallHierarchy".to_string(),
                     register_options: Some(json!({
@@ -11647,18 +11647,18 @@ async fn test_dynamic_call_hierarchy_followups_use_prepared_server(cx: &mut gpui
         .unwrap();
     cx.executor().run_until_parked();
 
-    let item = lsp::CallHierarchyItem {
+    let item = language::lsp::CallHierarchyItem {
         name: "one".to_string(),
-        kind: lsp::SymbolKind::FUNCTION,
+        kind: language::lsp::SymbolKind::FUNCTION,
         tags: None,
         detail: None,
         uri: Uri::from_file_path(path!("/dir/one.rs")).unwrap(),
-        range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 11)),
-        selection_range: lsp::Range::new(lsp::Position::new(0, 3), lsp::Position::new(0, 6)),
+        range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 11)),
+        selection_range: language::lsp::Range::new(language::lsp::Position::new(0, 3), language::lsp::Position::new(0, 6)),
         data: None,
     };
     let _prepare_requests = fake_server
-        .set_request_handler::<lsp::request::CallHierarchyPrepare, _, _>({
+        .set_request_handler::<language::lsp::request::CallHierarchyPrepare, _, _>({
             let item = item.clone();
             move |_, _| {
                 let item = item.clone();
@@ -11667,7 +11667,7 @@ async fn test_dynamic_call_hierarchy_followups_use_prepared_server(cx: &mut gpui
         });
     let incoming_request_count = Arc::new(atomic::AtomicUsize::new(0));
     let _incoming_requests = fake_server
-        .set_request_handler::<lsp::request::CallHierarchyIncomingCalls, _, _>({
+        .set_request_handler::<language::lsp::request::CallHierarchyIncomingCalls, _, _>({
             let incoming_request_count = incoming_request_count.clone();
             move |_, _| {
                 incoming_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -11676,7 +11676,7 @@ async fn test_dynamic_call_hierarchy_followups_use_prepared_server(cx: &mut gpui
         });
     let outgoing_request_count = Arc::new(atomic::AtomicUsize::new(0));
     let _outgoing_requests = fake_server
-        .set_request_handler::<lsp::request::CallHierarchyOutgoingCalls, _, _>({
+        .set_request_handler::<language::lsp::request::CallHierarchyOutgoingCalls, _, _>({
             let outgoing_request_count = outgoing_request_count.clone();
             move |_, _| {
                 outgoing_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -11728,7 +11728,7 @@ async fn test_dynamic_rename_registration_routes_prepare_rename(cx: &mut gpui::T
     let mut fake_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities::default(),
+            capabilities: language::lsp::ServerCapabilities::default(),
             ..FakeLspAdapter::default()
         },
     );
@@ -11744,10 +11744,10 @@ async fn test_dynamic_rename_registration_routes_prepare_rename(cx: &mut gpui::T
     cx.executor().run_until_parked();
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
                 registrations: vec![
-                    lsp::Registration {
+                    language::lsp::Registration {
                         id: "file-rename".to_string(),
                         method: "textDocument/rename".to_string(),
                         register_options: Some(json!({
@@ -11755,7 +11755,7 @@ async fn test_dynamic_rename_registration_routes_prepare_rename(cx: &mut gpui::T
                             "prepareProvider": true,
                         })),
                     },
-                    lsp::Registration {
+                    language::lsp::Registration {
                         id: "untitled-rename".to_string(),
                         method: "textDocument/rename".to_string(),
                         register_options: Some(json!({
@@ -11773,10 +11773,10 @@ async fn test_dynamic_rename_registration_routes_prepare_rename(cx: &mut gpui::T
     cx.executor().run_until_parked();
 
     let _prepare_rename_requests = fake_server
-        .set_request_handler::<lsp::request::PrepareRenameRequest, _, _>(|_, _| async move {
-            Ok(Some(lsp::PrepareRenameResponse::Range(lsp::Range::new(
-                lsp::Position::new(0, 6),
-                lsp::Position::new(0, 9),
+        .set_request_handler::<language::lsp::request::PrepareRenameRequest, _, _>(|_, _| async move {
+            Ok(Some(language::lsp::PrepareRenameResponse::Range(language::lsp::Range::new(
+                language::lsp::Position::new(0, 6),
+                language::lsp::Position::new(0, 9),
             ))))
         });
 
@@ -11814,7 +11814,7 @@ async fn test_dynamic_rename_registration_without_prepare_provider_skips_prepare
     let mut fake_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities::default(),
+            capabilities: language::lsp::ServerCapabilities::default(),
             ..FakeLspAdapter::default()
         },
     );
@@ -11830,10 +11830,10 @@ async fn test_dynamic_rename_registration_without_prepare_provider_skips_prepare
     cx.executor().run_until_parked();
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
                 registrations: vec![
-                    lsp::Registration {
+                    language::lsp::Registration {
                         id: "file-rename".to_string(),
                         method: "textDocument/rename".to_string(),
                         register_options: Some(json!({
@@ -11841,7 +11841,7 @@ async fn test_dynamic_rename_registration_without_prepare_provider_skips_prepare
                             "prepareProvider": false,
                         })),
                     },
-                    lsp::Registration {
+                    language::lsp::Registration {
                         id: "untitled-rename".to_string(),
                         method: "textDocument/rename".to_string(),
                         register_options: Some(json!({
@@ -11860,14 +11860,14 @@ async fn test_dynamic_rename_registration_without_prepare_provider_skips_prepare
 
     let prepare_rename_request_count = Arc::new(atomic::AtomicUsize::new(0));
     let _prepare_rename_requests = fake_server
-        .set_request_handler::<lsp::request::PrepareRenameRequest, _, _>({
+        .set_request_handler::<language::lsp::request::PrepareRenameRequest, _, _>({
             let prepare_rename_request_count = prepare_rename_request_count.clone();
             move |_, _| {
                 prepare_rename_request_count.fetch_add(1, atomic::Ordering::SeqCst);
                 async move {
-                    Ok(Some(lsp::PrepareRenameResponse::Range(lsp::Range::new(
-                        lsp::Position::new(0, 6),
-                        lsp::Position::new(0, 9),
+                    Ok(Some(language::lsp::PrepareRenameResponse::Range(language::lsp::Range::new(
+                        language::lsp::Position::new(0, 6),
+                        language::lsp::Position::new(0, 9),
                     ))))
                 }
             }
@@ -11910,12 +11910,12 @@ async fn test_prepare_rename_prefers_server_with_prepare_support(cx: &mut gpui::
         "Rust",
         FakeLspAdapter {
             name: "unprepared-rename-server",
-            capabilities: lsp::ServerCapabilities {
-                rename_provider: Some(lsp::OneOf::Right(lsp::RenameOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                rename_provider: Some(language::lsp::OneOf::Right(language::lsp::RenameOptions {
                     prepare_provider: Some(false),
-                    work_done_progress_options: lsp::WorkDoneProgressOptions::default(),
+                    work_done_progress_options: language::lsp::WorkDoneProgressOptions::default(),
                 })),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -11924,12 +11924,12 @@ async fn test_prepare_rename_prefers_server_with_prepare_support(cx: &mut gpui::
         "Rust",
         FakeLspAdapter {
             name: "prepared-rename-server",
-            capabilities: lsp::ServerCapabilities {
-                rename_provider: Some(lsp::OneOf::Right(lsp::RenameOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                rename_provider: Some(language::lsp::OneOf::Right(language::lsp::RenameOptions {
                     prepare_provider: Some(true),
-                    work_done_progress_options: lsp::WorkDoneProgressOptions::default(),
+                    work_done_progress_options: language::lsp::WorkDoneProgressOptions::default(),
                 })),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -11947,7 +11947,7 @@ async fn test_prepare_rename_prefers_server_with_prepare_support(cx: &mut gpui::
 
     let unprepared_request_count = Arc::new(atomic::AtomicUsize::new(0));
     let _unprepared_requests = unprepared_server
-        .set_request_handler::<lsp::request::PrepareRenameRequest, _, _>({
+        .set_request_handler::<language::lsp::request::PrepareRenameRequest, _, _>({
             let unprepared_request_count = unprepared_request_count.clone();
             move |_, _| {
                 unprepared_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -11955,15 +11955,15 @@ async fn test_prepare_rename_prefers_server_with_prepare_support(cx: &mut gpui::
             }
         });
     let _prepared_requests = prepared_server
-        .set_request_handler::<lsp::request::PrepareRenameRequest, _, _>(|_, _| async move {
-            Ok(Some(lsp::PrepareRenameResponse::Range(lsp::Range::new(
-                lsp::Position::new(0, 6),
-                lsp::Position::new(0, 9),
+        .set_request_handler::<language::lsp::request::PrepareRenameRequest, _, _>(|_, _| async move {
+            Ok(Some(language::lsp::PrepareRenameResponse::Range(language::lsp::Range::new(
+                language::lsp::Position::new(0, 6),
+                language::lsp::Position::new(0, 9),
             ))))
         });
     let unprepared_rename_request_count = Arc::new(atomic::AtomicUsize::new(0));
     let _unprepared_rename_requests = unprepared_server
-        .set_request_handler::<lsp::request::Rename, _, _>({
+        .set_request_handler::<language::lsp::request::Rename, _, _>({
             let unprepared_rename_request_count = unprepared_rename_request_count.clone();
             move |_, _| {
                 unprepared_rename_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -11972,7 +11972,7 @@ async fn test_prepare_rename_prefers_server_with_prepare_support(cx: &mut gpui::
         });
     let prepared_rename_request_count = Arc::new(atomic::AtomicUsize::new(0));
     let _prepared_rename_requests = prepared_server
-        .set_request_handler::<lsp::request::Rename, _, _>({
+        .set_request_handler::<language::lsp::request::Rename, _, _>({
             let prepared_rename_request_count = prepared_rename_request_count.clone();
             move |_, _| {
                 prepared_rename_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -12038,9 +12038,9 @@ async fn test_perform_rename_falls_back_when_prepared_server_is_gone(
     let mut fake_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                rename_provider: Some(lsp::OneOf::Left(true)),
-                ..lsp::ServerCapabilities::default()
+            capabilities: language::lsp::ServerCapabilities {
+                rename_provider: Some(language::lsp::OneOf::Left(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -12056,25 +12056,25 @@ async fn test_perform_rename_falls_back_when_prepared_server_is_gone(
     cx.executor().run_until_parked();
 
     let rename_request_count = Arc::new(atomic::AtomicUsize::new(0));
-    let _rename_requests = fake_server.set_request_handler::<lsp::request::Rename, _, _>({
+    let _rename_requests = fake_server.set_request_handler::<language::lsp::request::Rename, _, _>({
         let rename_request_count = rename_request_count.clone();
         move |params, _| {
             rename_request_count.fetch_add(1, atomic::Ordering::SeqCst);
             async move {
                 assert_eq!(params.new_name, "TWO");
-                Ok(Some(lsp::WorkspaceEdit {
+                Ok(Some(language::lsp::WorkspaceEdit {
                     changes: Some(
                         [(
-                            lsp::Uri::from_file_path(path!("/dir/one.rs")).unwrap(),
-                            vec![lsp::TextEdit::new(
-                                lsp::Range::new(lsp::Position::new(0, 6), lsp::Position::new(0, 9)),
+                            language::lsp::Uri::from_file_path(path!("/dir/one.rs")).unwrap(),
+                            vec![language::lsp::TextEdit::new(
+                                language::lsp::Range::new(language::lsp::Position::new(0, 6), language::lsp::Position::new(0, 9)),
                                 "TWO".to_string(),
                             )],
                         )]
                         .into_iter()
                         .collect(),
                     ),
-                    ..lsp::WorkspaceEdit::default()
+                    ..language::lsp::WorkspaceEdit::default()
                 }))
             }
         }
@@ -12132,7 +12132,7 @@ async fn test_perform_rename_falls_back_when_server_unregisters_rename(
         "Rust",
         FakeLspAdapter {
             name: "dynamic-rename-server",
-            capabilities: lsp::ServerCapabilities::default(),
+            capabilities: language::lsp::ServerCapabilities::default(),
             ..FakeLspAdapter::default()
         },
     );
@@ -12140,9 +12140,9 @@ async fn test_perform_rename_falls_back_when_server_unregisters_rename(
         "Rust",
         FakeLspAdapter {
             name: "static-rename-server",
-            capabilities: lsp::ServerCapabilities {
-                rename_provider: Some(lsp::OneOf::Left(true)),
-                ..lsp::ServerCapabilities::default()
+            capabilities: language::lsp::ServerCapabilities {
+                rename_provider: Some(language::lsp::OneOf::Left(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -12159,9 +12159,9 @@ async fn test_perform_rename_falls_back_when_server_unregisters_rename(
     cx.executor().run_until_parked();
 
     dynamic_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "file-rename".to_string(),
                     method: "textDocument/rename".to_string(),
                     register_options: Some(json!({
@@ -12179,7 +12179,7 @@ async fn test_perform_rename_falls_back_when_server_unregisters_rename(
 
     let dynamic_rename_request_count = Arc::new(atomic::AtomicUsize::new(0));
     let _dynamic_rename_requests = dynamic_server
-        .set_request_handler::<lsp::request::Rename, _, _>({
+        .set_request_handler::<language::lsp::request::Rename, _, _>({
             let dynamic_rename_request_count = dynamic_rename_request_count.clone();
             move |_, _| {
                 dynamic_rename_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -12188,7 +12188,7 @@ async fn test_perform_rename_falls_back_when_server_unregisters_rename(
         });
     let static_rename_request_count = Arc::new(atomic::AtomicUsize::new(0));
     let _static_rename_requests =
-        static_server.set_request_handler::<lsp::request::Rename, _, _>({
+        static_server.set_request_handler::<language::lsp::request::Rename, _, _>({
             let static_rename_request_count = static_rename_request_count.clone();
             move |params, _| {
                 static_rename_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -12200,9 +12200,9 @@ async fn test_perform_rename_falls_back_when_server_unregisters_rename(
         });
 
     dynamic_server
-        .request::<lsp::request::UnregisterCapability>(
-            lsp::UnregistrationParams {
-                unregisterations: vec![lsp::Unregistration {
+        .request::<language::lsp::request::UnregisterCapability>(
+            language::lsp::UnregistrationParams {
+                unregisterations: vec![language::lsp::Unregistration {
                     id: "file-rename".to_string(),
                     method: "textDocument/rename".to_string(),
                 }],
@@ -12265,7 +12265,7 @@ async fn test_dynamic_formatting_registrations_honor_document_selectors(
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities::default(),
+            capabilities: language::lsp::ServerCapabilities::default(),
             ..FakeLspAdapter::default()
         },
     );
@@ -12280,7 +12280,7 @@ async fn test_dynamic_formatting_registrations_honor_document_selectors(
     cx.executor().run_until_parked();
 
     let format_request_count = Arc::new(atomic::AtomicUsize::new(0));
-    let _format_requests = fake_server.set_request_handler::<lsp::request::Formatting, _, _>({
+    let _format_requests = fake_server.set_request_handler::<language::lsp::request::Formatting, _, _>({
         let format_request_count = format_request_count.clone();
         move |_, _| {
             format_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -12300,9 +12300,9 @@ async fn test_dynamic_formatting_registrations_honor_document_selectors(
     };
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "untitled-formatting".to_string(),
                     method: "textDocument/formatting".to_string(),
                     register_options: Some(json!({
@@ -12325,9 +12325,9 @@ async fn test_dynamic_formatting_registrations_honor_document_selectors(
     );
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "file-formatting".to_string(),
                     method: "textDocument/formatting".to_string(),
                     register_options: Some(json!({
@@ -12375,7 +12375,7 @@ async fn test_dynamic_formatting_registration_with_pattern_only_selector(
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities::default(),
+            capabilities: language::lsp::ServerCapabilities::default(),
             ..FakeLspAdapter::default()
         },
     );
@@ -12390,7 +12390,7 @@ async fn test_dynamic_formatting_registration_with_pattern_only_selector(
     cx.executor().run_until_parked();
 
     let format_request_count = Arc::new(atomic::AtomicUsize::new(0));
-    let _format_requests = fake_server.set_request_handler::<lsp::request::Formatting, _, _>({
+    let _format_requests = fake_server.set_request_handler::<language::lsp::request::Formatting, _, _>({
         let format_request_count = format_request_count.clone();
         move |_, _| {
             format_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -12400,9 +12400,9 @@ async fn test_dynamic_formatting_registration_with_pattern_only_selector(
 
     let register_formatting = async |id: &str, pattern: &str| {
         fake_server
-            .request::<lsp::request::RegisterCapability>(
-                lsp::RegistrationParams {
-                    registrations: vec![lsp::Registration {
+            .request::<language::lsp::request::RegisterCapability>(
+                language::lsp::RegistrationParams {
+                    registrations: vec![language::lsp::Registration {
                         id: id.to_string(),
                         method: "textDocument/formatting".to_string(),
                         register_options: Some(json!({
@@ -12475,7 +12475,7 @@ async fn test_dynamic_formatting_registration_with_empty_selector_matches_nothin
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities::default(),
+            capabilities: language::lsp::ServerCapabilities::default(),
             ..FakeLspAdapter::default()
         },
     );
@@ -12490,7 +12490,7 @@ async fn test_dynamic_formatting_registration_with_empty_selector_matches_nothin
     cx.executor().run_until_parked();
 
     let format_request_count = Arc::new(atomic::AtomicUsize::new(0));
-    let _format_requests = fake_server.set_request_handler::<lsp::request::Formatting, _, _>({
+    let _format_requests = fake_server.set_request_handler::<language::lsp::request::Formatting, _, _>({
         let format_request_count = format_request_count.clone();
         move |_, _| {
             format_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -12499,9 +12499,9 @@ async fn test_dynamic_formatting_registration_with_empty_selector_matches_nothin
     });
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "empty-selector-formatting".to_string(),
                     method: "textDocument/formatting".to_string(),
                     register_options: Some(json!({
@@ -12560,7 +12560,7 @@ async fn test_dynamic_formatting_registration_honors_language_selector(
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities::default(),
+            capabilities: language::lsp::ServerCapabilities::default(),
             ..FakeLspAdapter::default()
         },
     );
@@ -12575,7 +12575,7 @@ async fn test_dynamic_formatting_registration_honors_language_selector(
     cx.executor().run_until_parked();
 
     let format_request_count = Arc::new(atomic::AtomicUsize::new(0));
-    let _format_requests = fake_server.set_request_handler::<lsp::request::Formatting, _, _>({
+    let _format_requests = fake_server.set_request_handler::<language::lsp::request::Formatting, _, _>({
         let format_request_count = format_request_count.clone();
         move |_, _| {
             format_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -12595,9 +12595,9 @@ async fn test_dynamic_formatting_registration_honors_language_selector(
     };
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "plaintext-formatting".to_string(),
                     method: "textDocument/formatting".to_string(),
                     register_options: Some(json!({
@@ -12620,9 +12620,9 @@ async fn test_dynamic_formatting_registration_honors_language_selector(
     );
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "rust-formatting".to_string(),
                     method: "textDocument/formatting".to_string(),
                     register_options: Some(json!({
@@ -12670,7 +12670,7 @@ async fn test_dynamic_range_formatting_registrations_honor_document_selectors(
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities::default(),
+            capabilities: language::lsp::ServerCapabilities::default(),
             ..FakeLspAdapter::default()
         },
     );
@@ -12686,7 +12686,7 @@ async fn test_dynamic_range_formatting_registrations_honor_document_selectors(
 
     let range_format_request_count = Arc::new(atomic::AtomicUsize::new(0));
     let _range_format_requests = fake_server
-        .set_request_handler::<lsp::request::RangeFormatting, _, _>({
+        .set_request_handler::<language::lsp::request::RangeFormatting, _, _>({
             let range_format_request_count = range_format_request_count.clone();
             move |_, _| {
                 range_format_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -12713,9 +12713,9 @@ async fn test_dynamic_range_formatting_registrations_honor_document_selectors(
     };
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "untitled-range-formatting".to_string(),
                     method: "textDocument/rangeFormatting".to_string(),
                     register_options: Some(json!({
@@ -12738,9 +12738,9 @@ async fn test_dynamic_range_formatting_registrations_honor_document_selectors(
     );
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "file-range-formatting".to_string(),
                     method: "textDocument/rangeFormatting".to_string(),
                     register_options: Some(json!({
@@ -12784,7 +12784,7 @@ async fn test_dynamic_on_type_formatting_registration_routes_matching_trigger(
     let mut fake_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities::default(),
+            capabilities: language::lsp::ServerCapabilities::default(),
             ..Default::default()
         },
     );
@@ -12800,10 +12800,10 @@ async fn test_dynamic_on_type_formatting_registration_routes_matching_trigger(
     cx.executor().run_until_parked();
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
                 registrations: vec![
-                    lsp::Registration {
+                    language::lsp::Registration {
                         id: "file-on-type-formatting".to_string(),
                         method: "textDocument/onTypeFormatting".to_string(),
                         register_options: Some(json!({
@@ -12811,7 +12811,7 @@ async fn test_dynamic_on_type_formatting_registration_routes_matching_trigger(
                             "firstTriggerCharacter": ";",
                         })),
                     },
-                    lsp::Registration {
+                    language::lsp::Registration {
                         id: "untitled-on-type-formatting".to_string(),
                         method: "textDocument/onTypeFormatting".to_string(),
                         register_options: Some(json!({
@@ -12830,7 +12830,7 @@ async fn test_dynamic_on_type_formatting_registration_routes_matching_trigger(
 
     let on_type_format_request_count = Arc::new(atomic::AtomicUsize::new(0));
     let _on_type_format_requests = fake_server
-        .set_request_handler::<lsp::request::OnTypeFormatting, _, _>({
+        .set_request_handler::<language::lsp::request::OnTypeFormatting, _, _>({
             let on_type_format_request_count = on_type_format_request_count.clone();
             move |params, _| {
                 on_type_format_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -12875,8 +12875,8 @@ async fn test_rename(cx: &mut gpui::TestAppContext) {
     let mut fake_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                rename_provider: Some(lsp::OneOf::Right(lsp::RenameOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                rename_provider: Some(language::lsp::OneOf::Right(language::lsp::RenameOptions {
                     prepare_provider: Some(true),
                     work_done_progress_options: Default::default(),
                 })),
@@ -12900,15 +12900,15 @@ async fn test_rename(cx: &mut gpui::TestAppContext) {
         project.prepare_rename(buffer.clone(), 7, cx)
     });
     fake_server
-        .set_request_handler::<lsp::request::PrepareRenameRequest, _, _>(|params, _| async move {
+        .set_request_handler::<language::lsp::request::PrepareRenameRequest, _, _>(|params, _| async move {
             assert_eq!(
                 params.text_document.uri.as_str(),
                 uri!("file:///dir/one.rs")
             );
-            assert_eq!(params.position, lsp::Position::new(0, 7));
-            Ok(Some(lsp::PrepareRenameResponse::Range(lsp::Range::new(
-                lsp::Position::new(0, 6),
-                lsp::Position::new(0, 9),
+            assert_eq!(params.position, language::lsp::Position::new(0, 7));
+            Ok(Some(language::lsp::PrepareRenameResponse::Range(language::lsp::Range::new(
+                language::lsp::Position::new(0, 6),
+                language::lsp::Position::new(0, 9),
             ))))
         })
         .next()
@@ -12935,40 +12935,40 @@ async fn test_rename(cx: &mut gpui::TestAppContext) {
         )
     });
     fake_server
-        .set_request_handler::<lsp::request::Rename, _, _>(|params, _| async move {
+        .set_request_handler::<language::lsp::request::Rename, _, _>(|params, _| async move {
             assert_eq!(
                 params.text_document_position.text_document.uri.as_str(),
                 uri!("file:///dir/one.rs")
             );
             assert_eq!(
                 params.text_document_position.position,
-                lsp::Position::new(0, 7)
+                language::lsp::Position::new(0, 7)
             );
             assert_eq!(params.new_name, "THREE");
-            Ok(Some(lsp::WorkspaceEdit {
+            Ok(Some(language::lsp::WorkspaceEdit {
                 changes: Some(
                     [
                         (
-                            lsp::Uri::from_file_path(path!("/dir/one.rs")).unwrap(),
-                            vec![lsp::TextEdit::new(
-                                lsp::Range::new(lsp::Position::new(0, 6), lsp::Position::new(0, 9)),
+                            language::lsp::Uri::from_file_path(path!("/dir/one.rs")).unwrap(),
+                            vec![language::lsp::TextEdit::new(
+                                language::lsp::Range::new(language::lsp::Position::new(0, 6), language::lsp::Position::new(0, 9)),
                                 "THREE".to_string(),
                             )],
                         ),
                         (
-                            lsp::Uri::from_file_path(path!("/dir/two.rs")).unwrap(),
+                            language::lsp::Uri::from_file_path(path!("/dir/two.rs")).unwrap(),
                             vec![
-                                lsp::TextEdit::new(
-                                    lsp::Range::new(
-                                        lsp::Position::new(0, 24),
-                                        lsp::Position::new(0, 27),
+                                language::lsp::TextEdit::new(
+                                    language::lsp::Range::new(
+                                        language::lsp::Position::new(0, 24),
+                                        language::lsp::Position::new(0, 27),
                                     ),
                                     "THREE".to_string(),
                                 ),
-                                lsp::TextEdit::new(
-                                    lsp::Range::new(
-                                        lsp::Position::new(0, 35),
-                                        lsp::Position::new(0, 38),
+                                language::lsp::TextEdit::new(
+                                    language::lsp::Range::new(
+                                        language::lsp::Position::new(0, 35),
+                                        language::lsp::Position::new(0, 38),
                                     ),
                                     "THREE".to_string(),
                                 ),
@@ -13028,8 +13028,8 @@ async fn test_rename_that_also_renames_file(cx: &mut gpui::TestAppContext) {
     let mut fake_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                rename_provider: Some(lsp::OneOf::Right(lsp::RenameOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                rename_provider: Some(language::lsp::OneOf::Right(language::lsp::RenameOptions {
                     prepare_provider: Some(true),
                     work_done_progress_options: Default::default(),
                 })),
@@ -13053,21 +13053,21 @@ async fn test_rename_that_also_renames_file(cx: &mut gpui::TestAppContext) {
         project.perform_rename(buffer.clone(), 7, "THREE".to_string(), None, cx)
     });
     fake_server
-        .set_request_handler::<lsp::request::Rename, _, _>(|_params, _| async move {
-            Ok(Some(lsp::WorkspaceEdit {
+        .set_request_handler::<language::lsp::request::Rename, _, _>(|_params, _| async move {
+            Ok(Some(language::lsp::WorkspaceEdit {
                 changes: None,
                 document_changes: Some(DocumentChanges::Operations(vec![
-                    lsp::DocumentChangeOperation::Edit(lsp::TextDocumentEdit {
-                        text_document: lsp::OptionalVersionedTextDocumentIdentifier {
+                    language::lsp::DocumentChangeOperation::Edit(language::lsp::TextDocumentEdit {
+                        text_document: language::lsp::OptionalVersionedTextDocumentIdentifier {
                             uri: Uri::from_file_path(path!("/dir/one.rs")).unwrap(),
                             version: None,
                         },
-                        edits: vec![lsp::Edit::Plain(lsp::TextEdit::new(
-                            lsp::Range::new(lsp::Position::new(0, 6), lsp::Position::new(0, 9)),
+                        edits: vec![language::lsp::Edit::Plain(language::lsp::TextEdit::new(
+                            language::lsp::Range::new(language::lsp::Position::new(0, 6), language::lsp::Position::new(0, 9)),
                             "THREE".to_string(),
                         ))],
                     }),
-                    lsp::DocumentChangeOperation::Op(lsp::ResourceOp::Rename(lsp::RenameFile {
+                    language::lsp::DocumentChangeOperation::Op(language::lsp::ResourceOp::Rename(language::lsp::RenameFile {
                         old_uri: Uri::from_file_path(path!("/dir/one.rs")).unwrap(),
                         new_uri: Uri::from_file_path(path!("/dir/three.rs")).unwrap(),
                         options: None,
@@ -14324,9 +14324,9 @@ async fn test_multiple_language_server_hovers(cx: &mut gpui::TestAppContext) {
             "tsx",
             FakeLspAdapter {
                 name: language_server_names[0],
-                capabilities: lsp::ServerCapabilities {
-                    hover_provider: Some(lsp::HoverProviderCapability::Simple(true)),
-                    ..lsp::ServerCapabilities::default()
+                capabilities: language::lsp::ServerCapabilities {
+                    hover_provider: Some(language::lsp::HoverProviderCapability::Simple(true)),
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 ..FakeLspAdapter::default()
             },
@@ -14335,9 +14335,9 @@ async fn test_multiple_language_server_hovers(cx: &mut gpui::TestAppContext) {
             "tsx",
             FakeLspAdapter {
                 name: language_server_names[1],
-                capabilities: lsp::ServerCapabilities {
-                    hover_provider: Some(lsp::HoverProviderCapability::Simple(true)),
-                    ..lsp::ServerCapabilities::default()
+                capabilities: language::lsp::ServerCapabilities {
+                    hover_provider: Some(language::lsp::HoverProviderCapability::Simple(true)),
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 ..FakeLspAdapter::default()
             },
@@ -14346,9 +14346,9 @@ async fn test_multiple_language_server_hovers(cx: &mut gpui::TestAppContext) {
             "tsx",
             FakeLspAdapter {
                 name: language_server_names[2],
-                capabilities: lsp::ServerCapabilities {
-                    hover_provider: Some(lsp::HoverProviderCapability::Simple(true)),
-                    ..lsp::ServerCapabilities::default()
+                capabilities: language::lsp::ServerCapabilities {
+                    hover_provider: Some(language::lsp::HoverProviderCapability::Simple(true)),
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 ..FakeLspAdapter::default()
             },
@@ -14357,9 +14357,9 @@ async fn test_multiple_language_server_hovers(cx: &mut gpui::TestAppContext) {
             "tsx",
             FakeLspAdapter {
                 name: language_server_names[3],
-                capabilities: lsp::ServerCapabilities {
+                capabilities: language::lsp::ServerCapabilities {
                     hover_provider: None,
-                    ..lsp::ServerCapabilities::default()
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 ..FakeLspAdapter::default()
             },
@@ -14368,9 +14368,9 @@ async fn test_multiple_language_server_hovers(cx: &mut gpui::TestAppContext) {
             "tsx",
             FakeLspAdapter {
                 name: language_server_names[4],
-                capabilities: lsp::ServerCapabilities {
-                    hover_provider: Some(lsp::HoverProviderCapability::Simple(true)),
-                    ..lsp::ServerCapabilities::default()
+                capabilities: language::lsp::ServerCapabilities {
+                    hover_provider: Some(language::lsp::HoverProviderCapability::Simple(true)),
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 ..FakeLspAdapter::default()
             },
@@ -14402,13 +14402,13 @@ async fn test_multiple_language_server_hovers(cx: &mut gpui::TestAppContext) {
             "TailwindServer" | "TypeScriptServer" => {
                 servers_with_hover_requests.insert(
                     new_server_name.clone(),
-                    new_server.set_request_handler::<lsp::request::HoverRequest, _, _>(
+                    new_server.set_request_handler::<language::lsp::request::HoverRequest, _, _>(
                         move |_, _| {
                             let name = new_server_name.clone();
                             async move {
-                                Ok(Some(lsp::Hover {
-                                    contents: lsp::HoverContents::Scalar(
-                                        lsp::MarkedString::String(format!("{name} hover")),
+                                Ok(Some(language::lsp::Hover {
+                                    contents: language::lsp::HoverContents::Scalar(
+                                        language::lsp::MarkedString::String(format!("{name} hover")),
                                     ),
                                     range: None,
                                 }))
@@ -14420,10 +14420,10 @@ async fn test_multiple_language_server_hovers(cx: &mut gpui::TestAppContext) {
             "DuplicateTypeScriptServer" => {
                 servers_with_hover_requests.insert(
                     new_server_name,
-                    new_server.set_request_handler::<lsp::request::HoverRequest, _, _>(
+                    new_server.set_request_handler::<language::lsp::request::HoverRequest, _, _>(
                         |_, _| async move {
-                            Ok(Some(lsp::Hover {
-                                contents: lsp::HoverContents::Scalar(lsp::MarkedString::String(
+                            Ok(Some(language::lsp::Hover {
+                                contents: language::lsp::HoverContents::Scalar(language::lsp::MarkedString::String(
                                     "TypeScriptServer hover".to_string(),
                                 )),
                                 range: None,
@@ -14435,14 +14435,14 @@ async fn test_multiple_language_server_hovers(cx: &mut gpui::TestAppContext) {
             "ESLintServer" => {
                 servers_with_hover_requests.insert(
                     new_server_name,
-                    new_server.set_request_handler::<lsp::request::HoverRequest, _, _>(
+                    new_server.set_request_handler::<language::lsp::request::HoverRequest, _, _>(
                         |_, _| async move { Ok(None) },
                     ),
                 );
             }
             "NoHoverCapabilitiesServer" => {
                 let _never_handled = new_server
-                    .set_request_handler::<lsp::request::HoverRequest, _, _>(|_, _| async move {
+                    .set_request_handler::<language::lsp::request::HoverRequest, _, _>(|_, _| async move {
                         panic!(
                             "Should not call for hovers server with no corresponding capabilities"
                         )
@@ -14497,9 +14497,9 @@ async fn test_hovers_with_empty_parts(cx: &mut gpui::TestAppContext) {
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "TypeScript",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                hover_provider: Some(lsp::HoverProviderCapability::Simple(true)),
-                ..lsp::ServerCapabilities::default()
+            capabilities: language::lsp::ServerCapabilities {
+                hover_provider: Some(language::lsp::HoverProviderCapability::Simple(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -14518,13 +14518,13 @@ async fn test_hovers_with_empty_parts(cx: &mut gpui::TestAppContext) {
         .await
         .expect("failed to get the language server");
 
-    let mut request_handled = fake_server.set_request_handler::<lsp::request::HoverRequest, _, _>(
+    let mut request_handled = fake_server.set_request_handler::<language::lsp::request::HoverRequest, _, _>(
         move |_, _| async move {
-            Ok(Some(lsp::Hover {
-                contents: lsp::HoverContents::Array(vec![
-                    lsp::MarkedString::String("".to_string()),
-                    lsp::MarkedString::String("      ".to_string()),
-                    lsp::MarkedString::String("\n\n\n".to_string()),
+            Ok(Some(language::lsp::Hover {
+                contents: language::lsp::HoverContents::Array(vec![
+                    language::lsp::MarkedString::String("".to_string()),
+                    language::lsp::MarkedString::String("      ".to_string()),
+                    language::lsp::MarkedString::String("\n\n\n".to_string()),
                 ]),
                 range: None,
             }))
@@ -14571,9 +14571,9 @@ async fn test_code_actions_only_kinds(cx: &mut gpui::TestAppContext) {
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "TypeScript",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                code_action_provider: Some(lsp::CodeActionProviderCapability::Simple(true)),
-                ..lsp::ServerCapabilities::default()
+            capabilities: language::lsp::ServerCapabilities {
+                code_action_provider: Some(language::lsp::CodeActionProviderCapability::Simple(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -14593,17 +14593,17 @@ async fn test_code_actions_only_kinds(cx: &mut gpui::TestAppContext) {
         .expect("failed to get the language server");
 
     let mut request_handled = fake_server
-        .set_request_handler::<lsp::request::CodeActionRequest, _, _>(move |_, _| async move {
+        .set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(move |_, _| async move {
             Ok(Some(vec![
-                lsp::CodeActionOrCommand::CodeAction(lsp::CodeAction {
+                language::lsp::CodeActionOrCommand::CodeAction(language::lsp::CodeAction {
                     title: "organize imports".to_string(),
                     kind: Some(CodeActionKind::SOURCE_ORGANIZE_IMPORTS),
-                    ..lsp::CodeAction::default()
+                    ..language::lsp::CodeAction::default()
                 }),
-                lsp::CodeActionOrCommand::CodeAction(lsp::CodeAction {
+                language::lsp::CodeActionOrCommand::CodeAction(language::lsp::CodeAction {
                     title: "fix code".to_string(),
                     kind: Some(CodeActionKind::SOURCE_FIX_ALL),
-                    ..lsp::CodeAction::default()
+                    ..language::lsp::CodeAction::default()
                 }),
             ]))
         });
@@ -14639,46 +14639,46 @@ async fn test_code_actions_include_related_information(cx: &mut gpui::TestAppCon
     let uri = Uri::from_file_path(path!("/dir/a.ts")).unwrap();
     let other_uri = Uri::from_file_path(path!("/dir/b.ts")).unwrap();
     let related_information = vec![
-        lsp::DiagnosticRelatedInformation {
-            location: lsp::Location {
+        language::lsp::DiagnosticRelatedInformation {
+            location: language::lsp::Location {
                 uri: uri.clone(),
-                range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 1)),
+                range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 1)),
             },
             message: "overlapping related diagnostic".to_string(),
         },
-        lsp::DiagnosticRelatedInformation {
-            location: lsp::Location {
+        language::lsp::DiagnosticRelatedInformation {
+            location: language::lsp::Location {
                 uri: uri.clone(),
-                range: lsp::Range::new(lsp::Position::new(0, 2), lsp::Position::new(0, 3)),
+                range: language::lsp::Range::new(language::lsp::Position::new(0, 2), language::lsp::Position::new(0, 3)),
             },
             message: "non-overlapping related diagnostic".to_string(),
         },
         // Flattening drops this one, as it points at another file.
-        lsp::DiagnosticRelatedInformation {
-            location: lsp::Location {
+        language::lsp::DiagnosticRelatedInformation {
+            location: language::lsp::Location {
                 uri: other_uri,
-                range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 1)),
+                range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 1)),
             },
             message: "related diagnostic in another file".to_string(),
         },
         // Flattening drops this one, as its message is empty.
-        lsp::DiagnosticRelatedInformation {
-            location: lsp::Location {
+        language::lsp::DiagnosticRelatedInformation {
+            location: language::lsp::Location {
                 uri: uri.clone(),
-                range: lsp::Range::new(lsp::Position::new(0, 3), lsp::Position::new(0, 4)),
+                range: language::lsp::Range::new(language::lsp::Position::new(0, 3), language::lsp::Position::new(0, 4)),
             },
             message: String::new(),
         },
     ];
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
         uri,
         version: None,
-        diagnostics: vec![lsp::Diagnostic {
-            range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 1)),
+        diagnostics: vec![language::lsp::Diagnostic {
+            range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 1)),
             severity: Some(DiagnosticSeverity::ERROR),
-            code: Some(lsp::NumberOrString::String("test-code".to_string())),
+            code: Some(language::lsp::NumberOrString::String("test-code".to_string())),
             source: Some("test-language-server".to_string()),
-            message: lsp::DiagnosticMessage::from("primary diagnostic"),
+            message: language::lsp::DiagnosticMessage::from("primary diagnostic"),
             related_information: Some(related_information.clone()),
             data: Some(json!({ "fix_id": "test-fix" })),
             ..Default::default()
@@ -14687,35 +14687,35 @@ async fn test_code_actions_include_related_information(cx: &mut gpui::TestAppCon
     cx.executor().run_until_parked();
 
     let mut request_handled = fake_server
-        .set_request_handler::<lsp::request::CodeActionRequest, _, _>(move |params, _| {
+        .set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(move |params, _| {
             let related_information = related_information.clone();
             async move {
                 assert_eq!(
                     params.context.diagnostics,
                     vec![
-                        lsp::Diagnostic {
-                            range: lsp::Range::new(
-                                lsp::Position::new(0, 0),
-                                lsp::Position::new(0, 1)
+                        language::lsp::Diagnostic {
+                            range: language::lsp::Range::new(
+                                language::lsp::Position::new(0, 0),
+                                language::lsp::Position::new(0, 1)
                             ),
                             severity: Some(DiagnosticSeverity::ERROR),
-                            code: Some(lsp::NumberOrString::String("test-code".to_string())),
+                            code: Some(language::lsp::NumberOrString::String("test-code".to_string())),
                             source: Some("test-language-server".to_string()),
-                            message: lsp::DiagnosticMessage::from("primary diagnostic"),
+                            message: language::lsp::DiagnosticMessage::from("primary diagnostic"),
                             related_information: Some(related_information),
                             data: Some(json!({ "fix_id": "test-fix" })),
                             ..Default::default()
                         },
                         // The flattened entry is still sent as its own diagnostic.
-                        lsp::Diagnostic {
-                            range: lsp::Range::new(
-                                lsp::Position::new(0, 0),
-                                lsp::Position::new(0, 1)
+                        language::lsp::Diagnostic {
+                            range: language::lsp::Range::new(
+                                language::lsp::Position::new(0, 0),
+                                language::lsp::Position::new(0, 1)
                             ),
                             severity: Some(DiagnosticSeverity::INFORMATION),
-                            code: Some(lsp::NumberOrString::String("test-code".to_string())),
+                            code: Some(language::lsp::NumberOrString::String("test-code".to_string())),
                             source: Some("test-language-server".to_string()),
-                            message: lsp::DiagnosticMessage::from("overlapping related diagnostic"),
+                            message: language::lsp::DiagnosticMessage::from("overlapping related diagnostic"),
                             data: Some(json!({ "fix_id": "test-fix" })),
                             ..Default::default()
                         },
@@ -14742,28 +14742,28 @@ async fn test_code_actions_without_related_information(cx: &mut gpui::TestAppCon
         code_action_project(&["test-language-server"], cx).await;
     let fake_server = &fake_servers[0];
 
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
         uri: Uri::from_file_path(path!("/dir/a.ts")).unwrap(),
         version: None,
-        diagnostics: vec![lsp::Diagnostic {
-            range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 1)),
+        diagnostics: vec![language::lsp::Diagnostic {
+            range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 1)),
             severity: Some(DiagnosticSeverity::ERROR),
             source: Some("test-language-server".to_string()),
-            message: lsp::DiagnosticMessage::from("primary diagnostic"),
+            message: language::lsp::DiagnosticMessage::from("primary diagnostic"),
             ..Default::default()
         }],
     });
     cx.executor().run_until_parked();
 
     let mut request_handled = fake_server
-        .set_request_handler::<lsp::request::CodeActionRequest, _, _>(|params, _| async move {
+        .set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(|params, _| async move {
             assert_eq!(
                 params.context.diagnostics,
-                vec![lsp::Diagnostic {
-                    range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 1)),
+                vec![language::lsp::Diagnostic {
+                    range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 1)),
                     severity: Some(DiagnosticSeverity::ERROR),
                     source: Some("test-language-server".to_string()),
-                    message: lsp::DiagnosticMessage::from("primary diagnostic"),
+                    message: language::lsp::DiagnosticMessage::from("primary diagnostic"),
                     related_information: None,
                     ..Default::default()
                 }]
@@ -14791,19 +14791,19 @@ async fn test_code_actions_with_primary_diagnostic_outside_of_the_range(
     let fake_server = &fake_servers[0];
 
     let uri = Uri::from_file_path(path!("/dir/a.ts")).unwrap();
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
         uri: uri.clone(),
         version: None,
-        diagnostics: vec![lsp::Diagnostic {
-            range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 1)),
+        diagnostics: vec![language::lsp::Diagnostic {
+            range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 1)),
             severity: Some(DiagnosticSeverity::ERROR),
-            code: Some(lsp::NumberOrString::String("test-code".to_string())),
+            code: Some(language::lsp::NumberOrString::String("test-code".to_string())),
             source: Some("test-language-server".to_string()),
-            message: lsp::DiagnosticMessage::from("primary diagnostic"),
-            related_information: Some(vec![lsp::DiagnosticRelatedInformation {
-                location: lsp::Location {
+            message: language::lsp::DiagnosticMessage::from("primary diagnostic"),
+            related_information: Some(vec![language::lsp::DiagnosticRelatedInformation {
+                location: language::lsp::Location {
                     uri,
-                    range: lsp::Range::new(lsp::Position::new(0, 2), lsp::Position::new(0, 3)),
+                    range: language::lsp::Range::new(language::lsp::Position::new(0, 2), language::lsp::Position::new(0, 3)),
                 },
                 message: "related diagnostic".to_string(),
             }]),
@@ -14813,16 +14813,16 @@ async fn test_code_actions_with_primary_diagnostic_outside_of_the_range(
     cx.executor().run_until_parked();
 
     let mut request_handled = fake_server
-        .set_request_handler::<lsp::request::CodeActionRequest, _, _>(|params, _| async move {
+        .set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(|params, _| async move {
             // The primary is out of range, so only the flattened entry is sent.
             assert_eq!(
                 params.context.diagnostics,
-                vec![lsp::Diagnostic {
-                    range: lsp::Range::new(lsp::Position::new(0, 2), lsp::Position::new(0, 3)),
+                vec![language::lsp::Diagnostic {
+                    range: language::lsp::Range::new(language::lsp::Position::new(0, 2), language::lsp::Position::new(0, 3)),
                     severity: Some(DiagnosticSeverity::INFORMATION),
-                    code: Some(lsp::NumberOrString::String("test-code".to_string())),
+                    code: Some(language::lsp::NumberOrString::String("test-code".to_string())),
                     source: Some("test-language-server".to_string()),
-                    message: lsp::DiagnosticMessage::from("related diagnostic"),
+                    message: language::lsp::DiagnosticMessage::from("related diagnostic"),
                     related_information: None,
                     ..Default::default()
                 }]
@@ -14848,20 +14848,20 @@ async fn test_code_actions_preserve_supporting_diagnostic_entry(cx: &mut gpui::T
     let fake_server = &fake_servers[0];
 
     let uri = Uri::from_file_path(path!("/dir/a.ts")).unwrap();
-    let primary_range = lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 1));
-    let supporting_range = lsp::Range::new(lsp::Position::new(0, 2), lsp::Position::new(0, 3));
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
+    let primary_range = language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 1));
+    let supporting_range = language::lsp::Range::new(language::lsp::Position::new(0, 2), language::lsp::Position::new(0, 3));
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
         uri: uri.clone(),
         version: None,
         diagnostics: vec![
-            lsp::Diagnostic {
+            language::lsp::Diagnostic {
                 range: primary_range,
                 severity: Some(DiagnosticSeverity::ERROR),
-                code: Some(lsp::NumberOrString::String("test-code".to_string())),
+                code: Some(language::lsp::NumberOrString::String("test-code".to_string())),
                 source: Some("test-language-server".to_string()),
-                message: lsp::DiagnosticMessage::from("primary diagnostic"),
-                related_information: Some(vec![lsp::DiagnosticRelatedInformation {
-                    location: lsp::Location {
+                message: language::lsp::DiagnosticMessage::from("primary diagnostic"),
+                related_information: Some(vec![language::lsp::DiagnosticRelatedInformation {
+                    location: language::lsp::Location {
                         uri: uri.clone(),
                         range: supporting_range,
                     },
@@ -14870,14 +14870,14 @@ async fn test_code_actions_preserve_supporting_diagnostic_entry(cx: &mut gpui::T
                 ..Default::default()
             },
             // Sorted by severity first, so this is merged into the error's flattened entry.
-            lsp::Diagnostic {
+            language::lsp::Diagnostic {
                 range: supporting_range,
                 severity: Some(DiagnosticSeverity::WARNING),
-                code: Some(lsp::NumberOrString::String("test-code".to_string())),
+                code: Some(language::lsp::NumberOrString::String("test-code".to_string())),
                 source: Some("test-language-server".to_string()),
-                message: lsp::DiagnosticMessage::from("supporting diagnostic"),
-                related_information: Some(vec![lsp::DiagnosticRelatedInformation {
-                    location: lsp::Location {
+                message: language::lsp::DiagnosticMessage::from("supporting diagnostic"),
+                related_information: Some(vec![language::lsp::DiagnosticRelatedInformation {
+                    location: language::lsp::Location {
                         uri: uri.clone(),
                         range: primary_range,
                     },
@@ -14890,19 +14890,19 @@ async fn test_code_actions_preserve_supporting_diagnostic_entry(cx: &mut gpui::T
     cx.executor().run_until_parked();
 
     let mut request_handled = fake_server
-        .set_request_handler::<lsp::request::CodeActionRequest, _, _>(
+        .set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(
             move |params, _| async move {
                 assert_eq!(
                     params.context.diagnostics,
                     vec![
-                        lsp::Diagnostic {
+                        language::lsp::Diagnostic {
                             range: primary_range,
                             severity: Some(DiagnosticSeverity::ERROR),
-                            code: Some(lsp::NumberOrString::String("test-code".to_string())),
+                            code: Some(language::lsp::NumberOrString::String("test-code".to_string())),
                             source: Some("test-language-server".to_string()),
-                            message: lsp::DiagnosticMessage::from("primary diagnostic"),
-                            related_information: Some(vec![lsp::DiagnosticRelatedInformation {
-                                location: lsp::Location {
+                            message: language::lsp::DiagnosticMessage::from("primary diagnostic"),
+                            related_information: Some(vec![language::lsp::DiagnosticRelatedInformation {
+                                location: language::lsp::Location {
                                     uri: Uri::from_file_path(path!("/dir/a.ts")).unwrap(),
                                     range: supporting_range,
                                 },
@@ -14911,14 +14911,14 @@ async fn test_code_actions_preserve_supporting_diagnostic_entry(cx: &mut gpui::T
                             ..Default::default()
                         },
                         // With the severity and related information of the supporting diagnostic.
-                        lsp::Diagnostic {
+                        language::lsp::Diagnostic {
                             range: supporting_range,
                             severity: Some(DiagnosticSeverity::WARNING),
-                            code: Some(lsp::NumberOrString::String("test-code".to_string())),
+                            code: Some(language::lsp::NumberOrString::String("test-code".to_string())),
                             source: Some("test-language-server".to_string()),
-                            message: lsp::DiagnosticMessage::from("supporting diagnostic"),
-                            related_information: Some(vec![lsp::DiagnosticRelatedInformation {
-                                location: lsp::Location {
+                            message: language::lsp::DiagnosticMessage::from("supporting diagnostic"),
+                            related_information: Some(vec![language::lsp::DiagnosticRelatedInformation {
+                                location: language::lsp::Location {
                                     uri: Uri::from_file_path(path!("/dir/a.ts")).unwrap(),
                                     range: primary_range,
                                 },
@@ -14948,9 +14948,9 @@ async fn test_code_actions_related_information_follows_edits(cx: &mut gpui::Test
     let (project, buffer, _handle, fake_server) = code_action_project_with(
         FakeLspAdapter {
             name: "test-language-server",
-            capabilities: lsp::ServerCapabilities {
-                code_action_provider: Some(lsp::CodeActionProviderCapability::Simple(true)),
-                ..lsp::ServerCapabilities::default()
+            capabilities: language::lsp::ServerCapabilities {
+                code_action_provider: Some(language::lsp::CodeActionProviderCapability::Simple(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -14960,20 +14960,20 @@ async fn test_code_actions_related_information_follows_edits(cx: &mut gpui::Test
 
     let uri = Uri::from_file_path(path!("/dir/a.ts")).unwrap();
     let note_line = 5;
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
         uri: uri.clone(),
         version: None,
-        diagnostics: vec![lsp::Diagnostic {
-            range: lsp::Range::new(lsp::Position::new(1, 0), lsp::Position::new(1, 3)),
+        diagnostics: vec![language::lsp::Diagnostic {
+            range: language::lsp::Range::new(language::lsp::Position::new(1, 0), language::lsp::Position::new(1, 3)),
             severity: Some(DiagnosticSeverity::ERROR),
             source: Some("test-language-server".to_string()),
-            message: lsp::DiagnosticMessage::from("primary diagnostic"),
-            related_information: Some(vec![lsp::DiagnosticRelatedInformation {
-                location: lsp::Location {
+            message: language::lsp::DiagnosticMessage::from("primary diagnostic"),
+            related_information: Some(vec![language::lsp::DiagnosticRelatedInformation {
+                location: language::lsp::Location {
                     uri,
-                    range: lsp::Range::new(
-                        lsp::Position::new(note_line, 0),
-                        lsp::Position::new(note_line, 3),
+                    range: language::lsp::Range::new(
+                        language::lsp::Position::new(note_line, 0),
+                        language::lsp::Position::new(note_line, 3),
                     ),
                 },
                 message: "note".to_string(),
@@ -14990,7 +14990,7 @@ async fn test_code_actions_related_information_follows_edits(cx: &mut gpui::Test
     cx.executor().run_until_parked();
 
     let mut request_handled = fake_server
-        .set_request_handler::<lsp::request::CodeActionRequest, _, _>(
+        .set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(
             move |params, _| async move {
                 let primary = &params.context.diagnostics[0];
                 let flattened_note = &params.context.diagnostics[1];
@@ -15033,9 +15033,9 @@ async fn test_code_actions_related_information_of_disk_based_diagnostics(
         FakeLspAdapter {
             name: "test-language-server",
             disk_based_diagnostics_sources: vec!["disk".into()],
-            capabilities: lsp::ServerCapabilities {
-                code_action_provider: Some(lsp::CodeActionProviderCapability::Simple(true)),
-                ..lsp::ServerCapabilities::default()
+            capabilities: language::lsp::ServerCapabilities {
+                code_action_provider: Some(language::lsp::CodeActionProviderCapability::Simple(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -15053,20 +15053,20 @@ async fn test_code_actions_related_information_of_disk_based_diagnostics(
 
     let uri = Uri::from_file_path(path!("/dir/a.ts")).unwrap();
     let note_line = 5;
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
         uri: uri.clone(),
         version: None,
-        diagnostics: vec![lsp::Diagnostic {
-            range: lsp::Range::new(lsp::Position::new(1, 0), lsp::Position::new(1, 3)),
+        diagnostics: vec![language::lsp::Diagnostic {
+            range: language::lsp::Range::new(language::lsp::Position::new(1, 0), language::lsp::Position::new(1, 3)),
             severity: Some(DiagnosticSeverity::ERROR),
             source: Some("disk".to_string()),
-            message: lsp::DiagnosticMessage::from("primary diagnostic"),
-            related_information: Some(vec![lsp::DiagnosticRelatedInformation {
-                location: lsp::Location {
+            message: language::lsp::DiagnosticMessage::from("primary diagnostic"),
+            related_information: Some(vec![language::lsp::DiagnosticRelatedInformation {
+                location: language::lsp::Location {
                     uri,
-                    range: lsp::Range::new(
-                        lsp::Position::new(note_line, 0),
-                        lsp::Position::new(note_line, 3),
+                    range: language::lsp::Range::new(
+                        language::lsp::Position::new(note_line, 0),
+                        language::lsp::Position::new(note_line, 3),
                     ),
                 },
                 message: "note".to_string(),
@@ -15077,7 +15077,7 @@ async fn test_code_actions_related_information_of_disk_based_diagnostics(
     cx.executor().run_until_parked();
 
     let mut request_handled = fake_server
-        .set_request_handler::<lsp::request::CodeActionRequest, _, _>(
+        .set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(
             move |params, _| async move {
                 let primary = &params.context.diagnostics[0];
                 let flattened_note = &params.context.diagnostics[1];
@@ -15113,27 +15113,27 @@ async fn test_code_actions_related_information_drifts_across_merges(cx: &mut gpu
     let (project, buffer, _handle, fake_server) = code_action_project_with(
         FakeLspAdapter {
             name: "test-language-server",
-            capabilities: lsp::ServerCapabilities {
-                code_action_provider: Some(lsp::CodeActionProviderCapability::Simple(true)),
-                diagnostic_provider: Some(lsp::DiagnosticServerCapabilities::Options(
-                    lsp::DiagnosticOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                code_action_provider: Some(language::lsp::CodeActionProviderCapability::Simple(true)),
+                diagnostic_provider: Some(language::lsp::DiagnosticServerCapabilities::Options(
+                    language::lsp::DiagnosticOptions {
                         identifier: Some("test-pull".to_string()),
                         inter_file_dependencies: true,
                         workspace_diagnostics: false,
                         work_done_progress_options: Default::default(),
                     },
                 )),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
             initializer: Some(Box::new(|fake_server| {
-                fake_server.set_request_handler::<lsp::request::DocumentDiagnosticRequest, _, _>(
+                fake_server.set_request_handler::<language::lsp::request::DocumentDiagnosticRequest, _, _>(
                     |_, _| async move {
-                        Ok(lsp::DocumentDiagnosticReportResult::Report(
-                            lsp::DocumentDiagnosticReport::Full(
-                                lsp::RelatedFullDocumentDiagnosticReport {
+                        Ok(language::lsp::DocumentDiagnosticReportResult::Report(
+                            language::lsp::DocumentDiagnosticReport::Full(
+                                language::lsp::RelatedFullDocumentDiagnosticReport {
                                     related_documents: None,
                                     full_document_diagnostic_report:
-                                        lsp::FullDocumentDiagnosticReport {
+                                        language::lsp::FullDocumentDiagnosticReport {
                                             result_id: None,
                                             items: Vec::new(),
                                         },
@@ -15152,20 +15152,20 @@ async fn test_code_actions_related_information_drifts_across_merges(cx: &mut gpu
 
     let uri = Uri::from_file_path(path!("/dir/a.ts")).unwrap();
     let note_line = 5;
-    fake_server.notify::<lsp::notification::PublishDiagnostics>(lsp::PublishDiagnosticsParams {
+    fake_server.notify::<language::lsp::notification::PublishDiagnostics>(language::lsp::PublishDiagnosticsParams {
         uri: uri.clone(),
         version: None,
-        diagnostics: vec![lsp::Diagnostic {
-            range: lsp::Range::new(lsp::Position::new(1, 0), lsp::Position::new(1, 3)),
+        diagnostics: vec![language::lsp::Diagnostic {
+            range: language::lsp::Range::new(language::lsp::Position::new(1, 0), language::lsp::Position::new(1, 3)),
             severity: Some(DiagnosticSeverity::ERROR),
             source: Some("test-language-server".to_string()),
-            message: lsp::DiagnosticMessage::from("primary diagnostic"),
-            related_information: Some(vec![lsp::DiagnosticRelatedInformation {
-                location: lsp::Location {
+            message: language::lsp::DiagnosticMessage::from("primary diagnostic"),
+            related_information: Some(vec![language::lsp::DiagnosticRelatedInformation {
+                location: language::lsp::Location {
                     uri,
-                    range: lsp::Range::new(
-                        lsp::Position::new(note_line, 0),
-                        lsp::Position::new(note_line, 3),
+                    range: language::lsp::Range::new(
+                        language::lsp::Position::new(note_line, 0),
+                        language::lsp::Position::new(note_line, 3),
                     ),
                 },
                 message: "note".to_string(),
@@ -15195,7 +15195,7 @@ async fn test_code_actions_related_information_drifts_across_merges(cx: &mut gpu
     }
 
     let mut request_handled = fake_server
-        .set_request_handler::<lsp::request::CodeActionRequest, _, _>(
+        .set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(
             move |params, _| async move {
                 let primary = &params.context.diagnostics[0];
                 let flattened_note = &params.context.diagnostics[1];
@@ -15242,24 +15242,24 @@ async fn test_code_actions_with_related_information_from_multiple_servers(
     for (index, fake_server) in fake_servers.iter().enumerate() {
         let name = fake_server.server.name();
         let column = index as u32 * 2;
-        fake_server.notify::<lsp::notification::PublishDiagnostics>(
-            lsp::PublishDiagnosticsParams {
+        fake_server.notify::<language::lsp::notification::PublishDiagnostics>(
+            language::lsp::PublishDiagnosticsParams {
                 uri: uri.clone(),
                 version: None,
-                diagnostics: vec![lsp::Diagnostic {
-                    range: lsp::Range::new(
-                        lsp::Position::new(0, column),
-                        lsp::Position::new(0, column + 1),
+                diagnostics: vec![language::lsp::Diagnostic {
+                    range: language::lsp::Range::new(
+                        language::lsp::Position::new(0, column),
+                        language::lsp::Position::new(0, column + 1),
                     ),
                     severity: Some(DiagnosticSeverity::ERROR),
                     source: Some(name.to_string()),
-                    message: lsp::DiagnosticMessage::from(format!("{name} primary diagnostic")),
-                    related_information: Some(vec![lsp::DiagnosticRelatedInformation {
-                        location: lsp::Location {
+                    message: language::lsp::DiagnosticMessage::from(format!("{name} primary diagnostic")),
+                    related_information: Some(vec![language::lsp::DiagnosticRelatedInformation {
+                        location: language::lsp::Location {
                             uri: uri.clone(),
-                            range: lsp::Range::new(
-                                lsp::Position::new(0, column + 1),
-                                lsp::Position::new(0, column + 2),
+                            range: language::lsp::Range::new(
+                                language::lsp::Position::new(0, column + 1),
+                                language::lsp::Position::new(0, column + 2),
                             ),
                         },
                         message: format!("{name} related diagnostic"),
@@ -15279,34 +15279,34 @@ async fn test_code_actions_with_related_information_from_multiple_servers(
             let name = fake_server.server.name();
             let column = index as u32 * 2;
             [
-                lsp::Diagnostic {
-                    range: lsp::Range::new(
-                        lsp::Position::new(0, column),
-                        lsp::Position::new(0, column + 1),
+                language::lsp::Diagnostic {
+                    range: language::lsp::Range::new(
+                        language::lsp::Position::new(0, column),
+                        language::lsp::Position::new(0, column + 1),
                     ),
                     severity: Some(DiagnosticSeverity::ERROR),
                     source: Some(name.to_string()),
-                    message: lsp::DiagnosticMessage::from(format!("{name} primary diagnostic")),
-                    related_information: Some(vec![lsp::DiagnosticRelatedInformation {
-                        location: lsp::Location {
+                    message: language::lsp::DiagnosticMessage::from(format!("{name} primary diagnostic")),
+                    related_information: Some(vec![language::lsp::DiagnosticRelatedInformation {
+                        location: language::lsp::Location {
                             uri: uri.clone(),
-                            range: lsp::Range::new(
-                                lsp::Position::new(0, column + 1),
-                                lsp::Position::new(0, column + 2),
+                            range: language::lsp::Range::new(
+                                language::lsp::Position::new(0, column + 1),
+                                language::lsp::Position::new(0, column + 2),
                             ),
                         },
                         message: format!("{name} related diagnostic"),
                     }]),
                     ..Default::default()
                 },
-                lsp::Diagnostic {
-                    range: lsp::Range::new(
-                        lsp::Position::new(0, column + 1),
-                        lsp::Position::new(0, column + 2),
+                language::lsp::Diagnostic {
+                    range: language::lsp::Range::new(
+                        language::lsp::Position::new(0, column + 1),
+                        language::lsp::Position::new(0, column + 2),
                     ),
                     severity: Some(DiagnosticSeverity::INFORMATION),
                     source: Some(name.to_string()),
-                    message: lsp::DiagnosticMessage::from(format!("{name} related diagnostic")),
+                    message: language::lsp::DiagnosticMessage::from(format!("{name} related diagnostic")),
                     ..Default::default()
                 },
             ]
@@ -15317,7 +15317,7 @@ async fn test_code_actions_with_related_information_from_multiple_servers(
         .iter()
         .map(|fake_server| {
             let expected_diagnostics = expected_diagnostics.clone();
-            fake_server.set_request_handler::<lsp::request::CodeActionRequest, _, _>(
+            fake_server.set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(
                 move |params, _| {
                     let expected_diagnostics = expected_diagnostics.clone();
                     async move {
@@ -15357,15 +15357,15 @@ async fn test_dynamic_code_action_registrations_use_matching_options(
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "TypeScript",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                text_document_sync: Some(lsp::TextDocumentSyncCapability::Options(
-                    lsp::TextDocumentSyncOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                text_document_sync: Some(language::lsp::TextDocumentSyncCapability::Options(
+                    language::lsp::TextDocumentSyncOptions {
                         open_close: Some(true),
-                        change: Some(lsp::TextDocumentSyncKind::FULL),
-                        ..lsp::TextDocumentSyncOptions::default()
+                        change: Some(language::lsp::TextDocumentSyncKind::FULL),
+                        ..language::lsp::TextDocumentSyncOptions::default()
                     },
                 )),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -15381,10 +15381,10 @@ async fn test_dynamic_code_action_registrations_use_matching_options(
     cx.executor().run_until_parked();
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
                 registrations: vec![
-                    lsp::Registration {
+                    language::lsp::Registration {
                         id: "file-code-actions".to_string(),
                         method: "textDocument/codeAction".to_string(),
                         register_options: Some(json!({
@@ -15392,7 +15392,7 @@ async fn test_dynamic_code_action_registrations_use_matching_options(
                             "codeActionKinds": [CodeActionKind::SOURCE_ORGANIZE_IMPORTS.as_str()],
                         })),
                     },
-                    lsp::Registration {
+                    language::lsp::Registration {
                         id: "untitled-code-actions".to_string(),
                         method: "textDocument/codeAction".to_string(),
                         register_options: Some(json!({
@@ -15411,7 +15411,7 @@ async fn test_dynamic_code_action_registrations_use_matching_options(
 
     let code_action_request_count = Arc::new(atomic::AtomicUsize::new(0));
     let mut code_action_requests = fake_server
-        .set_request_handler::<lsp::request::CodeActionRequest, _, _>({
+        .set_request_handler::<language::lsp::request::CodeActionRequest, _, _>({
             let code_action_request_count = code_action_request_count.clone();
             move |params, _| {
                 code_action_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -15420,11 +15420,11 @@ async fn test_dynamic_code_action_registrations_use_matching_options(
                     Some(vec![CodeActionKind::SOURCE_ORGANIZE_IMPORTS])
                 );
                 async {
-                    Ok(Some(vec![lsp::CodeActionOrCommand::CodeAction(
-                        lsp::CodeAction {
+                    Ok(Some(vec![language::lsp::CodeActionOrCommand::CodeAction(
+                        language::lsp::CodeAction {
                             title: "organize imports".to_string(),
                             kind: Some(CodeActionKind::SOURCE_ORGANIZE_IMPORTS),
-                            ..lsp::CodeAction::default()
+                            ..language::lsp::CodeAction::default()
                         },
                     )]))
                 }
@@ -15471,9 +15471,9 @@ async fn test_format_code_actions_skip_resolve_from_non_matching_registration(
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "TypeScript",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                code_action_provider: Some(lsp::CodeActionProviderCapability::Simple(true)),
-                ..lsp::ServerCapabilities::default()
+            capabilities: language::lsp::ServerCapabilities {
+                code_action_provider: Some(language::lsp::CodeActionProviderCapability::Simple(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -15489,9 +15489,9 @@ async fn test_format_code_actions_skip_resolve_from_non_matching_registration(
     cx.executor().run_until_parked();
 
     fake_server
-        .request::<lsp::request::RegisterCapability>(
-            lsp::RegistrationParams {
-                registrations: vec![lsp::Registration {
+        .request::<language::lsp::request::RegisterCapability>(
+            language::lsp::RegistrationParams {
+                registrations: vec![language::lsp::Registration {
                     id: "untitled-code-actions".to_string(),
                     method: "textDocument/codeAction".to_string(),
                     register_options: Some(json!({
@@ -15509,20 +15509,20 @@ async fn test_format_code_actions_skip_resolve_from_non_matching_registration(
     cx.executor().run_until_parked();
 
     let _code_action_requests = fake_server
-        .set_request_handler::<lsp::request::CodeActionRequest, _, _>(|params, _| async move {
-            Ok(Some(vec![lsp::CodeActionOrCommand::CodeAction(
-                lsp::CodeAction {
+        .set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(|params, _| async move {
+            Ok(Some(vec![language::lsp::CodeActionOrCommand::CodeAction(
+                language::lsp::CodeAction {
                     title: "organize imports".to_string(),
                     kind: Some(CodeActionKind::SOURCE_ORGANIZE_IMPORTS),
                     data: Some(json!({ "marker": true })),
-                    edit: Some(lsp::WorkspaceEdit {
+                    edit: Some(language::lsp::WorkspaceEdit {
                         changes: Some(
                             [(
                                 params.text_document.uri,
-                                vec![lsp::TextEdit::new(
-                                    lsp::Range::new(
-                                        lsp::Position::new(0, 0),
-                                        lsp::Position::new(0, 0),
+                                vec![language::lsp::TextEdit::new(
+                                    language::lsp::Range::new(
+                                        language::lsp::Position::new(0, 0),
+                                        language::lsp::Position::new(0, 0),
                                     ),
                                     "organized ".to_string(),
                                 )],
@@ -15530,15 +15530,15 @@ async fn test_format_code_actions_skip_resolve_from_non_matching_registration(
                             .into_iter()
                             .collect(),
                         ),
-                        ..lsp::WorkspaceEdit::default()
+                        ..language::lsp::WorkspaceEdit::default()
                     }),
-                    ..lsp::CodeAction::default()
+                    ..language::lsp::CodeAction::default()
                 },
             )]))
         });
     let resolve_request_count = Arc::new(atomic::AtomicUsize::new(0));
     let _resolve_requests = fake_server
-        .set_request_handler::<lsp::request::CodeActionResolveRequest, _, _>({
+        .set_request_handler::<language::lsp::request::CodeActionResolveRequest, _, _>({
             let resolve_request_count = resolve_request_count.clone();
             move |action, _| {
                 resolve_request_count.fetch_add(1, atomic::Ordering::SeqCst);
@@ -15590,17 +15590,17 @@ async fn test_code_actions_without_requested_kinds_do_not_send_only_filter(
     let mut fake_language_servers = language_registry.register_fake_lsp(
         "TypeScript",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                code_action_provider: Some(lsp::CodeActionProviderCapability::Options(
-                    lsp::CodeActionOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                code_action_provider: Some(language::lsp::CodeActionProviderCapability::Options(
+                    language::lsp::CodeActionOptions {
                         code_action_kinds: Some(vec![
                             CodeActionKind::SOURCE_ORGANIZE_IMPORTS,
                             "source.doc".into(),
                         ]),
-                        ..lsp::CodeActionOptions::default()
+                        ..language::lsp::CodeActionOptions::default()
                     },
                 )),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
             ..FakeLspAdapter::default()
         },
@@ -15620,7 +15620,7 @@ async fn test_code_actions_without_requested_kinds_do_not_send_only_filter(
         .expect("failed to get the language server");
 
     let mut request_handled = fake_server.set_request_handler::<
-        lsp::request::CodeActionRequest,
+        language::lsp::request::CodeActionRequest,
         _,
         _,
     >(move |params, _| async move {
@@ -15628,11 +15628,11 @@ async fn test_code_actions_without_requested_kinds_do_not_send_only_filter(
             params.context.only, None,
             "Code action requests without explicit kind filters should not send `context.only`"
         );
-        Ok(Some(vec![lsp::CodeActionOrCommand::CodeAction(
-            lsp::CodeAction {
+        Ok(Some(vec![language::lsp::CodeActionOrCommand::CodeAction(
+            language::lsp::CodeAction {
                 title: "Add test".to_string(),
                 kind: Some("source.addTest".into()),
-                ..lsp::CodeAction::default()
+                ..language::lsp::CodeAction::default()
             },
         )]))
     });
@@ -15683,9 +15683,9 @@ async fn test_multiple_language_server_actions(cx: &mut gpui::TestAppContext) {
             "tsx",
             FakeLspAdapter {
                 name: language_server_names[0],
-                capabilities: lsp::ServerCapabilities {
-                    code_action_provider: Some(lsp::CodeActionProviderCapability::Simple(true)),
-                    ..lsp::ServerCapabilities::default()
+                capabilities: language::lsp::ServerCapabilities {
+                    code_action_provider: Some(language::lsp::CodeActionProviderCapability::Simple(true)),
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 ..FakeLspAdapter::default()
             },
@@ -15694,9 +15694,9 @@ async fn test_multiple_language_server_actions(cx: &mut gpui::TestAppContext) {
             "tsx",
             FakeLspAdapter {
                 name: language_server_names[1],
-                capabilities: lsp::ServerCapabilities {
-                    code_action_provider: Some(lsp::CodeActionProviderCapability::Simple(true)),
-                    ..lsp::ServerCapabilities::default()
+                capabilities: language::lsp::ServerCapabilities {
+                    code_action_provider: Some(language::lsp::CodeActionProviderCapability::Simple(true)),
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 ..FakeLspAdapter::default()
             },
@@ -15705,9 +15705,9 @@ async fn test_multiple_language_server_actions(cx: &mut gpui::TestAppContext) {
             "tsx",
             FakeLspAdapter {
                 name: language_server_names[2],
-                capabilities: lsp::ServerCapabilities {
-                    code_action_provider: Some(lsp::CodeActionProviderCapability::Simple(true)),
-                    ..lsp::ServerCapabilities::default()
+                capabilities: language::lsp::ServerCapabilities {
+                    code_action_provider: Some(language::lsp::CodeActionProviderCapability::Simple(true)),
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 ..FakeLspAdapter::default()
             },
@@ -15716,9 +15716,9 @@ async fn test_multiple_language_server_actions(cx: &mut gpui::TestAppContext) {
             "tsx",
             FakeLspAdapter {
                 name: language_server_names[3],
-                capabilities: lsp::ServerCapabilities {
+                capabilities: language::lsp::ServerCapabilities {
                     code_action_provider: None,
-                    ..lsp::ServerCapabilities::default()
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 ..FakeLspAdapter::default()
             },
@@ -15751,14 +15751,14 @@ async fn test_multiple_language_server_actions(cx: &mut gpui::TestAppContext) {
             "TailwindServer" | "TypeScriptServer" => {
                 servers_with_actions_requests.insert(
                     new_server_name.clone(),
-                    new_server.set_request_handler::<lsp::request::CodeActionRequest, _, _>(
+                    new_server.set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(
                         move |_, _| {
                             let name = new_server_name.clone();
                             async move {
-                                Ok(Some(vec![lsp::CodeActionOrCommand::CodeAction(
-                                    lsp::CodeAction {
+                                Ok(Some(vec![language::lsp::CodeActionOrCommand::CodeAction(
+                                    language::lsp::CodeAction {
                                         title: format!("{name} code action"),
-                                        ..lsp::CodeAction::default()
+                                        ..language::lsp::CodeAction::default()
                                     },
                                 )]))
                             }
@@ -15769,14 +15769,14 @@ async fn test_multiple_language_server_actions(cx: &mut gpui::TestAppContext) {
             "ESLintServer" => {
                 servers_with_actions_requests.insert(
                     new_server_name,
-                    new_server.set_request_handler::<lsp::request::CodeActionRequest, _, _>(
+                    new_server.set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(
                         |_, _| async move { Ok(None) },
                     ),
                 );
             }
             "NoActionsCapabilitiesServer" => {
                 let _never_handled = new_server
-                    .set_request_handler::<lsp::request::CodeActionRequest, _, _>(|_, _| async move {
+                    .set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(|_, _| async move {
                         panic!(
                             "Should not call for code actions server with no corresponding capabilities"
                         )
@@ -19212,7 +19212,7 @@ async fn test_repository_pending_ops_staging(
     assert_eq!(
         pending_ops_all
             .lock()
-            .get(&worktree::PathKey(repo_path("a.txt").as_ref().clone()), ())
+            .get(&crate::worktree::PathKey(repo_path("a.txt").as_ref().clone()), ())
             .unwrap()
             .ops,
         vec![
@@ -19342,7 +19342,7 @@ async fn test_repository_pending_ops_long_running_staging(
     assert_eq!(
         pending_ops_all
             .lock()
-            .get(&worktree::PathKey(repo_path("a.txt").as_ref().clone()), ())
+            .get(&crate::worktree::PathKey(repo_path("a.txt").as_ref().clone()), ())
             .unwrap()
             .ops,
         vec![
@@ -19459,7 +19459,7 @@ async fn test_repository_pending_ops_stage_all(
     assert_eq!(
         pending_ops_all
             .lock()
-            .get(&worktree::PathKey(repo_path("a.txt").as_ref().clone()), ())
+            .get(&crate::worktree::PathKey(repo_path("a.txt").as_ref().clone()), ())
             .unwrap()
             .ops,
         vec![
@@ -19478,7 +19478,7 @@ async fn test_repository_pending_ops_stage_all(
     assert_eq!(
         pending_ops_all
             .lock()
-            .get(&worktree::PathKey(repo_path("b.txt").as_ref().clone()), ())
+            .get(&crate::worktree::PathKey(repo_path("b.txt").as_ref().clone()), ())
             .unwrap()
             .ops,
         vec![
@@ -21920,7 +21920,7 @@ struct DiagnosticsPullServer {
     identifier: &'static str,
     inter_file_dependencies: bool,
     workspace_diagnostics: bool,
-    initializer: Option<Box<dyn 'static + Send + Sync + Fn(&mut lsp::FakeLanguageServer)>>,
+    initializer: Option<Box<dyn 'static + Send + Sync + Fn(&mut language::lsp::FakeLanguageServer)>>,
 }
 
 async fn diagnostics_pull_project(
@@ -21929,7 +21929,7 @@ async fn diagnostics_pull_project(
     server: DiagnosticsPullServer,
 ) -> (
     Entity<Project>,
-    futures::channel::mpsc::UnboundedReceiver<lsp::FakeLanguageServer>,
+    futures::channel::mpsc::UnboundedReceiver<language::lsp::FakeLanguageServer>,
 ) {
     init_test(cx);
 
@@ -21943,16 +21943,16 @@ async fn diagnostics_pull_project(
     let fake_servers = language_registry.register_fake_lsp(
         "Rust",
         FakeLspAdapter {
-            capabilities: lsp::ServerCapabilities {
-                diagnostic_provider: Some(lsp::DiagnosticServerCapabilities::Options(
-                    lsp::DiagnosticOptions {
+            capabilities: language::lsp::ServerCapabilities {
+                diagnostic_provider: Some(language::lsp::DiagnosticServerCapabilities::Options(
+                    language::lsp::DiagnosticOptions {
                         identifier: Some(server.identifier.to_string()),
                         inter_file_dependencies: server.inter_file_dependencies,
                         workspace_diagnostics: server.workspace_diagnostics,
                         work_done_progress_options: Default::default(),
                     },
                 )),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
             initializer: server.initializer,
             ..FakeLspAdapter::default()
@@ -23034,7 +23034,7 @@ mod disable_ai_settings_tests {
     #[gpui::test]
     async fn test_disable_ai_project_level_settings(cx: &mut TestAppContext) {
         use settings::{LocalSettingsKind, LocalSettingsPath, SettingsLocation, SettingsStore};
-        use worktree::WorktreeId;
+        use crate::worktree::WorktreeId;
 
         cx.update(|cx| {
             settings::init(cx);
@@ -23409,7 +23409,7 @@ async fn test_staging_hunks_with_ambiguous_placement(cx: &mut gpui::TestAppConte
 }
 
 fn expected_related_information(
-    infos: &[lsp::DiagnosticRelatedInformation],
+    infos: &[language::lsp::DiagnosticRelatedInformation],
 ) -> Option<Arc<[language::RelatedInformation<Point>]>> {
     Some(
         infos
@@ -23438,7 +23438,7 @@ async fn code_action_project_with(
     Entity<Project>,
     Entity<Buffer>,
     project::lsp_store::OpenLspBufferHandle,
-    lsp::FakeLanguageServer,
+    language::lsp::FakeLanguageServer,
 ) {
     init_test(cx);
 
@@ -23475,7 +23475,7 @@ async fn code_action_project(
     Entity<Project>,
     Entity<Buffer>,
     project::lsp_store::OpenLspBufferHandle,
-    Vec<lsp::FakeLanguageServer>,
+    Vec<language::lsp::FakeLanguageServer>,
 ) {
     init_test(cx);
 
@@ -23500,9 +23500,9 @@ async fn code_action_project(
                 "TypeScript",
                 FakeLspAdapter {
                     name,
-                    capabilities: lsp::ServerCapabilities {
-                        code_action_provider: Some(lsp::CodeActionProviderCapability::Simple(true)),
-                        ..lsp::ServerCapabilities::default()
+                    capabilities: language::lsp::ServerCapabilities {
+                        code_action_provider: Some(language::lsp::CodeActionProviderCapability::Simple(true)),
+                        ..language::lsp::ServerCapabilities::default()
                     },
                     ..FakeLspAdapter::default()
                 },

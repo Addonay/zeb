@@ -1,4 +1,4 @@
-use client::ZED_URL_SCHEME;
+use project::client::ZED_URL_SCHEME;
 use gpui::{AsyncApp, actions};
 
 actions!(

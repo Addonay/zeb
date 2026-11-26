@@ -8,6 +8,8 @@
 //!
 //! A theme is a collection of colors used to build a consistent appearance for UI components across the application.
 
+pub mod syntax_theme;
+pub mod theme_settings;
 mod buffer_line_height;
 mod color_space;
 mod default_colors;

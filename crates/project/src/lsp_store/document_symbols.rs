@@ -9,7 +9,7 @@ use futures::future::{Shared, join_all};
 use gpui::{AppContext as _, AsyncApp, Context, Entity, Task};
 use itertools::Itertools;
 use language::{Buffer, BufferSnapshot, OutlineItem};
-use lsp::LanguageServerId;
+use language::lsp::LanguageServerId;
 use rpc::{TypedEnvelope, proto};
 use settings::Settings as _;
 use text::{Anchor, Bias, PointUtf16};
@@ -419,7 +419,7 @@ mod tests {
 
     fn make_symbol(
         name: &str,
-        kind: lsp::SymbolKind,
+        kind: language::lsp::SymbolKind,
         range: std::ops::Range<(u32, u32)>,
         selection_range: std::ops::Range<(u32, u32)>,
         children: Vec<DocumentSymbol>,
@@ -465,20 +465,20 @@ mod tests {
         let symbols = vec![
             make_symbol(
                 "Foo",
-                lsp::SymbolKind::STRUCT,
+                language::lsp::SymbolKind::STRUCT,
                 (0, 0)..(3, 1),
                 (0, 7)..(0, 10),
                 vec![
                     make_symbol(
                         "bar",
-                        lsp::SymbolKind::FIELD,
+                        language::lsp::SymbolKind::FIELD,
                         (1, 4)..(1, 13),
                         (1, 4)..(1, 7),
                         vec![],
                     ),
                     make_symbol(
                         "baz",
-                        lsp::SymbolKind::FIELD,
+                        language::lsp::SymbolKind::FIELD,
                         (2, 4)..(2, 15),
                         (2, 4)..(2, 7),
                         vec![],
@@ -487,12 +487,12 @@ mod tests {
             ),
             make_symbol(
                 "Foo",
-                lsp::SymbolKind::STRUCT,
+                language::lsp::SymbolKind::STRUCT,
                 (5, 0)..(9, 1),
                 (5, 5)..(5, 8),
                 vec![make_symbol(
                     "new",
-                    lsp::SymbolKind::FUNCTION,
+                    language::lsp::SymbolKind::FUNCTION,
                     (6, 4)..(8, 5),
                     (6, 7)..(6, 10),
                     vec![],
@@ -566,28 +566,28 @@ mod tests {
         let symbols = vec![
             make_symbol(
                 "line1\nline2",
-                lsp::SymbolKind::VARIABLE,
+                language::lsp::SymbolKind::VARIABLE,
                 (0, 0)..(0, 5),
                 (0, 0)..(0, 1),
                 vec![],
             ),
             make_symbol(
                 "  a  \n  b  ",
-                lsp::SymbolKind::VARIABLE,
+                language::lsp::SymbolKind::VARIABLE,
                 (1, 0)..(1, 5),
                 (1, 0)..(1, 1),
                 vec![],
             ),
             make_symbol(
                 "a\r\nb",
-                lsp::SymbolKind::VARIABLE,
+                language::lsp::SymbolKind::VARIABLE,
                 (0, 0)..(1, 5),
                 (0, 0)..(0, 1),
                 vec![],
             ),
             make_symbol(
                 "a\n\nb",
-                lsp::SymbolKind::VARIABLE,
+                language::lsp::SymbolKind::VARIABLE,
                 (0, 0)..(1, 5),
                 (0, 0)..(0, 1),
                 vec![],

@@ -9,7 +9,7 @@
 use anyhow::{Context as _, Result};
 use collections::{HashMap, HashSet, IndexMap};
 use gpui::{Context, SharedString};
-use lsp::{
+use language::lsp::{
     DiagnosticServerCapabilities, LanguageServer, LanguageServerId, OneOf,
     TextDocumentSyncSaveOptions,
 };
@@ -56,7 +56,7 @@ impl CapabilityRegistrationChange {
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(super) struct DynamicTextDocumentRegistration {
     pub(super) document_selector: Option<CompiledDocumentSelector>,
-    pub(super) server_capabilities: lsp::ServerCapabilities,
+    pub(super) server_capabilities: language::lsp::ServerCapabilities,
 }
 
 pub(super) type TextDocumentRegistrations =
@@ -66,10 +66,10 @@ pub(super) type TextDocumentRegistrations =
 pub(super) struct DynamicRegistrations {
     pub(super) did_change_watched_files: HashSet<String>,
     pub(super) text_documents: TextDocumentRegistrations,
-    workspace_folders: CapabilityRegistrations<lsp::WorkspaceFoldersServerCapabilities>,
-    workspace_symbol: CapabilityRegistrations<OneOf<bool, lsp::WorkspaceSymbolOptions>>,
-    file_operations: CapabilityRegistrations<lsp::WorkspaceFileOperationsServerCapabilities>,
-    execute_command: CapabilityRegistrations<lsp::ExecuteCommandOptions>,
+    workspace_folders: CapabilityRegistrations<language::lsp::WorkspaceFoldersServerCapabilities>,
+    workspace_symbol: CapabilityRegistrations<OneOf<bool, language::lsp::WorkspaceSymbolOptions>>,
+    file_operations: CapabilityRegistrations<language::lsp::WorkspaceFileOperationsServerCapabilities>,
+    execute_command: CapabilityRegistrations<language::lsp::ExecuteCommandOptions>,
 }
 
 impl LspStore {
@@ -79,9 +79,9 @@ impl LspStore {
         method: &str,
         registration_id: String,
         options: T,
-        document_selector: Option<lsp::DocumentSelector>,
+        document_selector: Option<language::lsp::DocumentSelector>,
         cx: &mut Context<Self>,
-        capability_of: impl Fn(&mut lsp::ServerCapabilities) -> &mut Option<T>,
+        capability_of: impl Fn(&mut language::lsp::ServerCapabilities) -> &mut Option<T>,
     ) -> anyhow::Result<CapabilityRegistrationChange> {
         let document_selector = document_selector
             .map(CompiledDocumentSelector::new)
@@ -90,7 +90,7 @@ impl LspStore {
         let local = self
             .as_local_mut()
             .context("Expected LSP Store to be local")?;
-        let mut server_capabilities = lsp::ServerCapabilities::default();
+        let mut server_capabilities = language::lsp::ServerCapabilities::default();
         *capability_of(&mut server_capabilities) = Some(options);
         let new_registration = DynamicTextDocumentRegistration {
             document_selector,
@@ -161,9 +161,9 @@ impl LspStore {
     fn unregister_dynamic_text_document_capability<T: Clone + PartialEq>(
         &mut self,
         server: &LanguageServer,
-        unregistration: &lsp::Unregistration,
+        unregistration: &language::lsp::Unregistration,
         cx: &mut Context<Self>,
-        capability_of: impl Fn(&mut lsp::ServerCapabilities) -> &mut Option<T>,
+        capability_of: impl Fn(&mut language::lsp::ServerCapabilities) -> &mut Option<T>,
     ) -> anyhow::Result<Option<CapabilityRegistrationChange>> {
         let server_id = server.server_id();
         let local = self
@@ -229,8 +229,8 @@ impl LspStore {
         server: &LanguageServer,
         method: &str,
         registration_id: String,
-        document_selector: Option<lsp::DocumentSelector>,
-        sync_options: lsp::TextDocumentSyncOptions,
+        document_selector: Option<language::lsp::DocumentSelector>,
+        sync_options: language::lsp::TextDocumentSyncOptions,
         cx: &mut Context<Self>,
     ) -> anyhow::Result<()> {
         let document_selector = document_selector
@@ -250,11 +250,11 @@ impl LspStore {
                 registration_id,
                 DynamicTextDocumentRegistration {
                     document_selector,
-                    server_capabilities: lsp::ServerCapabilities {
-                        text_document_sync: Some(lsp::TextDocumentSyncCapability::Options(
+                    server_capabilities: language::lsp::ServerCapabilities {
+                        text_document_sync: Some(language::lsp::TextDocumentSyncCapability::Options(
                             sync_options,
                         )),
-                        ..lsp::ServerCapabilities::default()
+                        ..language::lsp::ServerCapabilities::default()
                     },
                 },
             );
@@ -264,7 +264,7 @@ impl LspStore {
     fn unregister_dynamic_text_document_sync(
         &mut self,
         server: &LanguageServer,
-        unregistration: &lsp::Unregistration,
+        unregistration: &language::lsp::Unregistration,
         cx: &mut Context<Self>,
     ) -> anyhow::Result<()> {
         let local = self
@@ -313,8 +313,8 @@ impl LspStore {
                 .text_document_sync
                 .as_ref()?
             {
-                lsp::TextDocumentSyncCapability::Options(options) => Some(options.clone()),
-                lsp::TextDocumentSyncCapability::Kind(_) => None,
+                language::lsp::TextDocumentSyncCapability::Options(options) => Some(options.clone()),
+                language::lsp::TextDocumentSyncCapability::Kind(_) => None,
             }
         };
         if let Some(options) = latest_sync_options("textDocument/didChange") {
@@ -325,7 +325,7 @@ impl LspStore {
         }
         server.update_capabilities(|capabilities| {
             capabilities.text_document_sync =
-                Some(lsp::TextDocumentSyncCapability::Options(sync_options));
+                Some(language::lsp::TextDocumentSyncCapability::Options(sync_options));
         });
         self.notify_server_capabilities_updated(server, cx);
         Ok(())
@@ -342,7 +342,7 @@ impl LspStore {
         options: T,
         cx: &mut Context<Self>,
         registrations_of: impl FnOnce(&mut DynamicRegistrations) -> &mut CapabilityRegistrations<T>,
-        capability_of: impl Fn(&mut lsp::ServerCapabilities) -> &mut Option<T>,
+        capability_of: impl Fn(&mut language::lsp::ServerCapabilities) -> &mut Option<T>,
     ) -> anyhow::Result<bool> {
         let server_id = server.server_id();
         let local = self
@@ -383,10 +383,10 @@ impl LspStore {
     fn unregister_dynamic_capability<T: Clone + PartialEq>(
         &mut self,
         server: &LanguageServer,
-        unregistration: &lsp::Unregistration,
+        unregistration: &language::lsp::Unregistration,
         cx: &mut Context<Self>,
         registrations_of: impl FnOnce(&mut DynamicRegistrations) -> &mut CapabilityRegistrations<T>,
-        capability_of: impl FnOnce(&mut lsp::ServerCapabilities) -> &mut Option<T>,
+        capability_of: impl FnOnce(&mut language::lsp::ServerCapabilities) -> &mut Option<T>,
     ) -> anyhow::Result<Option<bool>> {
         let server_id = server.server_id();
         let local = self
@@ -491,13 +491,13 @@ impl LspStore {
     pub(super) fn register_server_capabilities(
         &mut self,
         server_id: LanguageServerId,
-        params: lsp::RegistrationParams,
+        params: language::lsp::RegistrationParams,
         cx: &mut Context<Self>,
     ) -> anyhow::Result<()> {
         let server = self
             .language_server_for_id(server_id)
             .with_context(|| format!("no server {server_id} found"))?;
-        let mut register_capability = |reg: lsp::Registration| -> Result<()> {
+        let mut register_capability = |reg: language::lsp::Registration| -> Result<()> {
             match reg.method.as_str() {
                 "workspace/didChangeWatchedFiles" => {
                     if let Some(options) = reg.register_options {
@@ -519,7 +519,7 @@ impl LspStore {
                 }
                 "workspace/didChangeWorkspaceFolders" => {
                     // In this case register options is an empty object, we can ignore it
-                    let caps = lsp::WorkspaceFoldersServerCapabilities {
+                    let caps = language::lsp::WorkspaceFoldersServerCapabilities {
                         supported: Some(true),
                         change_notifications: Some(OneOf::Right(reg.id.clone())),
                     };
@@ -689,7 +689,7 @@ impl LspStore {
                         parse_text_document_registration(reg.register_options.as_ref())?;
                     let options = parse_register_capabilities(reg.register_options)?;
                     let provider = match options {
-                        OneOf::Left(value) => lsp::CodeActionProviderCapability::Simple(value),
+                        OneOf::Left(value) => language::lsp::CodeActionProviderCapability::Simple(value),
                         OneOf::Right(caps) => caps,
                     };
                     self.register_dynamic_text_document_capability(
@@ -707,9 +707,9 @@ impl LspStore {
                         parse_text_document_registration(reg.register_options.as_ref())?;
                     let options = parse_register_capabilities(reg.register_options)?;
                     let provider = match options {
-                        OneOf::Left(value) => lsp::CallHierarchyServerCapability::Simple(value),
+                        OneOf::Left(value) => language::lsp::CallHierarchyServerCapability::Simple(value),
                         OneOf::Right(options) => {
-                            lsp::CallHierarchyServerCapability::Options(options)
+                            language::lsp::CallHierarchyServerCapability::Options(options)
                         }
                     };
                     self.register_dynamic_text_document_capability(
@@ -758,7 +758,7 @@ impl LspStore {
                 "textDocument/completion" => {
                     if let Some(registration_options) = reg
                         .register_options
-                        .map(serde_json::from_value::<lsp::CompletionRegistrationOptions>)
+                        .map(serde_json::from_value::<language::lsp::CompletionRegistrationOptions>)
                         .transpose()?
                     {
                         self.register_dynamic_text_document_capability(
@@ -780,7 +780,7 @@ impl LspStore {
                         parse_text_document_registration(reg.register_options.as_ref())?;
                     let options = parse_register_capabilities(reg.register_options)?;
                     let provider = match options {
-                        OneOf::Left(value) => lsp::HoverProviderCapability::Simple(value),
+                        OneOf::Left(value) => language::lsp::HoverProviderCapability::Simple(value),
                         OneOf::Right(caps) => caps,
                     };
                     self.register_dynamic_text_document_capability(
@@ -818,7 +818,7 @@ impl LspStore {
                     if let Some(sync_kind) = reg
                         .register_options
                         .and_then(|opts| opts.get("syncKind").cloned())
-                        .map(serde_json::from_value::<lsp::TextDocumentSyncKind>)
+                        .map(serde_json::from_value::<language::lsp::TextDocumentSyncKind>)
                         .transpose()?
                     {
                         self.register_dynamic_text_document_sync(
@@ -826,9 +826,9 @@ impl LspStore {
                             &reg.method,
                             reg.id,
                             document_selector,
-                            lsp::TextDocumentSyncOptions {
+                            language::lsp::TextDocumentSyncOptions {
                                 change: Some(sync_kind),
-                                ..lsp::TextDocumentSyncOptions::default()
+                                ..language::lsp::TextDocumentSyncOptions::default()
                             },
                             cx,
                         )?;
@@ -848,11 +848,11 @@ impl LspStore {
                         &reg.method,
                         reg.id,
                         document_selector,
-                        lsp::TextDocumentSyncOptions {
+                        language::lsp::TextDocumentSyncOptions {
                             save: Some(TextDocumentSyncSaveOptions::SaveOptions(
-                                lsp::SaveOptions { include_text },
+                                language::lsp::SaveOptions { include_text },
                             )),
-                            ..lsp::TextDocumentSyncOptions::default()
+                            ..language::lsp::TextDocumentSyncOptions::default()
                         },
                         cx,
                     )?;
@@ -949,7 +949,7 @@ impl LspStore {
                         parse_text_document_registration(reg.register_options.as_ref())?;
                     let options = parse_register_capabilities(reg.register_options)?;
                     let provider = match options {
-                        OneOf::Left(value) => lsp::ColorProviderCapability::Simple(value),
+                        OneOf::Left(value) => language::lsp::ColorProviderCapability::Simple(value),
                         OneOf::Right(caps) => caps,
                     };
                     if self
@@ -972,7 +972,7 @@ impl LspStore {
                         parse_text_document_registration(reg.register_options.as_ref())?;
                     let options = parse_register_capabilities(reg.register_options)?;
                     let provider = match options {
-                        OneOf::Left(value) => lsp::FoldingRangeProviderCapability::Simple(value),
+                        OneOf::Left(value) => language::lsp::FoldingRangeProviderCapability::Simple(value),
                         OneOf::Right(caps) => caps,
                     };
                     if self
@@ -1019,14 +1019,14 @@ impl LspStore {
                         parse_text_document_registration(reg.register_options.as_ref())?;
                     if let Some(caps) = reg
                         .register_options
-                        .map(serde_json::from_value::<lsp::SemanticTokensRegistrationOptions>)
+                        .map(serde_json::from_value::<language::lsp::SemanticTokensRegistrationOptions>)
                         .transpose()?
                     {
                         if self.register_dynamic_text_document_capability(
                             &server,
                             &reg.method,
                             reg.id,
-                            lsp::SemanticTokensServerCapabilities::SemanticTokensRegistrationOptions(caps),
+                            language::lsp::SemanticTokensServerCapabilities::SemanticTokensRegistrationOptions(caps),
                             document_selector,
                             cx,
                             |capabilities| &mut capabilities.semantic_tokens_provider,
@@ -1069,7 +1069,7 @@ impl LspStore {
     pub(super) fn unregister_server_capabilities(
         &mut self,
         server_id: LanguageServerId,
-        params: lsp::UnregistrationParams,
+        params: language::lsp::UnregistrationParams,
         cx: &mut Context<Self>,
     ) -> anyhow::Result<()> {
         let server = self
@@ -1377,10 +1377,10 @@ impl LspStore {
 
 fn parse_text_document_registration(
     register_options: Option<&serde_json::Value>,
-) -> Result<Option<lsp::DocumentSelector>> {
+) -> Result<Option<language::lsp::DocumentSelector>> {
     Ok(register_options
         .cloned()
-        .map(serde_json::from_value::<lsp::TextDocumentRegistrationOptions>)
+        .map(serde_json::from_value::<language::lsp::TextDocumentRegistrationOptions>)
         .transpose()?
         .and_then(|options| options.document_selector))
 }
@@ -1397,15 +1397,15 @@ fn parse_register_capabilities<T: serde::de::DeserializeOwned>(
 }
 
 fn take_text_document_sync_options(
-    capabilities: &mut lsp::ServerCapabilities,
-) -> lsp::TextDocumentSyncOptions {
+    capabilities: &mut language::lsp::ServerCapabilities,
+) -> language::lsp::TextDocumentSyncOptions {
     match capabilities.text_document_sync.take() {
-        Some(lsp::TextDocumentSyncCapability::Options(sync_options)) => sync_options,
-        Some(lsp::TextDocumentSyncCapability::Kind(sync_kind)) => {
-            let mut sync_options = lsp::TextDocumentSyncOptions::default();
+        Some(language::lsp::TextDocumentSyncCapability::Options(sync_options)) => sync_options,
+        Some(language::lsp::TextDocumentSyncCapability::Kind(sync_kind)) => {
+            let mut sync_options = language::lsp::TextDocumentSyncOptions::default();
             sync_options.change = Some(sync_kind);
             sync_options
         }
-        None => lsp::TextDocumentSyncOptions::default(),
+        None => language::lsp::TextDocumentSyncOptions::default(),
     }
 }

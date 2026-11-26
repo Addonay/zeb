@@ -3,15 +3,15 @@ use std::{
     sync::{Arc, atomic::AtomicBool},
 };
 
-use editor::Editor;
+use workspace::editor::Editor;
 use fuzzy::{StringMatch, StringMatchCandidate, match_strings};
 use gpui::{
     AnyElement, App, Context, DismissEvent, Entity, EventEmitter, FocusHandle, Focusable,
     ParentElement, Render, SharedString, Task, WeakEntity, Window, actions,
 };
 use language::Buffer;
-use lsp::{LanguageServerId, LanguageServerName};
-use picker::{Picker, PickerDelegate};
+use language::lsp::{LanguageServerId, LanguageServerName};
+use workspace::picker::{Picker, PickerDelegate};
 use project::{File, LspStore, Project};
 use ui::{HighlightedLabel, ListItem, ListItemSpacing, prelude::*};
 use workspace::{ModalView, Workspace};
@@ -496,7 +496,7 @@ mod tests {
         } = init_selector_test(cx).await;
         let (response_sender, response_receiver) = oneshot::channel();
         let response_receiver = Arc::new(Mutex::new(Some(response_receiver)));
-        fake_server.set_request_handler::<lsp::request::ExecuteCommand, _, _>({
+        fake_server.set_request_handler::<language::lsp::request::ExecuteCommand, _, _>({
             let executed_commands = executed_commands.clone();
             move |params, _| {
                 executed_commands
@@ -541,7 +541,7 @@ mod tests {
                 editor.set_text("\"foo\" 42", window, cx);
             });
         });
-        cx.dispatch_action(menu::Confirm);
+        cx.dispatch_action(ui::menu::Confirm);
         assert!(
             selector_is_open(&workspace, &cx),
             "the selector should remain open until the server responds"
@@ -556,7 +556,7 @@ mod tests {
             },
         );
 
-        cx.dispatch_action(menu::Confirm);
+        cx.dispatch_action(ui::menu::Confirm);
         assert_eq!(
             executed_commands
                 .lock()
@@ -590,7 +590,7 @@ mod tests {
             mut cx,
             ..
         } = init_selector_test(cx).await;
-        fake_server.set_request_handler::<lsp::request::ExecuteCommand, _, _>(
+        fake_server.set_request_handler::<language::lsp::request::ExecuteCommand, _, _>(
             move |_, _| async move { Err(anyhow::anyhow!("server rejected command")) },
         );
 
@@ -599,7 +599,7 @@ mod tests {
             picker.set_query("today", window, cx);
         });
         cx.run_until_parked();
-        cx.dispatch_action(menu::Confirm);
+        cx.dispatch_action(ui::menu::Confirm);
         cx.run_until_parked();
 
         assert!(
@@ -618,10 +618,10 @@ mod tests {
             },
         );
 
-        fake_server.set_request_handler::<lsp::request::ExecuteCommand, _, _>(
+        fake_server.set_request_handler::<language::lsp::request::ExecuteCommand, _, _>(
             move |_, _| async move { Ok(None) },
         );
-        cx.dispatch_action(menu::Confirm);
+        cx.dispatch_action(ui::menu::Confirm);
         cx.run_until_parked();
         assert!(
             !selector_is_open(&workspace, &cx),
@@ -640,12 +640,12 @@ mod tests {
             workspace, mut cx, ..
         } = init_selector_test_with_capabilities(
             cx,
-            lsp::ServerCapabilities {
-                execute_command_provider: Some(lsp::ExecuteCommandOptions {
+            language::lsp::ServerCapabilities {
+                execute_command_provider: Some(language::lsp::ExecuteCommandOptions {
                     commands: Vec::new(),
-                    ..lsp::ExecuteCommandOptions::default()
+                    ..language::lsp::ExecuteCommandOptions::default()
                 }),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
         )
         .await;
@@ -746,7 +746,7 @@ mod tests {
             .await
             .expect("a second server should start for the other worktree");
         let second_server_commands = Arc::new(Mutex::new(Vec::new()));
-        second_server.set_request_handler::<lsp::request::ExecuteCommand, _, _>({
+        second_server.set_request_handler::<language::lsp::request::ExecuteCommand, _, _>({
             let second_server_commands = second_server_commands.clone();
             move |params, _| {
                 second_server_commands
@@ -784,7 +784,7 @@ mod tests {
             picker.set_query("today", window, cx);
         });
         cx.run_until_parked();
-        cx.dispatch_action(menu::Confirm);
+        cx.dispatch_action(ui::menu::Confirm);
         cx.run_until_parked();
         assert_eq!(
             (
@@ -857,7 +857,7 @@ mod tests {
             picker.set_query("index", window, cx);
         });
         cx.run_until_parked();
-        cx.dispatch_action(menu::Confirm);
+        cx.dispatch_action(ui::menu::Confirm);
         cx.run_until_parked();
         assert_eq!(
             executed_commands.lock().unwrap().as_slice(),
@@ -921,9 +921,9 @@ mod tests {
         } = init_selector_test(cx).await;
         cx.update(|_, cx| {
             cx.bind_keys([
-                KeyBinding::new("tab", menu::SelectNext, None),
-                KeyBinding::new("tab", editor::actions::Tab, Some("Editor")),
-                KeyBinding::new("tab", picker::ConfirmCompletion, Some("Picker > Editor")),
+                KeyBinding::new("tab", ui::menu::SelectNext, None),
+                KeyBinding::new("tab", workspace::editor::actions::Tab, Some("Editor")),
+                KeyBinding::new("tab", workspace::picker::ConfirmCompletion, Some("Picker > Editor")),
                 KeyBinding::new(
                     "tab",
                     ToggleArgumentsFocus,
@@ -982,7 +982,7 @@ mod tests {
                 editor.set_text("next friday", window, cx);
             });
         });
-        cx.dispatch_action(menu::Confirm);
+        cx.dispatch_action(ui::menu::Confirm);
         cx.run_until_parked();
 
         assert!(
@@ -1002,8 +1002,8 @@ mod tests {
 
     struct SelectorTest {
         workspace: Entity<Workspace>,
-        fake_server: lsp::FakeLanguageServer,
-        fake_servers: UnboundedReceiver<lsp::FakeLanguageServer>,
+        fake_server: language::lsp::FakeLanguageServer,
+        fake_servers: UnboundedReceiver<language::lsp::FakeLanguageServer>,
         executed_commands: Arc<Mutex<Vec<(String, Vec<serde_json::Value>)>>>,
         cx: VisualTestContext,
     }
@@ -1011,12 +1011,12 @@ mod tests {
     async fn init_selector_test(cx: &mut TestAppContext) -> SelectorTest {
         init_selector_test_with_capabilities(
             cx,
-            lsp::ServerCapabilities {
-                execute_command_provider: Some(lsp::ExecuteCommandOptions {
+            language::lsp::ServerCapabilities {
+                execute_command_provider: Some(language::lsp::ExecuteCommandOptions {
                     commands: vec!["mdo.today".to_string(), "mdo.index".to_string()],
-                    ..lsp::ExecuteCommandOptions::default()
+                    ..language::lsp::ExecuteCommandOptions::default()
                 }),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
         )
         .await
@@ -1024,14 +1024,14 @@ mod tests {
 
     async fn init_selector_test_with_capabilities(
         cx: &mut TestAppContext,
-        capabilities: lsp::ServerCapabilities,
+        capabilities: language::lsp::ServerCapabilities,
     ) -> SelectorTest {
         collections::zlog::init_test();
         let app_state = cx.update(|cx| {
             let app_state = AppState::test(cx);
             settings::init(cx);
             super::init(cx);
-            editor::init(cx);
+            workspace::editor::init(cx);
             app_state
         });
         app_state
@@ -1103,7 +1103,7 @@ mod tests {
 
         let fake_server = fake_servers.next().await.expect("server should start");
         let executed_commands = Arc::new(Mutex::new(Vec::new()));
-        fake_server.set_request_handler::<lsp::request::ExecuteCommand, _, _>({
+        fake_server.set_request_handler::<language::lsp::request::ExecuteCommand, _, _>({
             let executed_commands = executed_commands.clone();
             move |params, _| {
                 executed_commands

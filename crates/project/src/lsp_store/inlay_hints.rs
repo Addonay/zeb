@@ -9,7 +9,7 @@ use language::{
     proto::serialize_version,
     row_chunk::{RowChunk, RowChunks},
 };
-use lsp::LanguageServerId;
+use language::lsp::LanguageServerId;
 use rpc::{TypedEnvelope, proto};
 use settings::Settings as _;
 use text::{Anchor, BufferId, BufferSnapshot, Point, ToOffset as _};
@@ -346,7 +346,7 @@ impl LspStore {
                 .get_request_timeout();
             let origin_position = hint.position;
             cx.background_spawn(async move {
-                let resolve_task = lang_server.request::<lsp::request::InlayHintResolveRequest>(
+                let resolve_task = lang_server.request::<language::lsp::request::InlayHintResolveRequest>(
                     InlayHints::project_to_lsp_hint(hint, &buffer_snapshot)?,
                     request_timeout,
                 );

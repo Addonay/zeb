@@ -7,6 +7,11 @@
 //! - [`ui_macros`] - proc_macros support for this crate
 //! - `ui_input` - the single line input component
 
+pub mod assets;
+pub mod component;
+pub mod menu;
+pub mod ui_input;
+extern crate self as ui;
 pub mod component_prelude;
 mod components;
 pub mod prelude;

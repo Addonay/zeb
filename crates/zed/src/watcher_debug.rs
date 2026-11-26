@@ -1,5 +1,5 @@
 use chrono::{DateTime, Local, Utc};
-use editor::{Editor, MultiBufferOffset};
+use workspace::editor::{Editor, MultiBufferOffset};
 use fs::fs_watcher::{WatchDiagnosticEvent, WatchRecording, WatchSnapshot};
 use gpui::{
     App, AppContext, Context, Entity, FocusHandle, Focusable, Render, Task, TitlebarOptions,
@@ -371,7 +371,7 @@ impl WatcherDebug {
             let editor = create_editor(tab, text, window, cx);
             editor.update(cx, |editor, cx| {
                 editor.change_selections(
-                    editor::SelectionEffects::no_scroll(),
+                    workspace::editor::SelectionEffects::no_scroll(),
                     window,
                     cx,
                     |selection| {
@@ -406,7 +406,7 @@ impl WatcherDebug {
         let watcher = recording.snapshot();
         let worktree_scan_exclusions = worktree_exclusions(&self.app_state, cx);
         let zed_version = AppVersion::global(cx).to_string();
-        let os_name = client::os_name(cx);
+        let os_name = project::client::os_name(cx);
         let directory = std::env::home_dir().unwrap_or_default();
         let path = cx.prompt_for_new_path(&directory, Some("filesystem-watcher.json"));
         let fs = self.app_state.fs.clone();
@@ -422,7 +422,7 @@ impl WatcherDebug {
                     let export = Export {
                         zed_version,
                         os_name,
-                        os_version: client::os_version(),
+                        os_version: project::client::os_version(),
                         watcher,
                         worktree_scan_exclusions,
                         exclusion_scope: EXCLUSION_SCOPE,
@@ -582,7 +582,7 @@ mod tests {
                     update_editor_text(&editor, "prefix\nselected path\nsuffix\n".into(), cx);
                     editor.update(cx, |editor, cx| {
                         editor.change_selections(
-                            editor::SelectionEffects::no_scroll(),
+                            workspace::editor::SelectionEffects::no_scroll(),
                             window,
                             cx,
                             |selections| {
@@ -595,7 +595,7 @@ mod tests {
                 })
                 .unwrap();
             visual.run_until_parked();
-            visual.dispatch_action(editor::actions::Copy);
+            visual.dispatch_action(workspace::editor::actions::Copy);
             visual.run_until_parked();
             assert_eq!(
                 cx.read_from_clipboard()
@@ -616,7 +616,7 @@ mod tests {
                 })
                 .unwrap();
             visual.run_until_parked();
-            visual.dispatch_action(editor::actions::Copy);
+            visual.dispatch_action(workspace::editor::actions::Copy);
             visual.run_until_parked();
             assert_eq!(
                 cx.read_from_clipboard()
@@ -663,7 +663,7 @@ mod tests {
                 view.editor(WatcherTab::RawEvents).update(cx, |editor, cx| {
                     let start = editor.text(cx).find("/kept").unwrap();
                     editor.change_selections(
-                        editor::SelectionEffects::no_scroll(),
+                        workspace::editor::SelectionEffects::no_scroll(),
                         window,
                         cx,
                         |selections| {
@@ -684,7 +684,7 @@ mod tests {
             .unwrap();
         let mut visual = gpui::VisualTestContext::from_window(window.into(), cx);
         visual.run_until_parked();
-        visual.dispatch_action(editor::actions::Copy);
+        visual.dispatch_action(workspace::editor::actions::Copy);
         visual.run_until_parked();
         assert_eq!(
             cx.read_from_clipboard()
@@ -702,7 +702,7 @@ mod tests {
             .unwrap();
         visual.run_until_parked();
         assert!(old_editor.upgrade().is_none());
-        visual.dispatch_action(editor::actions::Copy);
+        visual.dispatch_action(workspace::editor::actions::Copy);
         visual.run_until_parked();
         assert_eq!(
             cx.read_from_clipboard()
@@ -896,11 +896,11 @@ mod tests {
         assert_eq!(json["zed_version"], "1.2.3+dev.test");
         assert_eq!(
             json["os_name"],
-            cx.update(|cx| client::os_name(cx))
+            cx.update(|cx| project::client::os_name(cx))
         );
         let os_version = cx
             .background_executor
-            .spawn(async { client::os_version() })
+            .spawn(async { project::client::os_version() })
             .await;
         assert_eq!(json["os_version"], os_version);
         assert!(!os_version.is_empty());

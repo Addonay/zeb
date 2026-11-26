@@ -1,78 +1,36 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/assets",
-    "crates/buffer_diff",
     "crates/cli",
-    "crates/client",
     "crates/collections",
-    "crates/component",
-    "crates/credentials_provider",
     "crates/db",
-    "crates/editor",
-    "crates/extension",
     "crates/extension_api",
     "crates/extension_cli",
-    "crates/extension_host",
-    "crates/file_icons",
     "crates/fs",
     "crates/fuzzy",
     "crates/git",
-    "crates/git_hosting_providers",
-    "crates/git_ui",
-    "crates/github_releases",
     "crates/gpui",
     "crates/gpui_macros",
-    "crates/grammars",
     "crates/http_client",
     "crates/icons",
-    "crates/json_schema_store",
     "crates/language",
-    "crates/language_core",
-    "crates/language_detection",
-    "crates/language_extension",
-    "crates/languages",
-    "crates/lsp",
-    "crates/markdown",
-    "crates/menu",
-    "crates/migrator",
-    "crates/multi_buffer",
-    "crates/node_runtime",
     "crates/paths",
-    "crates/picker",
-    "crates/prettier",
     "crates/project",
-    "crates/project_panel",
     "crates/derive_refineable",
-    "crates/remote",
     "crates/remote_server",
     "crates/rpc",
-    "crates/session",
     "crates/settings",
-    "crates/settings_content",
-    "crates/settings_json",
     "crates/settings_macros",
-    "crates/snippet",
-    "crates/snippet_provider",
     "crates/sqlez_macros",
-    "crates/syntax_theme",
-    "crates/task",
     "crates/terminal",
     "crates/text",
     "crates/theme",
-    "crates/theme_settings",
     "crates/ui",
-    "crates/ui_input",
     "crates/ui_macros",
     "crates/util",
     "crates/util_macros",
-    "crates/vim",
-    "crates/vim_mode_setting",
     "crates/workspace",
-    "crates/worktree",
     "crates/zed",
-    "crates/zed_actions",
-    "crates/zed_credentials_provider",
     "crates/ztracing_macro",
 
     #
@@ -100,75 +58,33 @@ edition = "2024"
 # Workspace member crates
 #
 
-assets = { path = "crates/assets" }
-buffer_diff = { path = "crates/buffer_diff" }
 cli = { path = "crates/cli", default-features = false }
-client = { path = "crates/client" }
 collections = { path = "crates/collections", version = "0.1.0" }
-component = { path = "crates/component" }
-credentials_provider = { path = "crates/credentials_provider" }
 db = { path = "crates/db" }
 derive_refineable = { path = "crates/derive_refineable" }
-editor = { path = "crates/editor" }
-extension = { path = "crates/extension" }
-extension_host = { path = "crates/extension_host" }
-file_icons = { path = "crates/file_icons" }
 fs = { path = "crates/fs" }
 fuzzy = { path = "crates/fuzzy" }
 git = { path = "crates/git" }
-git_hosting_providers = { path = "crates/git_hosting_providers" }
-git_ui = { path = "crates/git_ui" }
-github_releases = { path = "crates/github_releases" }
 gpui = { path = "crates/gpui", default-features = false }
 gpui_macros = { path = "crates/gpui_macros" }
-grammars = { path = "crates/grammars" }
 http_client = { path = "crates/http_client" }
 icons = { path = "crates/icons" }
-json_schema_store = { path = "crates/json_schema_store" }
 language = { path = "crates/language" }
-language_core = { path = "crates/language_core" }
-language_detection = { path = "crates/language_detection" }
-language_extension = { path = "crates/language_extension" }
-languages = { path = "crates/languages" }
-lsp = { path = "crates/lsp" }
-markdown = { path = "crates/markdown" }
-menu = { path = "crates/menu" }
-migrator = { path = "crates/migrator" }
-multi_buffer = { path = "crates/multi_buffer" }
-node_runtime = { path = "crates/node_runtime" }
 paths = { path = "crates/paths" }
-picker = { path = "crates/picker" }
-prettier = { path = "crates/prettier" }
 project = { path = "crates/project" }
-project_panel = { path = "crates/project_panel" }
-remote = { path = "crates/remote" }
 remote_server = { path = "crates/remote_server" }
 rpc = { path = "crates/rpc" }
-session = { path = "crates/session" }
 settings = { path = "crates/settings" }
-settings_content = { path = "crates/settings_content" }
-settings_json = { path = "crates/settings_json", default-features = false }
 settings_macros = { path = "crates/settings_macros" }
-snippet = { path = "crates/snippet" }
-snippet_provider = { path = "crates/snippet_provider" }
 sqlez_macros = { path = "crates/sqlez_macros" }
-syntax_theme = { path = "crates/syntax_theme" }
-task = { path = "crates/task" }
 terminal = { path = "crates/terminal" }
 text = { path = "crates/text" }
 theme = { path = "crates/theme" }
-theme_settings = { path = "crates/theme_settings" }
 ui = { path = "crates/ui" }
-ui_input = { path = "crates/ui_input" }
 ui_macros = { path = "crates/ui_macros" }
 util = { path = "crates/util" }
 util_macros = { path = "crates/util_macros" }
-vim = { path = "crates/vim" }
-vim_mode_setting = { path = "crates/vim_mode_setting" }
 workspace = { path = "crates/workspace" }
-worktree = { path = "crates/worktree" }
-zed_actions = { path = "crates/zed_actions" }
-zed_credentials_provider = { path = "crates/zed_credentials_provider" }
 ztracing_macro = { path = "crates/ztracing_macro" }
 
 #
@@ -502,17 +418,8 @@ wasmtime-environ = { opt-level = 3 }
 wasmtime-internal-cranelift = { opt-level = 3 }
 serde_json = { opt-level = 3 }
 # Build single-source-file crates with cg=1 as it helps make `cargo build` of a whole workspace a bit faster
-assets = { codegen-units = 1 }
 collections = { codegen-units = 1 }
-file_icons = { codegen-units = 1 }
-json_schema_store = { codegen-units = 1 }
-menu = { codegen-units = 1 }
 paths = { codegen-units = 1 }
-prettier = { codegen-units = 1 }
-session = { codegen-units = 1 }
-snippet = { codegen-units = 1 }
-ui_input = { codegen-units = 1 }
-zed_actions = { codegen-units = 1 }
 
 [profile.release]
 debug = "limited"

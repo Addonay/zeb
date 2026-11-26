@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
 use gpui::{App, AsyncApp, Entity, Global, Task, WeakEntity};
-use lsp::LanguageServer;
+use language::lsp::LanguageServer;
 
 use crate::LspStore;
 
@@ -14,7 +14,7 @@ const LOGGER: collections::zlog::Logger = collections::zlog::scoped!("json-schem
 /// We can then respond to this request with the schema content on demand, thereby greatly reducing the total size of the JSON we send to the server on startup
 struct SchemaContentRequest {}
 
-impl lsp::request::Request for SchemaContentRequest {
+impl language::lsp::request::Request for SchemaContentRequest {
     type Params = Vec<String>;
 
     type Result = String;
@@ -37,7 +37,7 @@ pub fn register_schema_handler(handler: SchemaRequestHandler, cx: &mut App) {
 
 struct SchemaContentsChanged {}
 
-impl lsp::notification::Notification for SchemaContentsChanged {
+impl language::lsp::notification::Notification for SchemaContentsChanged {
     const METHOD: &'static str = "json/schemaContent";
     type Params = String;
 }

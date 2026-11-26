@@ -1441,7 +1441,7 @@ async fn test_windows_style_abs_path_trust_from_unix_client(cx: &mut TestAppCont
     use project::worktree_store::WorktreeIdCounter;
     use rpc::{AnyProtoClient, NoopProtoClient, proto};
     use util::paths::PathStyle;
-    use worktree::Worktree;
+    use crate::worktree::Worktree;
 
     init_test(cx);
 

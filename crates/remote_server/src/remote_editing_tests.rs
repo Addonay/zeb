@@ -2,17 +2,17 @@
 /// The tests in this file assume that server_cx is running on Windows too.
 /// We neead to find a way to test Windows-Non-Windows interactions.
 use crate::headless_project::HeadlessProject;
-use client::{Client, UserStore};
+use project::client::{Client, UserStore};
 use text::clock::FakeSystemClock;
 use collections::{HashMap, HashSet};
-use languages::rust_lang;
+use project::languages::rust_lang;
 
-use editor::{
+use workspace::editor::{
     Editor, SelectionEffects,
     actions::{ConfirmCodeAction, ToggleCodeActions},
     code_context_menus::CodeContextMenu,
 };
-use extension::ExtensionHostProxy;
+use project::extension::ExtensionHostProxy;
 use fs::{FakeFs, Fs};
 use futures::FutureExt as _;
 use git::{
@@ -29,11 +29,11 @@ use language::{
     OffsetRangeExt, Point, PointUtf16,
     language_settings::{AllLanguageSettings, ConfiguredLanguageServer, LanguageSettings},
 };
-use lsp::{
+use language::lsp::{
     CompletionContext, CompletionResponse, CompletionTriggerKind, DEFAULT_LSP_REQUEST_TIMEOUT,
     LanguageServerId, LanguageServerName,
 };
-use node_runtime::NodeRuntime;
+use project::node_runtime::NodeRuntime;
 #[cfg(not(windows))]
 use project::{
     AgentId,
@@ -50,9 +50,9 @@ use project::{
     search::{SearchQuery, SearchResult},
     worktree_store::WorktreeStoreEvent,
 };
-use remote::{ConnectionState, RemoteClient, RemoteClientEvent};
+use project::remote::{ConnectionState, RemoteClient, RemoteClientEvent};
 #[cfg(not(windows))]
-use remote::{MOCK_STDIO_FRAME_HEX, command::RemoteCommand};
+use project::remote::{MOCK_STDIO_FRAME_HEX, command::RemoteCommand};
 use rpc::{ErrorCode, ErrorExt as _, proto};
 use serde_json::json;
 use settings::{
@@ -1250,13 +1250,13 @@ async fn test_remote_settings(cx: &mut TestAppContext, server_cx: &mut TestAppCo
             .await
             .ok()
             .and_then(|response| response.shell)
-            .and_then(|shell| task::shell_from_proto(shell).ok())
+            .and_then(|shell| language::task::shell_from_proto(shell).ok())
     } else {
         None
     };
     assert_eq!(
         remote_shell,
-        Some(task::Shell::Program("remote-shell".to_string())),
+        Some(language::task::Shell::Program("remote-shell".to_string())),
         "Server terminal shell settings should take precedence over user settings"
     );
 
@@ -1511,10 +1511,10 @@ async fn test_remote_lsp(cx: &mut TestAppContext, server_cx: &mut TestAppContext
             "Rust",
             FakeLspAdapter {
                 name: "rust-analyzer",
-                capabilities: lsp::ServerCapabilities {
-                    completion_provider: Some(lsp::CompletionOptions::default()),
-                    rename_provider: Some(lsp::OneOf::Left(true)),
-                    ..lsp::ServerCapabilities::default()
+                capabilities: language::lsp::ServerCapabilities {
+                    completion_provider: Some(language::lsp::CompletionOptions::default()),
+                    rename_provider: Some(language::lsp::OneOf::Left(true)),
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 ..FakeLspAdapter::default()
             },
@@ -1523,10 +1523,10 @@ async fn test_remote_lsp(cx: &mut TestAppContext, server_cx: &mut TestAppContext
             "Rust",
             FakeLspAdapter {
                 name: "fake-analyzer",
-                capabilities: lsp::ServerCapabilities {
-                    completion_provider: Some(lsp::CompletionOptions::default()),
-                    rename_provider: Some(lsp::OneOf::Left(true)),
-                    ..lsp::ServerCapabilities::default()
+                capabilities: language::lsp::ServerCapabilities {
+                    completion_provider: Some(language::lsp::CompletionOptions::default()),
+                    rename_provider: Some(language::lsp::OneOf::Left(true)),
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 ..FakeLspAdapter::default()
             },
@@ -1536,10 +1536,10 @@ async fn test_remote_lsp(cx: &mut TestAppContext, server_cx: &mut TestAppContext
     let mut fake_lsp = server_cx.update(|cx| {
         headless.read(cx).languages.register_fake_lsp_server(
             LanguageServerName("rust-analyzer".into()),
-            lsp::ServerCapabilities {
-                completion_provider: Some(lsp::CompletionOptions::default()),
-                rename_provider: Some(lsp::OneOf::Left(true)),
-                ..lsp::ServerCapabilities::default()
+            language::lsp::ServerCapabilities {
+                completion_provider: Some(language::lsp::CompletionOptions::default()),
+                rename_provider: Some(language::lsp::OneOf::Left(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             None,
         )
@@ -1550,20 +1550,20 @@ async fn test_remote_lsp(cx: &mut TestAppContext, server_cx: &mut TestAppContext
             "Rust",
             FakeLspAdapter {
                 name: "fake-analyzer",
-                capabilities: lsp::ServerCapabilities {
-                    completion_provider: Some(lsp::CompletionOptions::default()),
-                    rename_provider: Some(lsp::OneOf::Left(true)),
-                    ..lsp::ServerCapabilities::default()
+                capabilities: language::lsp::ServerCapabilities {
+                    completion_provider: Some(language::lsp::CompletionOptions::default()),
+                    rename_provider: Some(language::lsp::OneOf::Left(true)),
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 ..FakeLspAdapter::default()
             },
         );
         headless.read(cx).languages.register_fake_lsp_server(
             LanguageServerName("fake-analyzer".into()),
-            lsp::ServerCapabilities {
-                completion_provider: Some(lsp::CompletionOptions::default()),
-                rename_provider: Some(lsp::OneOf::Left(true)),
-                ..lsp::ServerCapabilities::default()
+            language::lsp::ServerCapabilities {
+                completion_provider: Some(language::lsp::CompletionOptions::default()),
+                rename_provider: Some(language::lsp::OneOf::Left(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             None,
         )
@@ -1627,15 +1627,15 @@ async fn test_remote_lsp(cx: &mut TestAppContext, server_cx: &mut TestAppContext
         assert_eq!(lsp_store.as_local().unwrap().language_servers.len(), 2);
     });
 
-    fake_lsp.set_request_handler::<lsp::request::Completion, _, _>(|_, _| async move {
-        Ok(Some(CompletionResponse::Array(vec![lsp::CompletionItem {
+    fake_lsp.set_request_handler::<language::lsp::request::Completion, _, _>(|_, _| async move {
+        Ok(Some(CompletionResponse::Array(vec![language::lsp::CompletionItem {
             label: "boop".to_string(),
             ..Default::default()
         }])))
     });
 
-    fake_second_lsp.set_request_handler::<lsp::request::Completion, _, _>(|_, _| async move {
-        Ok(Some(CompletionResponse::Array(vec![lsp::CompletionItem {
+    fake_second_lsp.set_request_handler::<language::lsp::request::Completion, _, _>(|_, _| async move {
+        Ok(Some(CompletionResponse::Array(vec![language::lsp::CompletionItem {
             label: "beep".to_string(),
             ..Default::default()
         }])))
@@ -1665,13 +1665,13 @@ async fn test_remote_lsp(cx: &mut TestAppContext, server_cx: &mut TestAppContext
         vec!["boop".to_string(), "beep".to_string()]
     );
 
-    fake_lsp.set_request_handler::<lsp::request::Rename, _, _>(|_, _| async move {
-        Ok(Some(lsp::WorkspaceEdit {
+    fake_lsp.set_request_handler::<language::lsp::request::Rename, _, _>(|_, _| async move {
+        Ok(Some(language::lsp::WorkspaceEdit {
             changes: Some(
                 [(
-                    lsp::Uri::from_file_path(path!("/code/project1/src/lib.rs")).unwrap(),
-                    vec![lsp::TextEdit::new(
-                        lsp::Range::new(lsp::Position::new(0, 3), lsp::Position::new(0, 6)),
+                    language::lsp::Uri::from_file_path(path!("/code/project1/src/lib.rs")).unwrap(),
+                    vec![language::lsp::TextEdit::new(
+                        language::lsp::Range::new(language::lsp::Position::new(0, 3), language::lsp::Position::new(0, 6)),
                         "two".to_string(),
                     )],
                 )]
@@ -1707,9 +1707,9 @@ async fn test_remote_completions_with_concurrent_edit(
     )
     .await;
     let (project, headless) = init_test(&fs, cx, server_cx).await;
-    let capabilities = lsp::ServerCapabilities {
-        completion_provider: Some(lsp::CompletionOptions::default()),
-        ..lsp::ServerCapabilities::default()
+    let capabilities = language::lsp::ServerCapabilities {
+        completion_provider: Some(language::lsp::CompletionOptions::default()),
+        ..language::lsp::ServerCapabilities::default()
     };
     project.update(cx, |project, _| {
         project.languages().add(rust_lang());
@@ -1727,27 +1727,27 @@ async fn test_remote_completions_with_concurrent_edit(
             LanguageServerName(SharedString::from("rust-analyzer")),
             capabilities,
             Some(Box::new(|fake_server| {
-                fake_server.set_request_handler::<lsp::request::Completion, _, _>(
+                fake_server.set_request_handler::<language::lsp::request::Completion, _, _>(
                     |params, _| async move {
                         assert_eq!(
                             params.text_document_position.position,
-                            lsp::Position::new(0, 8)
+                            language::lsp::Position::new(0, 8)
                         );
                         Ok(Some(CompletionResponse::Array(vec![
-                            lsp::CompletionItem {
+                            language::lsp::CompletionItem {
                                 label: "boop".to_string(),
-                                text_edit: Some(lsp::CompletionTextEdit::Edit(lsp::TextEdit {
-                                    range: lsp::Range::new(
-                                        lsp::Position::new(0, 8),
-                                        lsp::Position::new(0, 8),
+                                text_edit: Some(language::lsp::CompletionTextEdit::Edit(language::lsp::TextEdit {
+                                    range: language::lsp::Range::new(
+                                        language::lsp::Position::new(0, 8),
+                                        language::lsp::Position::new(0, 8),
                                     ),
                                     new_text: "boop".to_string(),
                                 })),
-                                ..lsp::CompletionItem::default()
+                                ..language::lsp::CompletionItem::default()
                             },
-                            lsp::CompletionItem {
+                            language::lsp::CompletionItem {
                                 label: "stale".to_string(),
-                                ..lsp::CompletionItem::default()
+                                ..language::lsp::CompletionItem::default()
                             },
                         ])))
                     },
@@ -1812,12 +1812,12 @@ async fn test_remote_completion_resolve_edit_ranges(
     )
     .await;
     let (project, headless) = init_test(&fs, cx, server_cx).await;
-    let capabilities = lsp::ServerCapabilities {
-        completion_provider: Some(lsp::CompletionOptions {
+    let capabilities = language::lsp::ServerCapabilities {
+        completion_provider: Some(language::lsp::CompletionOptions {
             resolve_provider: Some(true),
-            ..lsp::CompletionOptions::default()
+            ..language::lsp::CompletionOptions::default()
         }),
-        ..lsp::ServerCapabilities::default()
+        ..language::lsp::ServerCapabilities::default()
     };
     project.update(cx, |project, _| {
         project.languages().add(rust_lang());
@@ -1835,15 +1835,15 @@ async fn test_remote_completion_resolve_edit_ranges(
             LanguageServerName(SharedString::from("rust-analyzer")),
             capabilities,
             Some(Box::new(|fake_server| {
-                fake_server.set_request_handler::<lsp::request::Completion, _, _>(
+                fake_server.set_request_handler::<language::lsp::request::Completion, _, _>(
                     |params, _| async move {
                         assert_eq!(
                             params.text_document_position.position,
-                            lsp::Position::new(0, 13)
+                            language::lsp::Position::new(0, 13)
                         );
-                        Ok(Some(CompletionResponse::Array(vec![lsp::CompletionItem {
+                        Ok(Some(CompletionResponse::Array(vec![language::lsp::CompletionItem {
                             label: "value2=".to_string(),
-                            ..lsp::CompletionItem::default()
+                            ..language::lsp::CompletionItem::default()
                         }])))
                     },
                 );
@@ -1868,14 +1868,14 @@ async fn test_remote_completion_resolve_edit_ranges(
     cx.run_until_parked();
 
     let explicit_replace_range =
-        lsp::Range::new(lsp::Position::new(0, 12), lsp::Position::new(0, 19));
+        language::lsp::Range::new(language::lsp::Position::new(0, 12), language::lsp::Position::new(0, 19));
     let explicit_insert_range =
-        lsp::Range::new(lsp::Position::new(0, 12), lsp::Position::new(0, 13));
+        language::lsp::Range::new(language::lsp::Position::new(0, 12), language::lsp::Position::new(0, 13));
     let lsp_store = project.read_with(cx, |project, _| project.lsp_store());
     for (resolved_edit, expected_insert_range, expected_replace_range, expected_text) in [
         (None, Some(13..13), 13..19, "value2="),
         (
-            Some(lsp::CompletionTextEdit::Edit(lsp::TextEdit {
+            Some(language::lsp::CompletionTextEdit::Edit(language::lsp::TextEdit {
                 range: explicit_replace_range,
                 new_text: " value2=".to_string(),
             })),
@@ -1884,8 +1884,8 @@ async fn test_remote_completion_resolve_edit_ranges(
             " value2=",
         ),
         (
-            Some(lsp::CompletionTextEdit::InsertAndReplace(
-                lsp::InsertReplaceEdit {
+            Some(language::lsp::CompletionTextEdit::InsertAndReplace(
+                language::lsp::InsertReplaceEdit {
                     insert: explicit_insert_range,
                     replace: explicit_replace_range,
                     new_text: " value2=".to_string(),
@@ -1896,12 +1896,12 @@ async fn test_remote_completion_resolve_edit_ranges(
             " value2=",
         ),
     ] {
-        fake_server.set_request_handler::<lsp::request::ResolveCompletionItem, _, _>(
+        fake_server.set_request_handler::<language::lsp::request::ResolveCompletionItem, _, _>(
             move |mut item, _| {
                 let resolved_edit = resolved_edit.clone();
                 async move {
                     assert_eq!(item.label, "value2=");
-                    item.documentation = Some(lsp::Documentation::String("resolved".to_string()));
+                    item.documentation = Some(language::lsp::Documentation::String("resolved".to_string()));
                     item.text_edit = resolved_edit;
                     Ok(item)
                 }
@@ -1962,7 +1962,7 @@ async fn test_remote_completion_resolve_edit_ranges(
             assert!(*resolved);
             assert_eq!(
                 lsp_completion.documentation,
-                Some(lsp::Documentation::String("resolved".to_string()))
+                Some(language::lsp::Documentation::String("resolved".to_string()))
             );
             assert_eq!(
                 *insert_range,
@@ -1985,12 +1985,12 @@ async fn test_remote_completion_context(cx: &mut TestAppContext, server_cx: &mut
     fs.insert_tree(path!("/code/project"), json!({ "lib.rs": "a." }))
         .await;
     let (project, headless) = init_test(&fs, cx, server_cx).await;
-    let capabilities = lsp::ServerCapabilities {
-        completion_provider: Some(lsp::CompletionOptions {
+    let capabilities = language::lsp::ServerCapabilities {
+        completion_provider: Some(language::lsp::CompletionOptions {
             trigger_characters: Some(vec![".".to_string()]),
-            ..lsp::CompletionOptions::default()
+            ..language::lsp::CompletionOptions::default()
         }),
-        ..lsp::ServerCapabilities::default()
+        ..language::lsp::ServerCapabilities::default()
     };
     project.update(cx, |project, _| {
         project.languages().add(rust_lang());
@@ -2012,7 +2012,7 @@ async fn test_remote_completion_context(cx: &mut TestAppContext, server_cx: &mut
                 let contexts = contexts.clone();
                 move |fake_server| {
                     let contexts = contexts.clone();
-                    fake_server.set_request_handler::<lsp::request::Completion, _, _>(
+                    fake_server.set_request_handler::<language::lsp::request::Completion, _, _>(
                         move |params, _| {
                             contexts.lock().unwrap().push(params.context);
                             async move { Ok(None) }
@@ -2110,9 +2110,9 @@ async fn test_remote_call_hierarchy(cx: &mut TestAppContext, server_cx: &mut Tes
             "Rust",
             FakeLspAdapter {
                 name: "rust-analyzer",
-                capabilities: lsp::ServerCapabilities {
-                    call_hierarchy_provider: Some(lsp::CallHierarchyServerCapability::Simple(true)),
-                    ..lsp::ServerCapabilities::default()
+                capabilities: language::lsp::ServerCapabilities {
+                    call_hierarchy_provider: Some(language::lsp::CallHierarchyServerCapability::Simple(true)),
+                    ..language::lsp::ServerCapabilities::default()
                 },
                 ..FakeLspAdapter::default()
             },
@@ -2122,9 +2122,9 @@ async fn test_remote_call_hierarchy(cx: &mut TestAppContext, server_cx: &mut Tes
     let mut fake_lsp = server_cx.update(|cx| {
         headless.read(cx).languages.register_fake_lsp_server(
             LanguageServerName("rust-analyzer".into()),
-            lsp::ServerCapabilities {
-                call_hierarchy_provider: Some(lsp::CallHierarchyServerCapability::Simple(true)),
-                ..lsp::ServerCapabilities::default()
+            language::lsp::ServerCapabilities {
+                call_hierarchy_provider: Some(language::lsp::CallHierarchyServerCapability::Simple(true)),
+                ..language::lsp::ServerCapabilities::default()
             },
             None,
         )
@@ -2154,23 +2154,23 @@ async fn test_remote_call_hierarchy(cx: &mut TestAppContext, server_cx: &mut Tes
     cx.run_until_parked();
 
     let fake_lsp = fake_lsp.next().await.unwrap();
-    let test_uri = lsp::Uri::from_file_path(path!("/code/project1/src/lib.rs")).unwrap();
+    let test_uri = language::lsp::Uri::from_file_path(path!("/code/project1/src/lib.rs")).unwrap();
 
-    fake_lsp.set_request_handler::<lsp::request::CallHierarchyPrepare, _, _>({
+    fake_lsp.set_request_handler::<language::lsp::request::CallHierarchyPrepare, _, _>({
         let uri = test_uri.clone();
         move |_, _| {
             let uri = uri.clone();
             async move {
-                Ok(Some(vec![lsp::CallHierarchyItem {
+                Ok(Some(vec![language::lsp::CallHierarchyItem {
                     name: "main".into(),
-                    kind: lsp::SymbolKind::FUNCTION,
+                    kind: language::lsp::SymbolKind::FUNCTION,
                     tags: None,
                     detail: Some("fn main()".into()),
                     uri,
-                    range: lsp::Range::new(lsp::Position::new(0, 0), lsp::Position::new(0, 21)),
-                    selection_range: lsp::Range::new(
-                        lsp::Position::new(0, 3),
-                        lsp::Position::new(0, 7),
+                    range: language::lsp::Range::new(language::lsp::Position::new(0, 0), language::lsp::Position::new(0, 21)),
+                    selection_range: language::lsp::Range::new(
+                        language::lsp::Position::new(0, 3),
+                        language::lsp::Position::new(0, 7),
                     ),
                     data: None,
                 }]))
@@ -2178,21 +2178,21 @@ async fn test_remote_call_hierarchy(cx: &mut TestAppContext, server_cx: &mut Tes
         }
     });
 
-    fake_lsp.set_request_handler::<lsp::request::CallHierarchyOutgoingCalls, _, _>({
+    fake_lsp.set_request_handler::<language::lsp::request::CallHierarchyOutgoingCalls, _, _>({
         move |_, _| {
             let uri = test_uri.clone();
             async move {
-                Ok(Some(vec![lsp::CallHierarchyOutgoingCall {
-                    to: lsp::CallHierarchyItem {
+                Ok(Some(vec![language::lsp::CallHierarchyOutgoingCall {
+                    to: language::lsp::CallHierarchyItem {
                         name: "helper".into(),
-                        kind: lsp::SymbolKind::FUNCTION,
+                        kind: language::lsp::SymbolKind::FUNCTION,
                         tags: None,
                         detail: Some("fn helper()".into()),
                         uri,
-                        range: lsp::Range::new(lsp::Position::new(1, 0), lsp::Position::new(1, 13)),
-                        selection_range: lsp::Range::new(
-                            lsp::Position::new(1, 3),
-                            lsp::Position::new(1, 9),
+                        range: language::lsp::Range::new(language::lsp::Position::new(1, 0), language::lsp::Position::new(1, 13)),
+                        selection_range: language::lsp::Range::new(
+                            language::lsp::Position::new(1, 3),
+                            language::lsp::Position::new(1, 9),
                         ),
                         data: None,
                     },
@@ -2242,9 +2242,9 @@ async fn test_remote_code_action_resolve(cx: &mut TestAppContext, server_cx: &mu
     cx.update(|cx| {
         let settings_store = SettingsStore::test(cx);
         cx.set_global(settings_store);
-        theme_settings::init(theme::LoadThemes::JustBase, cx);
+        theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
-        editor::init(cx);
+        workspace::editor::init(cx);
     });
 
     let fs = FakeFs::new(server_cx.executor());
@@ -2263,14 +2263,14 @@ async fn test_remote_code_action_resolve(cx: &mut TestAppContext, server_cx: &mu
 
     let (project, headless) = init_test(&fs, cx, server_cx).await;
 
-    let capabilities = lsp::ServerCapabilities {
-        code_action_provider: Some(lsp::CodeActionProviderCapability::Options(
-            lsp::CodeActionOptions {
+    let capabilities = language::lsp::ServerCapabilities {
+        code_action_provider: Some(language::lsp::CodeActionProviderCapability::Options(
+            language::lsp::CodeActionOptions {
                 resolve_provider: Some(true),
-                ..lsp::CodeActionOptions::default()
+                ..language::lsp::CodeActionOptions::default()
             },
         )),
-        ..lsp::ServerCapabilities::default()
+        ..language::lsp::ServerCapabilities::default()
     };
 
     cx.update_entity(&project, |project, _| {
@@ -2298,28 +2298,28 @@ async fn test_remote_code_action_resolve(cx: &mut TestAppContext, server_cx: &mu
             LanguageServerName("rust-analyzer".into()),
             capabilities,
             Some(Box::new(|fake_lsp| {
-                fake_lsp.set_request_handler::<lsp::request::CodeActionRequest, _, _>(
+                fake_lsp.set_request_handler::<language::lsp::request::CodeActionRequest, _, _>(
                     |_, _| async move {
-                        Ok(Some(vec![lsp::CodeActionOrCommand::CodeAction(
-                            lsp::CodeAction {
+                        Ok(Some(vec![language::lsp::CodeActionOrCommand::CodeAction(
+                            language::lsp::CodeAction {
                                 title: "Use two".to_string(),
                                 data: Some(serde_json::json!({ "id": "action" })),
-                                ..lsp::CodeAction::default()
+                                ..language::lsp::CodeAction::default()
                             },
                         )]))
                     },
                 );
-                fake_lsp.set_request_handler::<lsp::request::CodeActionResolveRequest, _, _>(
+                fake_lsp.set_request_handler::<language::lsp::request::CodeActionResolveRequest, _, _>(
                     |mut action, _| async move {
-                        action.edit = Some(lsp::WorkspaceEdit {
+                        action.edit = Some(language::lsp::WorkspaceEdit {
                             changes: Some(
                                 [(
-                                    lsp::Uri::from_file_path(path!("/code/project1/src/lib.rs"))
+                                    language::lsp::Uri::from_file_path(path!("/code/project1/src/lib.rs"))
                                         .unwrap(),
-                                    vec![lsp::TextEdit::new(
-                                        lsp::Range::new(
-                                            lsp::Position::new(0, 3),
-                                            lsp::Position::new(0, 6),
+                                    vec![language::lsp::TextEdit::new(
+                                        language::lsp::Range::new(
+                                            language::lsp::Position::new(0, 3),
+                                            language::lsp::Position::new(0, 6),
                                         ),
                                         "two".to_string(),
                                     )],
@@ -2327,7 +2327,7 @@ async fn test_remote_code_action_resolve(cx: &mut TestAppContext, server_cx: &mu
                                 .into_iter()
                                 .collect(),
                             ),
-                            ..lsp::WorkspaceEdit::default()
+                            ..language::lsp::WorkspaceEdit::default()
                         });
                         Ok(action)
                     },
@@ -2375,7 +2375,7 @@ async fn test_remote_code_action_resolve(cx: &mut TestAppContext, server_cx: &mu
         });
     });
     cx.executor()
-        .advance_clock(editor::CODE_ACTIONS_DEBOUNCE_TIMEOUT * 2);
+        .advance_clock(workspace::editor::CODE_ACTIONS_DEBOUNCE_TIMEOUT * 2);
     cx.run_until_parked();
 
     editor.update_in(cx, |editor, window, cx| {
@@ -2425,11 +2425,11 @@ async fn test_remote_code_lens_fetch_after_lsp_starts(
 
     let (project, headless) = init_test(&fs, cx, server_cx).await;
 
-    let capabilities = lsp::ServerCapabilities {
-        code_lens_provider: Some(lsp::CodeLensOptions {
+    let capabilities = language::lsp::ServerCapabilities {
+        code_lens_provider: Some(language::lsp::CodeLensOptions {
             resolve_provider: None,
         }),
-        ..lsp::ServerCapabilities::default()
+        ..language::lsp::ServerCapabilities::default()
     };
 
     cx.update_entity(&project, |project, _| {
@@ -2494,14 +2494,14 @@ async fn test_remote_code_lens_fetch_after_lsp_starts(
             LanguageServerName("rust-analyzer".into()),
             capabilities,
             Some(Box::new(|fake_lsp| {
-                fake_lsp.set_request_handler::<lsp::request::CodeLensRequest, _, _>(
+                fake_lsp.set_request_handler::<language::lsp::request::CodeLensRequest, _, _>(
                     |_, _| async move {
-                        Ok(Some(vec![lsp::CodeLens {
-                            range: lsp::Range::new(
-                                lsp::Position::new(0, 0),
-                                lsp::Position::new(0, 9),
+                        Ok(Some(vec![language::lsp::CodeLens {
+                            range: language::lsp::Range::new(
+                                language::lsp::Position::new(0, 0),
+                                language::lsp::Position::new(0, 9),
                             ),
-                            command: Some(lsp::Command {
+                            command: Some(language::lsp::Command {
                                 title: "1 reference".to_string(),
                                 command: "lens_cmd".to_string(),
                                 arguments: None,
@@ -2561,11 +2561,11 @@ async fn test_remote_code_lens_refetch_after_refresh(
 
     let (project, headless) = init_test(&fs, cx, server_cx).await;
 
-    let capabilities = lsp::ServerCapabilities {
-        code_lens_provider: Some(lsp::CodeLensOptions {
+    let capabilities = language::lsp::ServerCapabilities {
+        code_lens_provider: Some(language::lsp::CodeLensOptions {
             resolve_provider: None,
         }),
-        ..lsp::ServerCapabilities::default()
+        ..language::lsp::ServerCapabilities::default()
     };
 
     cx.update_entity(&project, |project, _| {
@@ -2596,16 +2596,16 @@ async fn test_remote_code_lens_refetch_after_refresh(
                 let lens_generation = lens_generation.clone();
                 move |fake_lsp| {
                     let lens_generation = lens_generation.clone();
-                    fake_lsp.set_request_handler::<lsp::request::CodeLensRequest, _, _>(
+                    fake_lsp.set_request_handler::<language::lsp::request::CodeLensRequest, _, _>(
                         move |_, _| {
                             let generation = lens_generation.load(Ordering::Acquire);
                             async move {
-                                Ok(Some(vec![lsp::CodeLens {
-                                    range: lsp::Range::new(
-                                        lsp::Position::new(0, 0),
-                                        lsp::Position::new(0, 9),
+                                Ok(Some(vec![language::lsp::CodeLens {
+                                    range: language::lsp::Range::new(
+                                        language::lsp::Position::new(0, 0),
+                                        language::lsp::Position::new(0, 9),
                                     ),
-                                    command: Some(lsp::Command {
+                                    command: Some(language::lsp::Command {
                                         title: format!("{generation} references"),
                                         command: "lens_cmd".to_string(),
                                         arguments: None,
@@ -2659,7 +2659,7 @@ async fn test_remote_code_lens_refetch_after_refresh(
 
     lens_generation.store(1, Ordering::Release);
     fake_lsp
-        .request::<lsp::request::CodeLensRefresh>((), DEFAULT_LSP_REQUEST_TIMEOUT)
+        .request::<language::lsp::request::CodeLensRefresh>((), DEFAULT_LSP_REQUEST_TIMEOUT)
         .await
         .into_response()
         .unwrap();
@@ -2707,11 +2707,11 @@ async fn test_remote_lsp_data_cache_converges_with_multiple_servers(
 
     let (project, headless) = init_test(&fs, cx, server_cx).await;
 
-    let capabilities = lsp::ServerCapabilities {
-        code_lens_provider: Some(lsp::CodeLensOptions {
+    let capabilities = language::lsp::ServerCapabilities {
+        code_lens_provider: Some(language::lsp::CodeLensOptions {
             resolve_provider: None,
         }),
-        ..lsp::ServerCapabilities::default()
+        ..language::lsp::ServerCapabilities::default()
     };
 
     cx.update_entity(&project, |project, _| {
@@ -2742,16 +2742,16 @@ async fn test_remote_lsp_data_cache_converges_with_multiple_servers(
                 let queried_uris = queried_uris.clone();
                 move |fake_lsp| {
                     let queried_uris = queried_uris.clone();
-                    fake_lsp.set_request_handler::<lsp::request::CodeLensRequest, _, _>(
+                    fake_lsp.set_request_handler::<language::lsp::request::CodeLensRequest, _, _>(
                         move |params, _| {
                             queried_uris.lock().unwrap().push(params.text_document.uri);
                             async move {
-                                Ok(Some(vec![lsp::CodeLens {
-                                    range: lsp::Range::new(
-                                        lsp::Position::new(0, 0),
-                                        lsp::Position::new(0, 9),
+                                Ok(Some(vec![language::lsp::CodeLens {
+                                    range: language::lsp::Range::new(
+                                        language::lsp::Position::new(0, 0),
+                                        language::lsp::Position::new(0, 9),
                                     ),
-                                    command: Some(lsp::Command {
+                                    command: Some(language::lsp::Command {
                                         title: "the lens".to_string(),
                                         command: "lens_cmd".to_string(),
                                         arguments: None,
@@ -2796,7 +2796,7 @@ async fn test_remote_lsp_data_cache_converges_with_multiple_servers(
         cx.run_until_parked();
     }
     let (buffer_1, _handle_1) = &buffers[0];
-    let queried_lib_1 = vec![lsp::Uri::from_file_path(path!("/code/project1/src/lib.rs")).unwrap()];
+    let queried_lib_1 = vec![language::lsp::Uri::from_file_path(path!("/code/project1/src/lib.rs")).unwrap()];
 
     let lsp_store = project.read_with(cx, |project, _| project.lsp_store());
     lsp_store
@@ -2870,11 +2870,11 @@ async fn test_remote_per_server_refresh_queries_only_the_refreshed_server(
 
     let (project, headless) = init_test(&fs, cx, server_cx).await;
 
-    let capabilities = lsp::ServerCapabilities {
-        code_lens_provider: Some(lsp::CodeLensOptions {
+    let capabilities = language::lsp::ServerCapabilities {
+        code_lens_provider: Some(language::lsp::CodeLensOptions {
             resolve_provider: None,
         }),
-        ..lsp::ServerCapabilities::default()
+        ..language::lsp::ServerCapabilities::default()
     };
 
     // Both the client and the headless registries need the language and the adapters:
@@ -2889,7 +2889,7 @@ async fn test_remote_per_server_refresh_queries_only_the_refreshed_server(
         ..LanguageConfig::default()
     };
     let fake_adapter =
-        |server_name: &'static str, capabilities: &lsp::ServerCapabilities| FakeLspAdapter {
+        |server_name: &'static str, capabilities: &language::lsp::ServerCapabilities| FakeLspAdapter {
             name: server_name,
             capabilities: capabilities.clone(),
             ..FakeLspAdapter::default()
@@ -2905,9 +2905,9 @@ async fn test_remote_per_server_refresh_queries_only_the_refreshed_server(
         }
     });
 
-    let request_counter = |fake_lsp: &mut lsp::FakeLanguageServer, counter: &Arc<AtomicUsize>| {
+    let request_counter = |fake_lsp: &mut language::lsp::FakeLanguageServer, counter: &Arc<AtomicUsize>| {
         let counter = counter.clone();
-        fake_lsp.set_request_handler::<lsp::request::CodeLensRequest, _, _>(move |_, _| {
+        fake_lsp.set_request_handler::<language::lsp::request::CodeLensRequest, _, _>(move |_, _| {
             counter.fetch_add(1, Ordering::Release);
             async move { Ok(Some(Vec::new())) }
         });
@@ -2976,7 +2976,7 @@ async fn test_remote_per_server_refresh_queries_only_the_refreshed_server(
     );
 
     fake_lsp_a
-        .request::<lsp::request::CodeLensRefresh>((), DEFAULT_LSP_REQUEST_TIMEOUT)
+        .request::<language::lsp::request::CodeLensRefresh>((), DEFAULT_LSP_REQUEST_TIMEOUT)
         .await
         .into_response()
         .unwrap();
@@ -3001,9 +3001,9 @@ async fn test_remote_code_lens_resolve(cx: &mut TestAppContext, server_cx: &mut 
     cx.update(|cx| {
         let settings_store = SettingsStore::test(cx);
         cx.set_global(settings_store);
-        theme_settings::init(theme::LoadThemes::JustBase, cx);
+        theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
-        editor::init(cx);
+        workspace::editor::init(cx);
         SettingsStore::update_global(cx, |store, cx| {
             store.update_user_settings(cx, |settings| {
                 settings.editor.code_lens = Some(settings::CodeLens::Menu);
@@ -3027,11 +3027,11 @@ async fn test_remote_code_lens_resolve(cx: &mut TestAppContext, server_cx: &mut 
 
     let (project, headless) = init_test(&fs, cx, server_cx).await;
 
-    let capabilities = lsp::ServerCapabilities {
-        code_lens_provider: Some(lsp::CodeLensOptions {
+    let capabilities = language::lsp::ServerCapabilities {
+        code_lens_provider: Some(language::lsp::CodeLensOptions {
             resolve_provider: Some(true),
         }),
-        ..lsp::ServerCapabilities::default()
+        ..language::lsp::ServerCapabilities::default()
     };
 
     cx.update_entity(&project, |project, _| {
@@ -3059,22 +3059,22 @@ async fn test_remote_code_lens_resolve(cx: &mut TestAppContext, server_cx: &mut 
             LanguageServerName("rust-analyzer".into()),
             capabilities,
             Some(Box::new(|fake_lsp| {
-                fake_lsp.set_request_handler::<lsp::request::CodeLensRequest, _, _>(
+                fake_lsp.set_request_handler::<language::lsp::request::CodeLensRequest, _, _>(
                     |_, _| async move {
-                        Ok(Some(vec![lsp::CodeLens {
-                            range: lsp::Range::new(
-                                lsp::Position::new(0, 0),
-                                lsp::Position::new(0, 9),
+                        Ok(Some(vec![language::lsp::CodeLens {
+                            range: language::lsp::Range::new(
+                                language::lsp::Position::new(0, 0),
+                                language::lsp::Position::new(0, 9),
                             ),
                             command: None,
                             data: Some(serde_json::json!({ "id": "lens" })),
                         }]))
                     },
                 );
-                fake_lsp.set_request_handler::<lsp::request::CodeLensResolve, _, _>(
+                fake_lsp.set_request_handler::<language::lsp::request::CodeLensResolve, _, _>(
                     |lens, _| async move {
-                        Ok(lsp::CodeLens {
-                            command: Some(lsp::Command {
+                        Ok(language::lsp::CodeLens {
+                            command: Some(language::lsp::Command {
                                 title: "1 reference".to_string(),
                                 command: "noop".to_string(),
                                 arguments: None,
@@ -3125,7 +3125,7 @@ async fn test_remote_code_lens_resolve(cx: &mut TestAppContext, server_cx: &mut 
         });
     });
     cx.executor()
-        .advance_clock(editor::CODE_ACTIONS_DEBOUNCE_TIMEOUT * 2);
+        .advance_clock(workspace::editor::CODE_ACTIONS_DEBOUNCE_TIMEOUT * 2);
     cx.run_until_parked();
 
     editor.update_in(cx, |editor, window, cx| {
@@ -3252,7 +3252,7 @@ async fn test_remote_cancel_language_server_work(
         fake_lsp
             .start_progress_with(
                 "another-token",
-                lsp::WorkDoneProgressBegin {
+                language::lsp::WorkDoneProgressBegin {
                     cancellable: Some(false),
                     ..Default::default()
                 },
@@ -3264,7 +3264,7 @@ async fn test_remote_cancel_language_server_work(
         fake_lsp
             .start_progress_with(
                 progress_token,
-                lsp::WorkDoneProgressBegin {
+                language::lsp::WorkDoneProgressBegin {
                     cancellable: Some(true),
                     ..Default::default()
                 },
@@ -3282,11 +3282,11 @@ async fn test_remote_cancel_language_server_work(
 
         // Verify the cancellation was received on the server side
         let cancel_notification = fake_lsp
-            .receive_notification::<lsp::notification::WorkDoneProgressCancel>()
+            .receive_notification::<language::lsp::notification::WorkDoneProgressCancel>()
             .await;
         assert_eq!(
             cancel_notification.token,
-            lsp::NumberOrString::String(progress_token.into())
+            language::lsp::NumberOrString::String(progress_token.into())
         );
     }
 
@@ -3298,7 +3298,7 @@ async fn test_remote_cancel_language_server_work(
         fake_lsp
             .start_progress_with(
                 progress_token,
-                lsp::WorkDoneProgressBegin {
+                language::lsp::WorkDoneProgressBegin {
                     cancellable: Some(true),
                     ..Default::default()
                 },
@@ -3320,11 +3320,11 @@ async fn test_remote_cancel_language_server_work(
 
         // Verify the cancellation was received on the server side
         let cancel_notification = fake_lsp
-            .receive_notification::<lsp::notification::WorkDoneProgressCancel>()
+            .receive_notification::<language::lsp::notification::WorkDoneProgressCancel>()
             .await;
         assert_eq!(
             cancel_notification.token,
-            lsp::NumberOrString::String(progress_token.to_owned())
+            language::lsp::NumberOrString::String(progress_token.to_owned())
         );
     }
 }
@@ -4125,8 +4125,8 @@ async fn test_remote_private_file_redaction(
         .await
         .expect("env language");
     cx.update(|cx| {
-        theme_settings::init(theme::LoadThemes::JustBase, cx);
-        editor::init(cx);
+        theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
+        workspace::editor::init(cx);
     });
 
     let (worktree, _) = project
@@ -4172,7 +4172,7 @@ async fn test_remote_private_file_redaction(
             editor.update(cx, |editor, cx| {
                 let snapshot = editor.display_snapshot(cx);
                 let ranges =
-                    editor.redacted_ranges(editor::Anchor::Min..editor::Anchor::Max, &snapshot, cx);
+                    editor.redacted_ranges(workspace::editor::Anchor::Min..workspace::editor::Anchor::Max, &snapshot, cx);
                 let points = ranges
                     .iter()
                     .map(|range| range.start.to_point(&snapshot)..range.end.to_point(&snapshot))
@@ -5066,12 +5066,12 @@ async fn test_remote_git_diffs_when_recv_update_repository_delay(
     cx.update(|cx| {
         let settings_store = SettingsStore::test(cx);
         cx.set_global(settings_store);
-        theme_settings::init(theme::LoadThemes::JustBase, cx);
+        theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
-        editor::init(cx);
+        workspace::editor::init(cx);
     });
 
-    use editor::Editor;
+    use workspace::editor::Editor;
     use gpui::VisualContext;
     let text_2 = "
         fn one() -> usize {
@@ -5407,15 +5407,15 @@ async fn test_remote_apply_code_action_skips_unadvertised_command(
     let mut fake_lsp = server_cx.update(|cx| {
         headless.read(cx).languages.register_fake_lsp_server(
             LanguageServerName("rust-analyzer".into()),
-            lsp::ServerCapabilities {
-                execute_command_provider: Some(lsp::ExecuteCommandOptions {
+            language::lsp::ServerCapabilities {
+                execute_command_provider: Some(language::lsp::ExecuteCommandOptions {
                     commands: Vec::new(),
                     ..Default::default()
                 }),
                 ..Default::default()
             },
             Some(Box::new(|fake| {
-                fake.set_request_handler::<lsp::request::ExecuteCommand, _, _>(
+                fake.set_request_handler::<language::lsp::request::ExecuteCommand, _, _>(
                     |params, _| async move {
                         panic!(
                             "Unadvertised command {} must not reach the language server",
@@ -5468,7 +5468,7 @@ async fn test_remote_apply_code_action_skips_unadvertised_command(
     let action = project::CodeAction {
         server_id,
         range: language::Anchor::min_min_range_for_buffer(buffer_id),
-        lsp_action: project::LspAction::Command(lsp::Command {
+        lsp_action: project::LspAction::Command(language::lsp::Command {
             title: "\u{25b6}\u{fe0e} Run Tests".into(),
             command: "rust-analyzer.runSingle".into(),
             arguments: Some(vec![json!({"label": "test-mod tests"})]),
@@ -5526,7 +5526,7 @@ async fn test_remote_lsp_show_document(cx: &mut TestAppContext, server_cx: &mut 
     let mut fake_lsp = server_cx.update(|cx| {
         headless.read(cx).languages.register_fake_lsp_server(
             LanguageServerName("rust-analyzer".into()),
-            lsp::ServerCapabilities::default(),
+            language::lsp::ServerCapabilities::default(),
             None,
         )
     });
@@ -5555,8 +5555,8 @@ async fn test_remote_lsp_show_document(cx: &mut TestAppContext, server_cx: &mut 
 
     let fake_lsp = fake_lsp.next().await.unwrap();
 
-    let shown_uri = lsp::Uri::from_file_path(path!("/code/project1/src/other.rs")).unwrap();
-    let shown_selection = lsp::Range::new(lsp::Position::new(0, 3), lsp::Position::new(0, 6));
+    let shown_uri = language::lsp::Uri::from_file_path(path!("/code/project1/src/other.rs")).unwrap();
+    let shown_selection = language::lsp::Range::new(language::lsp::Position::new(0, 3), language::lsp::Position::new(0, 6));
     let handled_requests = Arc::new(AtomicUsize::new(0));
     cx.update({
         let project = project.clone();
@@ -5577,8 +5577,8 @@ async fn test_remote_lsp_show_document(cx: &mut TestAppContext, server_cx: &mut 
     });
 
     let response = fake_lsp
-        .request::<lsp::request::ShowDocument>(
-            lsp::ShowDocumentParams {
+        .request::<language::lsp::request::ShowDocument>(
+            language::lsp::ShowDocumentParams {
                 uri: shown_uri,
                 external: None,
                 take_focus: Some(true),
@@ -5589,7 +5589,7 @@ async fn test_remote_lsp_show_document(cx: &mut TestAppContext, server_cx: &mut 
         .await
         .into_response()
         .expect("show document request should not error");
-    assert_eq!(response, lsp::ShowDocumentResult { success: true });
+    assert_eq!(response, language::lsp::ShowDocumentResult { success: true });
     assert_eq!(handled_requests.load(Ordering::Acquire), 1);
 }
 
@@ -5633,15 +5633,15 @@ async fn test_remote_execute_lsp_command(cx: &mut TestAppContext, server_cx: &mu
     let mut fake_lsp = server_cx.update(|cx| {
         headless.read(cx).languages.register_fake_lsp_server(
             LanguageServerName("rust-analyzer".into()),
-            lsp::ServerCapabilities {
-                execute_command_provider: Some(lsp::ExecuteCommandOptions {
+            language::lsp::ServerCapabilities {
+                execute_command_provider: Some(language::lsp::ExecuteCommandOptions {
                     commands: vec!["the-command".to_string()],
-                    ..lsp::ExecuteCommandOptions::default()
+                    ..language::lsp::ExecuteCommandOptions::default()
                 }),
-                ..lsp::ServerCapabilities::default()
+                ..language::lsp::ServerCapabilities::default()
             },
             Some(Box::new(|fake| {
-                fake.set_request_handler::<lsp::request::ExecuteCommand, _, _>(
+                fake.set_request_handler::<language::lsp::request::ExecuteCommand, _, _>(
                     |params, _| async move {
                         assert_eq!(params.command, "the-command");
                         assert_eq!(params.arguments, vec![json!("foo"), json!(42)]);
@@ -5729,12 +5729,12 @@ async fn test_remote_restore_unstaged_hunk_clears_diff(
     cx.update(|cx| {
         let settings_store = SettingsStore::test(cx);
         cx.set_global(settings_store);
-        theme_settings::init(theme::LoadThemes::JustBase, cx);
+        theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
-        editor::init(cx);
+        workspace::editor::init(cx);
     });
 
-    use editor::Editor;
+    use workspace::editor::Editor;
     use gpui::VisualContext;
 
     let base_text = "
@@ -5802,7 +5802,7 @@ async fn test_remote_restore_unstaged_hunk_clears_diff(
         let snapshot = editor.snapshot(window, cx);
         let hunks: Vec<_> = editor
             .diff_hunks_in_ranges(
-                &[editor::Anchor::Min..editor::Anchor::Max],
+                &[workspace::editor::Anchor::Min..workspace::editor::Anchor::Max],
                 &snapshot.buffer_snapshot(),
             )
             .collect();
@@ -5810,7 +5810,7 @@ async fn test_remote_restore_unstaged_hunk_clears_diff(
     });
 
     cx.update_window_entity(&editor, |editor, window, cx| {
-        editor.select_all(&editor::actions::SelectAll, window, cx);
+        editor.select_all(&workspace::editor::actions::SelectAll, window, cx);
         editor.git_restore(&git::Restore, window, cx);
     });
     cx.executor().run_until_parked();
@@ -5824,7 +5824,7 @@ async fn test_remote_restore_unstaged_hunk_clears_diff(
         );
 
         let hunks: Vec<_> = editor
-            .diff_hunks_in_ranges(&[editor::Anchor::Min..editor::Anchor::Max], &snapshot)
+            .diff_hunks_in_ranges(&[workspace::editor::Anchor::Min..workspace::editor::Anchor::Max], &snapshot)
             .collect();
         assert!(hunks.is_empty(), "should have no diff hunks after restore");
     });
@@ -6340,7 +6340,7 @@ async fn test_log_store_keys_remote_events_by_primary_kind_on_supplementary_id_c
     project.update(cx, |_, cx| {
         cx.emit(project::Event::LanguageServerLog(
             server_id,
-            LanguageServerLogType::Log(lsp::MessageType::LOG),
+            LanguageServerLogType::Log(language::lsp::MessageType::LOG),
             "host server log".to_string(),
         ));
     });

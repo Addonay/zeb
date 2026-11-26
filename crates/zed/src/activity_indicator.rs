@@ -1,6 +1,6 @@
-use picker::auto_update::DismissMessage;
-use editor::Editor;
-use extension_host::{ExtensionOperation, ExtensionStore};
+use workspace::picker::auto_update::DismissMessage;
+use workspace::editor::Editor;
+use project::extension_host::{ExtensionOperation, ExtensionStore};
 use futures::StreamExt;
 use gpui::{
     App, Context, Entity, EventEmitter, InteractiveElement as _, ParentElement as _, Render,

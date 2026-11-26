@@ -1,5 +1,5 @@
 use crate::{ButtonLink, ListItem, prelude::*};
-use component::{Component, ComponentScope, example_group, single_example};
+use crate::component::{Component, ComponentScope, example_group, single_example};
 use gpui::{IntoElement, ParentElement, SharedString};
 
 #[derive(IntoElement, RegisterComponent)]

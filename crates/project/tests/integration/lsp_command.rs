@@ -1,21 +1,21 @@
 use std::str::FromStr;
 
-use lsp::{DiagnosticSeverity, DiagnosticTag};
+use language::lsp::{DiagnosticSeverity, DiagnosticTag};
 use project::lsp_command::*;
 use rpc::proto::{self};
 use serde_json::json;
 
 #[test]
 fn test_serialize_lsp_diagnostic() {
-    let lsp_diagnostic = lsp::Diagnostic {
-        range: lsp::Range {
-            start: lsp::Position::new(0, 1),
-            end: lsp::Position::new(2, 3),
+    let lsp_diagnostic = language::lsp::Diagnostic {
+        range: language::lsp::Range {
+            start: language::lsp::Position::new(0, 1),
+            end: language::lsp::Position::new(2, 3),
         },
         severity: Some(DiagnosticSeverity::ERROR),
-        code: Some(lsp::NumberOrString::String("E001".to_string())),
+        code: Some(language::lsp::NumberOrString::String("E001".to_string())),
         source: Some("test-source".to_string()),
-        message: lsp::DiagnosticMessage::from("Test error message"),
+        message: language::lsp::DiagnosticMessage::from("Test error message"),
         related_information: None,
         tags: Some(vec![DiagnosticTag::DEPRECATED]),
         code_description: None,
@@ -66,37 +66,37 @@ fn test_deserialize_lsp_diagnostic() {
     assert_eq!(lsp_diagnostic.severity, Some(DiagnosticSeverity::WARNING));
     assert_eq!(
         lsp_diagnostic.code,
-        Some(lsp::NumberOrString::String("ERR".to_string()))
+        Some(language::lsp::NumberOrString::String("ERR".to_string()))
     );
     assert_eq!(lsp_diagnostic.source, Some("Prism".to_string()));
     assert_eq!(
         lsp_diagnostic.message,
-        lsp::DiagnosticMessage::from("assigned but unused variable - a")
+        language::lsp::DiagnosticMessage::from("assigned but unused variable - a")
     );
 }
 
 #[test]
 fn test_related_information() {
-    let related_info = lsp::DiagnosticRelatedInformation {
-        location: lsp::Location {
-            uri: lsp::Uri::from_str("file:///test.rs").unwrap(),
-            range: lsp::Range {
-                start: lsp::Position::new(1, 1),
-                end: lsp::Position::new(1, 5),
+    let related_info = language::lsp::DiagnosticRelatedInformation {
+        location: language::lsp::Location {
+            uri: language::lsp::Uri::from_str("file:///test.rs").unwrap(),
+            range: language::lsp::Range {
+                start: language::lsp::Position::new(1, 1),
+                end: language::lsp::Position::new(1, 5),
             },
         },
         message: "Related info message".to_string(),
     };
 
-    let lsp_diagnostic = lsp::Diagnostic {
-        range: lsp::Range {
-            start: lsp::Position::new(0, 0),
-            end: lsp::Position::new(0, 1),
+    let lsp_diagnostic = language::lsp::Diagnostic {
+        range: language::lsp::Range {
+            start: language::lsp::Position::new(0, 0),
+            end: language::lsp::Position::new(0, 1),
         },
         severity: Some(DiagnosticSeverity::INFORMATION),
         code: None,
         source: Some("Prism".to_string()),
-        message: lsp::DiagnosticMessage::from("assigned but unused variable - a"),
+        message: language::lsp::DiagnosticMessage::from("assigned but unused variable - a"),
         related_information: Some(vec![related_info]),
         tags: None,
         code_description: None,
@@ -114,18 +114,18 @@ fn test_related_information() {
 
 #[test]
 fn test_serialize_lsp_diagnostic_markup_message() {
-    let message = lsp::DiagnosticMessage::MarkupContent(lsp::MarkupContent {
-        kind: lsp::MarkupKind::Markdown,
+    let message = language::lsp::DiagnosticMessage::MarkupContent(language::lsp::MarkupContent {
+        kind: language::lsp::MarkupKind::Markdown,
         value: "unused variable `a`\n\nsee [docs](https://example.com)".to_string(),
     });
-    let lsp_diagnostic = lsp::Diagnostic {
-        range: lsp::Range {
-            start: lsp::Position::new(0, 1),
-            end: lsp::Position::new(2, 3),
+    let lsp_diagnostic = language::lsp::Diagnostic {
+        range: language::lsp::Range {
+            start: language::lsp::Position::new(0, 1),
+            end: language::lsp::Position::new(2, 3),
         },
         severity: Some(DiagnosticSeverity::WARNING),
         message: message.clone(),
-        ..lsp::Diagnostic::default()
+        ..language::lsp::Diagnostic::default()
     };
 
     let proto_diagnostic = GetDocumentDiagnostics::serialize_lsp_diagnostic(lsp_diagnostic)

@@ -8,7 +8,7 @@ use gpui::{
 };
 pub use project::ProjectGroupKey;
 use project::{Project, WorktreePaths};
-use remote::RemoteConnectionOptions;
+use project::remote::RemoteConnectionOptions;
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub enum SidebarSide {
     #[default]
@@ -1145,7 +1145,7 @@ impl MultiWorkspace {
             RemoteConnectionOptions,
             &mut Window,
             &mut Context<Self>,
-        ) -> Task<Result<Option<Entity<remote::RemoteClient>>>>
+        ) -> Task<Result<Option<Entity<project::remote::RemoteClient>>>>
         + 'static,
         init: Option<Box<dyn FnOnce(&mut Workspace, &mut Window, &mut Context<Workspace>) + Send>>,
         open_mode: OpenMode,
@@ -2154,7 +2154,7 @@ impl Render for MultiWorkspace {
             (sidebar, None)
         };
 
-        let ui_font = theme_settings::setup_ui_font(window, cx);
+        let ui_font = theme::theme_settings::setup_ui_font(window, cx);
         let text_color = cx.theme().colors().text;
 
         let workspace = self.workspace().clone();

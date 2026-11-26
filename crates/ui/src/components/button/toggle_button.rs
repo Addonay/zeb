@@ -437,11 +437,11 @@ impl<T: ButtonBuilder, const COLS: usize, const ROWS: usize> RenderOnce
 }
 
 fn register_toggle_button_group() {
-    component::register_component::<ToggleButtonGroup<ToggleButtonSimple>>();
+    crate::component::register_component::<ToggleButtonGroup<ToggleButtonSimple>>();
 }
 
-component::__private::inventory::submit! {
-    component::ComponentFn::new(register_toggle_button_group)
+crate::component::__private::inventory::submit! {
+    crate::component::ComponentFn::new(register_toggle_button_group)
 }
 
 impl<T: ButtonBuilder, const COLS: usize, const ROWS: usize> Component

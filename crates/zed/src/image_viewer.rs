@@ -4,11 +4,11 @@ mod image_viewer_settings;
 use std::{path::Path, sync::Arc};
 
 use anyhow::Context as _;
-use editor::{
+use workspace::editor::{
     Editor, EditorEvent, EditorSettings, RevealInFileManager, actions::SelectAll,
     items::entry_git_aware_label_color,
 };
-use file_icons::FileIcons;
+use icons::file_icons::FileIcons;
 use gpui::{
     AnyElement, App, Bounds, Context, DispatchPhase, Element, ElementId, Entity, EventEmitter,
     FocusHandle, Focusable, Font, GlobalElementId, InspectorElementId, InteractiveElement,
@@ -23,7 +23,7 @@ use project::{
     ImageItem, Project, ProjectPath, git_store::GitStoreEvent, image_store::ImageItemEvent,
 };
 use settings::Settings;
-use theme_settings::ThemeSettings;
+use theme::theme_settings::ThemeSettings;
 use ui::{Tooltip, prelude::*};
 use util::{ResultExt as _, paths::PathExt};
 use workspace::{
@@ -975,12 +975,12 @@ impl Render for ImageViewToolbarControls {
                         }
                     })
                     .child(editor.clone())
-                    .on_action::<menu::Confirm>({
-                        move |_: &menu::Confirm, window, cx| {
+                    .on_action::<ui::menu::Confirm>({
+                        move |_: &ui::menu::Confirm, window, cx| {
                             window.blur(cx);
                         }
                     })
-                    .on_action(cx.listener(|this, _: &menu::Cancel, _, cx| {
+                    .on_action(cx.listener(|this, _: &ui::menu::Cancel, _, cx| {
                         this.cancel_edit(cx);
                     }))
                     .into_any_element()
@@ -1088,7 +1088,7 @@ mod tests {
         cx.update(|cx| {
             let settings_store = SettingsStore::test(cx);
             cx.set_global(settings_store);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         });
     }
 

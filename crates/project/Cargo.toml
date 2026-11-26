@@ -22,90 +22,130 @@ ignored = ["tracing"]
 
 
 [features]
-test-support = ["buffer_diff/test-support", "client/test-support", "language/test-support", "remote/test-support", "settings/test-support", "snippet_provider/test-support", "text/test-support", "prettier/test-support", "worktree/test-support", "gpui/test-support"]
+test-support = ["language/test-support", "settings/test-support", "text/test-support", "gpui/test-support", "collections/test-support", "rpc/test-support", "load-grammars", "util/test-support", "fs/test-support", "pretty_assertions"]
+load-grammars = ["language/load-grammars", "tree-sitter"]
+build-remote-server-binary = []
 
 [dependencies]
 aho-corasick.workspace = true
 anyhow.workspace = true
 async-channel.workspace = true
+async-compression.workspace = true
+async-fs.workspace = true
 async-lock.workspace = true
+async-tar.workspace = true
 async-trait.workspace = true
 base64.workspace = true
-buffer_diff.workspace = true
-client.workspace = true
+chrono.workspace = true
 collections.workspace = true
-credentials_provider.workspace = true
+derive_more.workspace = true
 encoding_rs.workspace = true
-extension.workspace = true
 fancy-regex.workspace = true
 fs.workspace = true
 futures.workspace = true
+futures-lite.workspace = true
 fuzzy.workspace = true
 git.workspace = true
-git_hosting_providers.workspace = true
-github_releases.workspace = true
 globset.workspace = true
 gpui.workspace = true
+heck.workspace = true
+html5ever.workspace = true
 http_client.workspace = true
+ignore.workspace = true
 image.workspace = true
 indexmap.workspace = true
 itertools.workspace = true
 language.workspace = true
-log.workspace = true
-lsp.workspace = true
-markdown.workspace = true
-node_runtime.workspace = true
+linkify.workspace = true
+log = { workspace = true, features = ["kv_unstable_std"] }
+markup5ever_rcdom.workspace = true
+moka.workspace = true
 parking_lot.workspace = true
 paths.workspace = true
 percent-encoding.workspace = true
+pet.workspace = true
+pet-conda.workspace = true
+pet-core.workspace = true
+pet-fs.workspace = true
+pet-poetry.workspace = true
+pet-reporter.workspace = true
+pet-virtualenv.workspace = true
 postage.workspace = true
-prettier.workspace = true
+pretty_assertions = { workspace = true, optional = true }
+pulldown-cmark.workspace = true
 rand.workspace = true
 regex.workspace = true
-remote.workspace = true
-rpc.workspace = true
+rpc = { workspace = true, features = ["gpui"] }
 schemars.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+serde_json_lenient.workspace = true
 settings.workspace = true
 sha2.workspace = true
 shellexpand.workspace = true
 smallvec.workspace = true
 smol.workspace = true
-snippet.workspace = true
-snippet_provider.workspace = true
-task.workspace = true
+stacksafe.workspace = true
+strum.workspace = true
 tempfile.workspace = true
 terminal.workspace = true
 text.workspace = true
+theme.workspace = true
+thiserror.workspace = true
 time.workspace = true
-toml.workspace = true
+tokio.workspace = true
+toml = { workspace = true, features = ["display"] }
 tracing.workspace = true
+tree-sitter = { workspace = true, optional = true, features = ["wasm"] }
+ui.workspace = true
 url.workspace = true
+urlencoding.workspace = true
 usvg.workspace = true
 util.workspace = true
+wasm-encoder.workspace = true
+wasmparser.workspace = true
+wasmtime.workspace = true
+wasmtime-wasi.workspace = true
 wax.workspace = true
 which.workspace = true
-worktree.workspace = true
-zed_credentials_provider.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
-buffer_diff = { workspace = true, features = ["test-support"] }
-client = { workspace = true, features = ["test-support"] }
 collections = { workspace = true, features = ["test-support"] }
+criterion.workspace = true
+ctor.workspace = true
+env_logger.workspace = true
 fs = { workspace = true, features = ["test-support"] }
-gpui = { workspace = true, features = ["test-support"] }
+git = { workspace = true, features = ["test-support"] }
+gpui = { workspace = true, features = ["test-support", "wayland", "x11"] }
+http_client = { workspace = true, features = ["test-support"] }
+image.workspace = true
+indoc.workspace = true
 language = { workspace = true, features = ["test-support"] }
-lsp = { workspace = true, features = ["test-support"] }
-prettier = { workspace = true, features = ["test-support"] }
+parking_lot.workspace = true
+paths = { workspace = true, features = ["test-support"] }
 pretty_assertions.workspace = true
 project = { workspace = true, features = ["test-support"] }
-remote = { workspace = true, features = ["test-support"] }
+rand.workspace = true
 rpc = { workspace = true, features = ["test-support"] }
+serde_json.workspace = true
 settings = { workspace = true, features = ["test-support"] }
-snippet_provider = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+text = { workspace = true, features = ["test-support"] }
+theme = { workspace = true, features = ["test-support"] }
+tree-sitter = { workspace = true, features = ["wasm"] }
+tree-sitter-bash.workspace = true
+tree-sitter-c.workspace = true
+tree-sitter-cpp.workspace = true
+tree-sitter-css.workspace = true
+tree-sitter-python.workspace = true
+tree-sitter-rust.workspace = true
+tree-sitter-typescript.workspace = true
+ui.workspace = true
 unindent.workspace = true
 util = { workspace = true, features = ["test-support"] }
-worktree = { workspace = true, features = ["test-support"] }
+
+[target.'cfg(not(any(target_os = "windows", target_os = "macos")))'.dependencies]
+rustls-pki-types = "1.12"
+tokio-rustls = { workspace = true, features = ["tls12", "ring"] }

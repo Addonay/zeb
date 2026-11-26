@@ -9,9 +9,9 @@ use text::{Anchor, BufferId};
 
 #[test]
 fn test_markup_diagnostics_round_trip() {
-    let untrimmed_entry = markup_entry(lsp::MarkupKind::Markdown, "\n**message**\n");
-    let trimmed_entry = markup_entry(lsp::MarkupKind::Markdown, "**message**");
-    let plain_text_entry = markup_entry(lsp::MarkupKind::PlainText, "  plain  ");
+    let untrimmed_entry = markup_entry(crate::lsp::MarkupKind::Markdown, "\n**message**\n");
+    let trimmed_entry = markup_entry(crate::lsp::MarkupKind::Markdown, "**message**");
+    let plain_text_entry = markup_entry(crate::lsp::MarkupKind::PlainText, "  plain  ");
 
     let serialized = serialize_diagnostics([&untrimmed_entry, &trimmed_entry, &plain_text_entry]);
     assert_eq!(serialized[0].message, "**message**");
@@ -72,7 +72,7 @@ fn test_plain_and_adapter_markdown_diagnostics_round_trip() {
 
 #[test]
 fn test_unknown_markup_kind_degrades_to_plain_message() {
-    let entry = markup_entry(lsp::MarkupKind::Markdown, "**message**");
+    let entry = markup_entry(crate::lsp::MarkupKind::Markdown, "**message**");
     let mut serialized = serialize_diagnostics([&entry]);
     serialized[0].markup_message_kind = Some(42);
 
@@ -84,8 +84,8 @@ fn test_unknown_markup_kind_degrades_to_plain_message() {
     );
 }
 
-fn markup_entry(kind: lsp::MarkupKind, value: &str) -> DiagnosticEntry<Anchor> {
-    entry(DiagnosticMessage::from_lsp_markup(&lsp::MarkupContent {
+fn markup_entry(kind: crate::lsp::MarkupKind, value: &str) -> DiagnosticEntry<Anchor> {
+    entry(DiagnosticMessage::from_lsp_markup(&crate::lsp::MarkupContent {
         kind,
         value: value.to_string(),
     }))

@@ -1,4 +1,4 @@
-use editor::Editor;
+use workspace::editor::Editor;
 use gpui::{AppContext as _, DismissEvent, Entity, EventEmitter, Focusable, ReadGlobal, Styled};
 use ui::{
     ActiveTheme, App, Color, Context, FluentBuilder, InteractiveElement, IntoElement, Label,
@@ -37,11 +37,11 @@ impl OpenUrlModal {
         }
     }
 
-    fn cancel(&mut self, _: &menu::Cancel, _window: &mut Window, cx: &mut Context<Self>) {
+    fn cancel(&mut self, _: &ui::menu::Cancel, _window: &mut Window, cx: &mut Context<Self>) {
         cx.emit(DismissEvent);
     }
 
-    fn confirm(&mut self, _: &menu::Confirm, window: &mut Window, cx: &mut Context<Self>) {
+    fn confirm(&mut self, _: &ui::menu::Confirm, window: &mut Window, cx: &mut Context<Self>) {
         let url = self.editor.update(cx, |editor, cx| {
             let text = editor.text(cx).trim().to_string();
             editor.clear(window, cx);

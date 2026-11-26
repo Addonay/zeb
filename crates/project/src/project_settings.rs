@@ -1,11 +1,11 @@
 use anyhow::Context as _;
 use collections::HashMap;
-use extension::DebugAdapterName;
+use crate::extension::DebugAdapterName;
 use fs::Fs;
 use futures::StreamExt as _;
 use git::repository::DEFAULT_WORKTREE_DIRECTORY;
 use gpui::{AsyncApp, BorrowAppContext, Context, Entity, EventEmitter, Subscription, Task};
-use lsp::{DEFAULT_LSP_REQUEST_TIMEOUT_SECS, LanguageServerName};
+use language::lsp::{DEFAULT_LSP_REQUEST_TIMEOUT_SECS, LanguageServerName};
 use paths::{
     EDITORCONFIG_NAME, debug_task_file_name, local_debug_file_relative_path,
     local_settings_file_relative_path, local_tasks_file_relative_path,
@@ -26,9 +26,9 @@ use settings::{
     SettingsStore, parse_json_with_comments, watch_config_file,
 };
 use std::{cell::OnceCell, collections::BTreeMap, path::PathBuf, sync::Arc, time::Duration};
-use task::{DebugTaskFile, TaskTemplates, VsCodeDebugTaskFile, VsCodeTaskFile};
+use language::task::{DebugTaskFile, TaskTemplates, VsCodeDebugTaskFile, VsCodeTaskFile};
 use util::{ResultExt, rel_path::RelPath};
-use worktree::{PathChange, UpdatedEntriesSet, Worktree, WorktreeId};
+use crate::worktree::{PathChange, UpdatedEntriesSet, Worktree, WorktreeId};
 
 use crate::{
     task_store::{TaskSettingsLocation, TaskStore},
@@ -186,13 +186,13 @@ pub enum DiagnosticSeverity {
 }
 
 impl DiagnosticSeverity {
-    pub fn into_lsp(self) -> Option<lsp::DiagnosticSeverity> {
+    pub fn into_lsp(self) -> Option<language::lsp::DiagnosticSeverity> {
         match self {
             DiagnosticSeverity::Off => None,
-            DiagnosticSeverity::Error => Some(lsp::DiagnosticSeverity::ERROR),
-            DiagnosticSeverity::Warning => Some(lsp::DiagnosticSeverity::WARNING),
-            DiagnosticSeverity::Info => Some(lsp::DiagnosticSeverity::INFORMATION),
-            DiagnosticSeverity::Hint => Some(lsp::DiagnosticSeverity::HINT),
+            DiagnosticSeverity::Error => Some(language::lsp::DiagnosticSeverity::ERROR),
+            DiagnosticSeverity::Warning => Some(language::lsp::DiagnosticSeverity::WARNING),
+            DiagnosticSeverity::Info => Some(language::lsp::DiagnosticSeverity::INFORMATION),
+            DiagnosticSeverity::Hint => Some(language::lsp::DiagnosticSeverity::HINT),
         }
     }
 }
@@ -224,13 +224,13 @@ pub enum GoToDiagnosticSeverity {
     Hint = 0,
 }
 
-impl From<lsp::DiagnosticSeverity> for GoToDiagnosticSeverity {
-    fn from(severity: lsp::DiagnosticSeverity) -> Self {
+impl From<language::lsp::DiagnosticSeverity> for GoToDiagnosticSeverity {
+    fn from(severity: language::lsp::DiagnosticSeverity) -> Self {
         match severity {
-            lsp::DiagnosticSeverity::ERROR => Self::Error,
-            lsp::DiagnosticSeverity::WARNING => Self::Warning,
-            lsp::DiagnosticSeverity::INFORMATION => Self::Information,
-            lsp::DiagnosticSeverity::HINT => Self::Hint,
+            language::lsp::DiagnosticSeverity::ERROR => Self::Error,
+            language::lsp::DiagnosticSeverity::WARNING => Self::Warning,
+            language::lsp::DiagnosticSeverity::INFORMATION => Self::Information,
+            language::lsp::DiagnosticSeverity::HINT => Self::Hint,
             _ => Self::Error,
         }
     }
@@ -274,7 +274,7 @@ impl Default for GoToDiagnosticSeverityFilter {
 }
 
 impl GoToDiagnosticSeverityFilter {
-    pub fn matches(&self, severity: lsp::DiagnosticSeverity) -> bool {
+    pub fn matches(&self, severity: language::lsp::DiagnosticSeverity) -> bool {
         let severity: GoToDiagnosticSeverity = severity.into();
         match self {
             Self::Only(target) => *target == severity,
@@ -1053,7 +1053,7 @@ impl SettingsObserver {
         match event {
             WorktreeStoreEvent::WorktreeAdded(worktree) => cx
                 .subscribe(worktree, |this, worktree, event, cx| {
-                    if let worktree::Event::UpdatedEntries(changes) = event {
+                    if let crate::worktree::Event::UpdatedEntries(changes) = event {
                         this.update_local_worktree_settings(&worktree, changes, cx)
                     }
                 })

@@ -1,8 +1,8 @@
-use editor::{Editor, MultiBuffer};
+use workspace::editor::{Editor, MultiBuffer};
 use gpui::{AnyElement, Entity, Modifiers};
-use project_panel::markdown_preview::markdown_preview_view::MarkdownPreviewView;
-use project_panel::svg_preview::svg_preview_view::SvgPreviewView;
-use project_panel::tabular_data_preview::TabularDataPreviewPane;
+use workspace::project_panel::markdown_preview::markdown_preview_view::MarkdownPreviewView;
+use workspace::project_panel::svg_preview::svg_preview_view::SvgPreviewView;
+use workspace::project_panel::tabular_data_preview::TabularDataPreviewPane;
 use ui::{Tooltip, prelude::*, text_for_keystroke};
 
 use super::QuickActionBar;
@@ -41,17 +41,17 @@ impl QuickActionBar {
             PreviewTarget::Markdown(_) => (
                 "toggle-markdown-preview",
                 "Preview Markdown",
-                &project_panel::markdown_preview::OpenPreview as &dyn gpui::Action,
+                &workspace::project_panel::markdown_preview::OpenPreview as &dyn gpui::Action,
             ),
             PreviewTarget::Svg(_) => (
                 "toggle-svg-preview",
                 "Preview SVG",
-                &project_panel::svg_preview::OpenPreview as &dyn gpui::Action,
+                &workspace::project_panel::svg_preview::OpenPreview as &dyn gpui::Action,
             ),
             PreviewTarget::TabularData(_) => (
                 "toggle-tabular-preview",
                 "Preview Tabular Data",
-                &project_panel::tabular_data_preview::OpenPreview as &dyn gpui::Action,
+                &workspace::project_panel::tabular_data_preview::OpenPreview as &dyn gpui::Action,
             ),
         };
 

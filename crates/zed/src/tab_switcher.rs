@@ -2,7 +2,7 @@
 mod tab_switcher_tests;
 
 use collections::{HashMap, HashSet};
-use editor::items::{
+use workspace::editor::items::{
     entry_diagnostic_aware_icon_decoration_and_color, entry_git_aware_label_color,
 };
 use fuzzy::fuzzy_nucleo::StringMatchCandidate;
@@ -11,7 +11,7 @@ use gpui::{
     Focusable, Modifiers, ModifiersChangedEvent, MouseButton, MouseUpEvent, ParentElement, Point,
     Render, Styled, Task, TaskExt, WeakEntity, Window, actions, rems,
 };
-use picker::{Picker, PickerDelegate};
+use workspace::picker::{Picker, PickerDelegate};
 use project::Project;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -210,7 +210,7 @@ impl TabSwitcher {
             if self.picker.read(cx).delegate.matches.is_empty() {
                 cx.emit(DismissEvent)
             } else {
-                window.dispatch_action(menu::Confirm.boxed_clone(), cx);
+                window.dispatch_action(ui::menu::Confirm.boxed_clone(), cx);
             }
         }
     }

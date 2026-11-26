@@ -14,7 +14,7 @@ use gpui::{AsyncWindowContext, Axis, Entity, WeakEntity, WindowId};
 
 use language::{Toolchain, ToolchainScope};
 use project::{Project, ProjectGroupKey, bookmark_store::SerializedBookmark};
-use remote::RemoteConnectionOptions;
+use project::remote::RemoteConnectionOptions;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,

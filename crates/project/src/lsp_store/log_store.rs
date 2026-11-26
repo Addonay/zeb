@@ -9,7 +9,7 @@ use futures::{StreamExt, channel::mpsc};
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, Global, Subscription, TaskExt, WeakEntity,
 };
-use lsp::{
+use language::lsp::{
     IoKind, LanguageServer, LanguageServerId, LanguageServerName, LanguageServerSelector,
     MessageType, RequestId, TraceValue,
 };
@@ -55,7 +55,7 @@ pub struct LogStore {
 struct ProjectState {
     _subscriptions: [Subscription; 2],
     copilot_server_id: Option<LanguageServerId>,
-    copilot_log_subscription: Option<lsp::Subscription>,
+    copilot_log_subscription: Option<language::lsp::Subscription>,
 }
 
 pub trait Message: AsRef<str> {
@@ -143,7 +143,7 @@ pub struct LanguageServerState {
     pub rpc_state: Option<LanguageServerRpcState>,
     pub trace_level: TraceValue,
     pub log_level: MessageType,
-    io_logs_subscription: Option<lsp::Subscription>,
+    io_logs_subscription: Option<language::lsp::Subscription>,
     view_log_stream_refcounts: HashMap<LogKind, usize>,
     downstream_log_streams: HashMap<proto::PeerId, HashSet<LogKind>>,
 }
@@ -1286,7 +1286,7 @@ impl LogStore {
         let server_key = LanguageServerLogKey::new(server_kind.clone(), server_id);
         let weak_log_store = cx.weak_entity();
         let log_subscription =
-            server.on_notification::<lsp::notification::LogMessage, _>(move |params, cx| {
+            server.on_notification::<language::lsp::notification::LogMessage, _>(move |params, cx| {
                 weak_log_store
                     .update(cx, |log_store, cx| {
                         log_store.add_language_server_log(

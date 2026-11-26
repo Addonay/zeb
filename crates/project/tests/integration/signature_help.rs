@@ -1,5 +1,5 @@
 use gpui::{FontWeight, HighlightStyle, SharedString, TestAppContext};
-use lsp::{Documentation, MarkupContent, MarkupKind};
+use language::lsp::{Documentation, MarkupContent, MarkupKind};
 
 use project::lsp_command::signature_help::SignatureHelp;
 
@@ -12,19 +12,19 @@ fn current_parameter() -> HighlightStyle {
 
 #[gpui::test]
 fn test_create_signature_help_markdown_string_1(cx: &mut TestAppContext) {
-    let signature_help = lsp::SignatureHelp {
-        signatures: vec![lsp::SignatureInformation {
+    let signature_help = language::lsp::SignatureHelp {
+        signatures: vec![language::lsp::SignatureInformation {
             label: "fn test(foo: u8, bar: &str)".to_string(),
             documentation: Some(Documentation::String(
                 "This is a test documentation".to_string(),
             )),
             parameters: Some(vec![
-                lsp::ParameterInformation {
-                    label: lsp::ParameterLabel::Simple("foo: u8".to_string()),
+                language::lsp::ParameterInformation {
+                    label: language::lsp::ParameterLabel::Simple("foo: u8".to_string()),
                     documentation: None,
                 },
-                lsp::ParameterInformation {
-                    label: lsp::ParameterLabel::Simple("bar: &str".to_string()),
+                language::lsp::ParameterInformation {
+                    label: language::lsp::ParameterLabel::Simple("bar: &str".to_string()),
                     documentation: None,
                 },
             ]),
@@ -57,20 +57,20 @@ fn test_create_signature_help_markdown_string_1(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn test_create_signature_help_markdown_string_2(cx: &mut TestAppContext) {
-    let signature_help = lsp::SignatureHelp {
-        signatures: vec![lsp::SignatureInformation {
+    let signature_help = language::lsp::SignatureHelp {
+        signatures: vec![language::lsp::SignatureInformation {
             label: "fn test(foo: u8, bar: &str)".to_string(),
             documentation: Some(Documentation::MarkupContent(MarkupContent {
                 kind: MarkupKind::Markdown,
                 value: "This is a test documentation".to_string(),
             })),
             parameters: Some(vec![
-                lsp::ParameterInformation {
-                    label: lsp::ParameterLabel::Simple("foo: u8".to_string()),
+                language::lsp::ParameterInformation {
+                    label: language::lsp::ParameterLabel::Simple("foo: u8".to_string()),
                     documentation: None,
                 },
-                lsp::ParameterInformation {
-                    label: lsp::ParameterLabel::Simple("bar: &str".to_string()),
+                language::lsp::ParameterInformation {
+                    label: language::lsp::ParameterLabel::Simple("bar: &str".to_string()),
                     documentation: None,
                 },
             ]),
@@ -103,33 +103,33 @@ fn test_create_signature_help_markdown_string_2(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn test_create_signature_help_markdown_string_3(cx: &mut TestAppContext) {
-    let signature_help = lsp::SignatureHelp {
+    let signature_help = language::lsp::SignatureHelp {
         signatures: vec![
-            lsp::SignatureInformation {
+            language::lsp::SignatureInformation {
                 label: "fn test1(foo: u8, bar: &str)".to_string(),
                 documentation: None,
                 parameters: Some(vec![
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("foo: u8".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("foo: u8".to_string()),
                         documentation: None,
                     },
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("bar: &str".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("bar: &str".to_string()),
                         documentation: None,
                     },
                 ]),
                 active_parameter: None,
             },
-            lsp::SignatureInformation {
+            language::lsp::SignatureInformation {
                 label: "fn test2(hoge: String, fuga: bool)".to_string(),
                 documentation: None,
                 parameters: Some(vec![
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("hoge: String".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("hoge: String".to_string()),
                         documentation: None,
                     },
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("fuga: bool".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("fuga: bool".to_string()),
                         documentation: None,
                     },
                 ]),
@@ -156,33 +156,33 @@ fn test_create_signature_help_markdown_string_3(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn test_create_signature_help_markdown_string_4(cx: &mut TestAppContext) {
-    let signature_help = lsp::SignatureHelp {
+    let signature_help = language::lsp::SignatureHelp {
         signatures: vec![
-            lsp::SignatureInformation {
+            language::lsp::SignatureInformation {
                 label: "fn test1(foo: u8, bar: &str)".to_string(),
                 documentation: None,
                 parameters: Some(vec![
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("foo: u8".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("foo: u8".to_string()),
                         documentation: None,
                     },
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("bar: &str".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("bar: &str".to_string()),
                         documentation: None,
                     },
                 ]),
                 active_parameter: None,
             },
-            lsp::SignatureInformation {
+            language::lsp::SignatureInformation {
                 label: "fn test2(hoge: String, fuga: bool)".to_string(),
                 documentation: None,
                 parameters: Some(vec![
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("hoge: String".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("hoge: String".to_string()),
                         documentation: None,
                     },
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("fuga: bool".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("fuga: bool".to_string()),
                         documentation: None,
                     },
                 ]),
@@ -209,33 +209,33 @@ fn test_create_signature_help_markdown_string_4(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn test_create_signature_help_markdown_string_5(cx: &mut TestAppContext) {
-    let signature_help = lsp::SignatureHelp {
+    let signature_help = language::lsp::SignatureHelp {
         signatures: vec![
-            lsp::SignatureInformation {
+            language::lsp::SignatureInformation {
                 label: "fn test1(foo: u8, bar: &str)".to_string(),
                 documentation: None,
                 parameters: Some(vec![
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("foo: u8".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("foo: u8".to_string()),
                         documentation: None,
                     },
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("bar: &str".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("bar: &str".to_string()),
                         documentation: None,
                     },
                 ]),
                 active_parameter: None,
             },
-            lsp::SignatureInformation {
+            language::lsp::SignatureInformation {
                 label: "fn test2(hoge: String, fuga: bool)".to_string(),
                 documentation: None,
                 parameters: Some(vec![
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("hoge: String".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("hoge: String".to_string()),
                         documentation: None,
                     },
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("fuga: bool".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("fuga: bool".to_string()),
                         documentation: None,
                     },
                 ]),
@@ -262,33 +262,33 @@ fn test_create_signature_help_markdown_string_5(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn test_create_signature_help_markdown_string_6(cx: &mut TestAppContext) {
-    let signature_help = lsp::SignatureHelp {
+    let signature_help = language::lsp::SignatureHelp {
         signatures: vec![
-            lsp::SignatureInformation {
+            language::lsp::SignatureInformation {
                 label: "fn test1(foo: u8, bar: &str)".to_string(),
                 documentation: None,
                 parameters: Some(vec![
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("foo: u8".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("foo: u8".to_string()),
                         documentation: None,
                     },
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("bar: &str".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("bar: &str".to_string()),
                         documentation: None,
                     },
                 ]),
                 active_parameter: None,
             },
-            lsp::SignatureInformation {
+            language::lsp::SignatureInformation {
                 label: "fn test2(hoge: String, fuga: bool)".to_string(),
                 documentation: None,
                 parameters: Some(vec![
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("hoge: String".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("hoge: String".to_string()),
                         documentation: None,
                     },
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("fuga: bool".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("fuga: bool".to_string()),
                         documentation: None,
                     },
                 ]),
@@ -315,48 +315,48 @@ fn test_create_signature_help_markdown_string_6(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn test_create_signature_help_markdown_string_7(cx: &mut TestAppContext) {
-    let signature_help = lsp::SignatureHelp {
+    let signature_help = language::lsp::SignatureHelp {
         signatures: vec![
-            lsp::SignatureInformation {
+            language::lsp::SignatureInformation {
                 label: "fn test1(foo: u8, bar: &str)".to_string(),
                 documentation: None,
                 parameters: Some(vec![
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("foo: u8".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("foo: u8".to_string()),
                         documentation: None,
                     },
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("bar: &str".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("bar: &str".to_string()),
                         documentation: None,
                     },
                 ]),
                 active_parameter: None,
             },
-            lsp::SignatureInformation {
+            language::lsp::SignatureInformation {
                 label: "fn test2(hoge: String, fuga: bool)".to_string(),
                 documentation: None,
                 parameters: Some(vec![
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("hoge: String".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("hoge: String".to_string()),
                         documentation: None,
                     },
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("fuga: bool".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("fuga: bool".to_string()),
                         documentation: None,
                     },
                 ]),
                 active_parameter: None,
             },
-            lsp::SignatureInformation {
+            language::lsp::SignatureInformation {
                 label: "fn test3(one: usize, two: u32)".to_string(),
                 documentation: None,
                 parameters: Some(vec![
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("one: usize".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("one: usize".to_string()),
                         documentation: None,
                     },
-                    lsp::ParameterInformation {
-                        label: lsp::ParameterLabel::Simple("two: u32".to_string()),
+                    language::lsp::ParameterInformation {
+                        label: language::lsp::ParameterLabel::Simple("two: u32".to_string()),
                         documentation: None,
                     },
                 ]),
@@ -383,7 +383,7 @@ fn test_create_signature_help_markdown_string_7(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn test_create_signature_help_markdown_string_8(cx: &mut TestAppContext) {
-    let signature_help = lsp::SignatureHelp {
+    let signature_help = language::lsp::SignatureHelp {
         signatures: vec![],
         active_signature: None,
         active_parameter: None,
@@ -394,17 +394,17 @@ fn test_create_signature_help_markdown_string_8(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn test_create_signature_help_markdown_string_9(cx: &mut TestAppContext) {
-    let signature_help = lsp::SignatureHelp {
-        signatures: vec![lsp::SignatureInformation {
+    let signature_help = language::lsp::SignatureHelp {
+        signatures: vec![language::lsp::SignatureInformation {
             label: "fn test(foo: u8, bar: &str)".to_string(),
             documentation: None,
             parameters: Some(vec![
-                lsp::ParameterInformation {
-                    label: lsp::ParameterLabel::LabelOffsets([8, 15]),
+                language::lsp::ParameterInformation {
+                    label: language::lsp::ParameterLabel::LabelOffsets([8, 15]),
                     documentation: None,
                 },
-                lsp::ParameterInformation {
-                    label: lsp::ParameterLabel::LabelOffsets([17, 26]),
+                language::lsp::ParameterInformation {
+                    label: language::lsp::ParameterLabel::LabelOffsets([17, 26]),
                     documentation: None,
                 },
             ]),
@@ -430,19 +430,19 @@ fn test_create_signature_help_markdown_string_9(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn test_parameter_documentation(cx: &mut TestAppContext) {
-    let signature_help = lsp::SignatureHelp {
-        signatures: vec![lsp::SignatureInformation {
+    let signature_help = language::lsp::SignatureHelp {
+        signatures: vec![language::lsp::SignatureInformation {
             label: "fn test(foo: u8, bar: &str)".to_string(),
             documentation: Some(Documentation::String(
                 "This is a test documentation".to_string(),
             )),
             parameters: Some(vec![
-                lsp::ParameterInformation {
-                    label: lsp::ParameterLabel::Simple("foo: u8".to_string()),
+                language::lsp::ParameterInformation {
+                    label: language::lsp::ParameterLabel::Simple("foo: u8".to_string()),
                     documentation: Some(Documentation::String("The foo parameter".to_string())),
                 },
-                lsp::ParameterInformation {
-                    label: lsp::ParameterLabel::Simple("bar: &str".to_string()),
+                language::lsp::ParameterInformation {
+                    label: language::lsp::ParameterLabel::Simple("bar: &str".to_string()),
                     documentation: Some(Documentation::String("The bar parameter".to_string())),
                 },
             ]),
@@ -482,17 +482,17 @@ fn test_parameter_documentation(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn test_create_signature_help_implements_utf16_spec(cx: &mut TestAppContext) {
-    let signature_help = lsp::SignatureHelp {
-        signatures: vec![lsp::SignatureInformation {
+    let signature_help = language::lsp::SignatureHelp {
+        signatures: vec![language::lsp::SignatureInformation {
             label: "fn test(🦀: u8, 🦀: &str)".to_string(),
             documentation: None,
             parameters: Some(vec![
-                lsp::ParameterInformation {
-                    label: lsp::ParameterLabel::LabelOffsets([8, 10]),
+                language::lsp::ParameterInformation {
+                    label: language::lsp::ParameterLabel::LabelOffsets([8, 10]),
                     documentation: None,
                 },
-                lsp::ParameterInformation {
-                    label: lsp::ParameterLabel::LabelOffsets([16, 18]),
+                language::lsp::ParameterInformation {
+                    label: language::lsp::ParameterLabel::LabelOffsets([16, 18]),
                     documentation: None,
                 },
             ]),

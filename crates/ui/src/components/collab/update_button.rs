@@ -326,7 +326,7 @@ mod tests {
         cx.update(|cx| {
             let settings_store = settings::SettingsStore::test(cx);
             cx.set_global(settings_store);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         });
         let tooltip_built = Rc::new(Cell::new(false));
         let tooltip_rendered = Rc::new(Cell::new(0));

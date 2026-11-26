@@ -1,4 +1,4 @@
-use editor::Editor;
+use workspace::editor::Editor;
 use gpui::{App, Entity, Subscription, WeakEntity};
 use language::LineEnding;
 use ui::{Tooltip, prelude::*};

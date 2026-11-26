@@ -564,7 +564,7 @@ mod tests {
         cx.update(|cx| {
             let settings_store = settings::SettingsStore::test(cx);
             cx.set_global(settings_store);
-            theme_settings::init(theme::LoadThemes::JustBase, cx);
+            theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
         });
         for (top, opens_above) in [(px(40.), false), (px(560.), true)] {
             let handle = PopoverMenuHandle::default();
