@@ -85,6 +85,7 @@ language.workspace = true
 large_file.workspace = true
 log.workspace = true
 mimalloc = { version = "0.1", optional = true }
+notebooks.workspace = true
 ordered-float.workspace = true
 parking_lot.workspace = true
 paths.workspace = true

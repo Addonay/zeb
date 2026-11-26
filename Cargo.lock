@@ -4853,6 +4853,33 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0676bb32a98c1a483ce53e500a81ad9c3d5b3f7c920c28c24e9cb0980d0b5bc8"
 
 [[package]]
+name = "notebooks"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "collections",
+ "futures 0.3.34",
+ "gpui",
+ "icons",
+ "language",
+ "libc",
+ "log",
+ "parking_lot",
+ "project",
+ "serde",
+ "serde_json",
+ "settings",
+ "smol",
+ "tempfile",
+ "theme",
+ "ui",
+ "util",
+ "uuid",
+ "workspace",
+]
+
+[[package]]
 name = "notify"
 version = "9.0.0-rc.4"
 source = "git+https://github.com/zed-industries/notify?rev=d842f16b2716bd60f09caf3ae3a894237ab38f54#d842f16b2716bd60f09caf3ae3a894237ab38f54"
@@ -11692,6 +11719,7 @@ dependencies = [
  "libc",
  "log",
  "mimalloc",
+ "notebooks",
  "ordered-float",
  "parking_lot",
  "paths",

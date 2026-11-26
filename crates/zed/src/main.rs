@@ -562,6 +562,7 @@ fn main() {
 
         workspace::editor::init(cx);
         large_file::init(cx);
+        notebooks::init(cx);
         crate::image_viewer::init(cx);
         workspace::project_panel::diagnostics::init(cx);
 

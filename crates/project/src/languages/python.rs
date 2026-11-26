@@ -366,10 +366,6 @@ impl LspAdapter for TyLspAdapter {
         Self::SERVER_NAME
     }
 
-    fn is_opt_in_for(&self, language: &LanguageName) -> bool {
-        language == "Python"
-    }
-
     async fn label_for_completion(
         &self,
         item: &language::lsp::CompletionItem,
@@ -2078,6 +2074,10 @@ impl LspAdapter for BasedPyrightLspAdapter {
         Self::SERVER_NAME
     }
 
+    fn is_opt_in_for(&self, language: &LanguageName) -> bool {
+        language == "Python"
+    }
+
     async fn initialization_options(
         self: Arc<Self>,
         _: &Arc<dyn LspAdapterDelegate>,
@@ -2740,6 +2740,10 @@ impl PyreflyLspAdapter {
 impl LspAdapter for PyreflyLspAdapter {
     fn name(&self) -> LanguageServerName {
         Self::SERVER_NAME
+    }
+
+    fn is_opt_in_for(&self, language: &LanguageName) -> bool {
+        language == "Python"
     }
 
     async fn process_completions(&self, _items: &mut [language::lsp::CompletionItem]) {}

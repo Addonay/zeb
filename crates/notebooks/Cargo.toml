@@ -1,0 +1,37 @@
+[package]
+name = "notebooks"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+license = "GPL-3.0-or-later"
+description = "Colab-grade native Python (.ipynb) notebooks with automatic runtime detection for Zed"
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/notebooks.rs"
+doctest = false
+
+[dependencies]
+anyhow.workspace = true
+base64.workspace = true
+collections.workspace = true
+futures.workspace = true
+gpui.workspace = true
+icons.workspace = true
+language.workspace = true
+libc.workspace = true
+log.workspace = true
+parking_lot.workspace = true
+project.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+settings.workspace = true
+smol.workspace = true
+tempfile.workspace = true
+theme.workspace = true
+ui.workspace = true
+util.workspace = true
+uuid.workspace = true
+workspace.workspace = true

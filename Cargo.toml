@@ -15,6 +15,7 @@ members = [
     "crates/icons",
     "crates/language",
     "crates/large_file",
+    "crates/notebooks",
     "crates/paths",
     "crates/project",
     "crates/remote_server",
@@ -65,6 +66,7 @@ http_client = { path = "crates/http_client" }
 icons = { path = "crates/icons" }
 language = { path = "crates/language" }
 large_file = { path = "crates/large_file" }
+notebooks = { path = "crates/notebooks" }
 paths = { path = "crates/paths" }
 project = { path = "crates/project" }
 remote_server = { path = "crates/remote_server" }

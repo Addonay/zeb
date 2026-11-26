@@ -122,9 +122,9 @@ pub fn init(languages: Arc<LanguageRegistry>, fs: Arc<dyn Fs>, node: NodeRuntime
         LanguageInfo {
             name: "python",
             adapters: vec![
-                basedpyright_lsp_adapter,
-                ruff_lsp_adapter,
                 ty_lsp_adapter,
+                ruff_lsp_adapter,
+                basedpyright_lsp_adapter,
                 py_lsp_adapter,
                 python_lsp_adapter,
                 pyrefly_lsp_adapter,
