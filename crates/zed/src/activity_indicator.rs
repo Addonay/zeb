@@ -377,7 +377,7 @@ impl ActivityIndicator {
         }
     }
 
-    #[cfg(feature = "test-support")]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn message_to_render(&mut self, cx: &mut Context<Self>) -> Option<String> {
         self.content_to_render(cx).map(|content| content.message)
     }

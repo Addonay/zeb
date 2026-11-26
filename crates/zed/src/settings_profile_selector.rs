@@ -369,7 +369,7 @@ mod tests {
         });
         let (workspace, cx) = init_test(user_settings_json, cx).await;
 
-        cx.dispatch_action(crate::settings_profile_selector::Toggle);
+        cx.dispatch_action(language::zed_actions::settings_profile_selector::Toggle);
         let picker = active_settings_profile_picker(&workspace, cx);
 
         picker.read_with(cx, |picker, cx| {
@@ -395,7 +395,7 @@ mod tests {
             assert_eq!(cx.try_global::<ActiveSettingsProfileName>(), None);
         });
 
-        cx.dispatch_action(crate::settings_profile_selector::Toggle);
+        cx.dispatch_action(language::zed_actions::settings_profile_selector::Toggle);
         let picker = active_settings_profile_picker(&workspace, cx);
         cx.dispatch_action(SelectNext);
 
@@ -422,7 +422,7 @@ mod tests {
             assert_eq!(ThemeSettings::get_global(cx).buffer_font_size(cx), px(10.0));
         });
 
-        cx.dispatch_action(crate::settings_profile_selector::Toggle);
+        cx.dispatch_action(language::zed_actions::settings_profile_selector::Toggle);
         let picker = active_settings_profile_picker(&workspace, cx);
 
         cx.dispatch_action(SelectNext);
@@ -472,7 +472,7 @@ mod tests {
             assert_eq!(ThemeSettings::get_global(cx).buffer_font_size(cx), px(15.0));
         });
 
-        cx.dispatch_action(crate::settings_profile_selector::Toggle);
+        cx.dispatch_action(language::zed_actions::settings_profile_selector::Toggle);
         let picker = active_settings_profile_picker(&workspace, cx);
 
         picker.read_with(cx, |picker, cx| {
@@ -520,7 +520,7 @@ mod tests {
             assert_eq!(ThemeSettings::get_global(cx).buffer_font_size(cx), px(15.0));
         });
 
-        cx.dispatch_action(crate::settings_profile_selector::Toggle);
+        cx.dispatch_action(language::zed_actions::settings_profile_selector::Toggle);
         let picker = active_settings_profile_picker(&workspace, cx);
 
         picker.read_with(cx, |picker, cx| {
@@ -601,7 +601,7 @@ mod tests {
         let (workspace, cx) = init_test(user_settings_json, cx).await;
 
         // Select "Explicit User" (index 1) — profile applies on top of user settings.
-        cx.dispatch_action(crate::settings_profile_selector::Toggle);
+        cx.dispatch_action(language::zed_actions::settings_profile_selector::Toggle);
         let picker = active_settings_profile_picker(&workspace, cx);
         cx.dispatch_action(SelectNext);
 
@@ -616,7 +616,7 @@ mod tests {
         cx.dispatch_action(Confirm);
 
         // Select "Implicit User" (index 2) — no base specified, same behavior.
-        cx.dispatch_action(crate::settings_profile_selector::Toggle);
+        cx.dispatch_action(language::zed_actions::settings_profile_selector::Toggle);
         let picker = active_settings_profile_picker(&workspace, cx);
         cx.dispatch_action(SelectNext);
 
@@ -656,7 +656,7 @@ mod tests {
 
         // "Clean Slate" has base: "default" with no settings overrides,
         // so we get the factory default (15), not the user's value (10).
-        cx.dispatch_action(crate::settings_profile_selector::Toggle);
+        cx.dispatch_action(language::zed_actions::settings_profile_selector::Toggle);
         let picker = active_settings_profile_picker(&workspace, cx);
         cx.dispatch_action(SelectNext);
 
@@ -709,7 +709,7 @@ mod tests {
         });
         let (workspace, cx) = init_test(user_settings_json, cx).await;
 
-        cx.dispatch_action(crate::settings_profile_selector::Toggle);
+        cx.dispatch_action(language::zed_actions::settings_profile_selector::Toggle);
         let picker = active_settings_profile_picker(&workspace, cx);
 
         picker.read_with(cx, |picker, _| {
