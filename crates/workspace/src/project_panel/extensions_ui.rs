@@ -34,7 +34,6 @@ use ui::{
     WithScrollbar, prelude::*,
 };
 use util::ResultExt;
-use settings::vim_mode_setting::VimModeSetting;
 use crate::{
     OpenPathPromptMode, Workspace,
     item::{Item, ItemEvent},
@@ -1139,45 +1138,7 @@ impl ExtensionsPage {
                 Banner::new()
                     .severity(Severity::Success)
                     .child(Label::new(SharedString::new_static(label)).mt_0p5())
-                    .map(|this| {
-                        if vim {
-                            this.action_slot(
-                                h_flex()
-                                    .gap_1()
-                                    .child(docs_url_button)
-                                    .child(Divider::vertical().color(ui::DividerColor::Border))
-                                    .child(
-                                        h_flex()
-                                            .pl_1()
-                                            .gap_1()
-                                            .child(Label::new("Enable Vim mode"))
-                                            .child(
-                                                Switch::new(
-                                                    "enable-vim",
-                                                    if VimModeSetting::get_global(cx).0 {
-                                                        ui::ToggleState::Selected
-                                                    } else {
-                                                        ui::ToggleState::Unselected
-                                                    },
-                                                )
-                                                .on_click(cx.listener(
-                                                    move |this, selection, _, cx| {
-                                                        this.update_settings(
-                                                            selection,
-                                                            cx,
-                                                            |setting, value| {
-                                                                setting.vim_mode = Some(value)
-                                                            },
-                                                        );
-                                                    },
-                                                )),
-                                            ),
-                                    ),
-                            )
-                        } else {
-                            this.action_slot(docs_url_button)
-                        }
-                    }),
+                    .action_slot(docs_url_button),
             )
             .into_any_element()
     }

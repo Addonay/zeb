@@ -525,25 +525,6 @@ pub trait FileHandle: Send + Sync + std::fmt::Debug {
 }
 
 impl FileHandle for std::fs::File {
-    #[cfg(target_os = "macos")]
-    fn current_path(&self, _: &Arc<dyn Fs>) -> Result<PathBuf> {
-        use std::{
-            ffi::{CStr, OsStr},
-            os::unix::ffi::OsStrExt,
-        };
-
-        let fd = self.as_fd();
-        let mut path_buf = MaybeUninit::<[u8; libc::PATH_MAX as usize]>::uninit();
-
-        let result = unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_GETPATH, path_buf.as_mut_ptr()) };
-        anyhow::ensure!(result != -1, "fcntl returned -1");
-
-        // SAFETY: `fcntl` will initialize the path buffer.
-        let c_str = unsafe { CStr::from_ptr(path_buf.as_ptr().cast()) };
-        anyhow::ensure!(!c_str.is_empty(), "Could find a path for the file handle");
-        let path = PathBuf::from(OsStr::from_bytes(c_str.to_bytes()));
-        Ok(path)
-    }
 
     #[cfg(target_os = "linux")]
     fn current_path(&self, _: &Arc<dyn Fs>) -> Result<PathBuf> {
@@ -581,39 +562,6 @@ impl FileHandle for std::fs::File {
         Ok(path)
     }
 
-    #[cfg(target_os = "windows")]
-    fn current_path(&self, _: &Arc<dyn Fs>) -> Result<PathBuf> {
-        use std::ffi::OsString;
-        use std::os::windows::ffi::OsStringExt;
-        use std::os::windows::io::AsRawHandle;
-
-        use windows::Win32::Foundation::HANDLE;
-        use windows::Win32::Storage::FileSystem::{
-            FILE_NAME_NORMALIZED, GetFinalPathNameByHandleW,
-        };
-
-        let handle = HANDLE(self.as_raw_handle() as _);
-
-        // Query required buffer size (in wide chars)
-        let required_len =
-            unsafe { GetFinalPathNameByHandleW(handle, &mut [], FILE_NAME_NORMALIZED) };
-        anyhow::ensure!(
-            required_len != 0,
-            "GetFinalPathNameByHandleW returned 0 length"
-        );
-
-        // Allocate buffer and retrieve the path
-        let mut buf: Vec<u16> = vec![0u16; required_len as usize + 1];
-        let written = unsafe { GetFinalPathNameByHandleW(handle, &mut buf, FILE_NAME_NORMALIZED) };
-        anyhow::ensure!(
-            written != 0,
-            "GetFinalPathNameByHandleW failed to write path"
-        );
-
-        let os_str: OsString = OsString::from_wide(&buf[..written as usize]);
-        anyhow::ensure!(!os_str.is_empty(), "Could find a path for the file handle");
-        Ok(PathBuf::from(os_str))
-    }
 }
 
 pub struct RealWatcher {}
@@ -684,46 +632,6 @@ impl RealFs {
         }
     }
 
-    #[cfg(target_os = "windows")]
-    fn canonicalize(path: &Path) -> Result<PathBuf> {
-        use std::ffi::OsString;
-        use std::os::windows::ffi::OsStringExt;
-        use windows::Win32::Storage::FileSystem::GetVolumePathNameW;
-        use windows::core::HSTRING;
-
-        // std::fs::canonicalize resolves mapped network paths to UNC paths, which can
-        // confuse some software. To mitigate this, we canonicalize the input, then rebase
-        // the result onto the input's original volume root if both paths are on the same
-        // volume. This keeps the same drive letter or mount point the caller used.
-
-        let abs_path = if path.is_relative() {
-            std::env::current_dir()?.join(path)
-        } else {
-            path.to_path_buf()
-        };
-
-        let path_hstring = HSTRING::from(abs_path.as_os_str());
-        let mut vol_buf = vec![0u16; abs_path.as_os_str().len() + 2];
-        unsafe { GetVolumePathNameW(&path_hstring, &mut vol_buf)? };
-        let volume_root = {
-            let len = vol_buf
-                .iter()
-                .position(|&c| c == 0)
-                .unwrap_or(vol_buf.len());
-            PathBuf::from(OsString::from_wide(&vol_buf[..len]))
-        };
-
-        let resolved_path = dunce::canonicalize(&abs_path)?;
-        let resolved_root = dunce::canonicalize(&volume_root)?;
-
-        if let Ok(relative) = resolved_path.strip_prefix(&resolved_root) {
-            let mut result = volume_root;
-            result.push(relative);
-            Ok(result)
-        } else {
-            Ok(resolved_path)
-        }
-    }
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -753,25 +661,6 @@ fn rename_without_replace(source: &Path, target: &Path) -> io::Result<()> {
     }
 }
 
-#[cfg(target_os = "windows")]
-fn rename_without_replace(source: &Path, target: &Path) -> io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
-
-    use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
-    use windows::core::PCWSTR;
-
-    let source: Vec<u16> = source.as_os_str().encode_wide().chain(Some(0)).collect();
-    let target: Vec<u16> = target.as_os_str().encode_wide().chain(Some(0)).collect();
-
-    unsafe {
-        MoveFileExW(
-            PCWSTR(source.as_ptr()),
-            PCWSTR(target.as_ptr()),
-            MOVE_FILE_FLAGS::default(),
-        )
-    }
-    .map_err(|_| io::Error::last_os_error())
-}
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn path_to_c_string(path: &Path) -> io::Result<CString> {
@@ -1116,34 +1005,6 @@ impl Fs for RealFs {
         Ok(())
     }
 
-    #[cfg(target_os = "windows")]
-    async fn atomic_write(&self, path: PathBuf, data: String) -> Result<()> {
-        smol::unblock(move || {
-            // If temp dir is set to a different drive than the destination,
-            // we receive error:
-            //
-            // failed to persist temporary file:
-            // The system cannot move the file to a different disk drive. (os error 17)
-            //
-            // This is because `ReplaceFileW` does not support cross volume moves.
-            // See the remark section: "The backup file, replaced file, and replacement file must all reside on the same volume."
-            // https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-replacefilew#remarks
-            //
-            // So we use the directory of the destination as a temp dir to avoid it.
-            // https://github.com/zed-industries/zed/issues/16571
-            let temp_dir = TempDir::new_in(path.parent().unwrap_or(paths::temp_dir()))?;
-            let temp_file = {
-                let temp_file_path = temp_dir.path().join("temp_file");
-                let mut file = std::fs::File::create_new(&temp_file_path)?;
-                file.write_all(data.as_bytes())?;
-                temp_file_path
-            };
-            atomic_replace(path.as_path(), temp_file.as_path())?;
-            anyhow::Ok(())
-        })
-        .await?;
-        Ok(())
-    }
 
     async fn save(&self, path: &Path, text: &Rope, line_ending: LineEnding) -> Result<()> {
         let buffer_size = text.summary().len.min(10 * 1024);
@@ -3982,59 +3843,7 @@ fn read_recursive<'a>(
 // todo(windows)
 // can we get file id not open the file twice?
 // https://github.com/rust-lang/rust/issues/63010
-#[cfg(target_os = "windows")]
-async fn file_id(path: impl AsRef<Path>) -> Result<u64> {
-    use std::os::windows::io::AsRawHandle;
 
-    use smol::fs::windows::OpenOptionsExt;
-    use windows::Win32::{
-        Foundation::HANDLE,
-        Storage::FileSystem::{
-            BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, GetFileInformationByHandle,
-        },
-    };
-
-    let file = smol::fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
-        .open(path)
-        .await?;
-
-    let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
-    // https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfileinformationbyhandle
-    // This function supports Windows XP+
-    smol::unblock(move || {
-        unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle() as _), &mut info)? };
-
-        Ok(((info.nFileIndexHigh as u64) << 32) | (info.nFileIndexLow as u64))
-    })
-    .await
-}
-
-#[cfg(target_os = "windows")]
-fn atomic_replace<P: AsRef<Path>>(
-    replaced_file: P,
-    replacement_file: P,
-) -> windows::core::Result<()> {
-    use windows::{
-        Win32::Storage::FileSystem::{REPLACE_FILE_FLAGS, ReplaceFileW},
-        core::HSTRING,
-    };
-
-    // If the file does not exist, create it.
-    let _ = std::fs::File::create_new(replaced_file.as_ref());
-
-    unsafe {
-        ReplaceFileW(
-            &HSTRING::from(replaced_file.as_ref().to_string_lossy().into_owned()),
-            &HSTRING::from(replacement_file.as_ref().to_string_lossy().into_owned()),
-            None,
-            REPLACE_FILE_FLAGS::default(),
-            None,
-            None,
-        )
-    }
-}
 
 #[cfg(all(test, unix))]
 mod tests {

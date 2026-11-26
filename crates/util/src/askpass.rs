@@ -217,10 +217,6 @@ impl AskPassSession {
     }
 
     /// This will return the password that was last set by the askpass script.
-    #[cfg(target_os = "windows")]
-    pub fn get_password(&self) -> Option<EncryptedPassword> {
-        self.secret.lock().ok()?.clone()
-    }
 
     /// Returns the value to set as SSH_ASKPASS.
     /// On Unix this is the path to the generated shell script.
@@ -236,17 +232,6 @@ impl AskPassSession {
         return self.askpass_task.gpg_wrapper_path();
         #[cfg(target_os = "windows")]
         return None;
-    }
-
-    /// Returns the socket path to set as ZED_ASKPASS_SOCKET.
-    ///
-    /// On Windows, SSH_ASKPASS points directly to cli.exe. SSH passes only
-    /// the prompt string as argv[1] with no mechanism for extra arguments,
-    /// so the socket path is communicated via this environment variable instead.
-    /// cli.exe must check ZED_ASKPASS_SOCKET before clap parses args.
-    #[cfg(target_os = "windows")]
-    pub fn socket_path(&self) -> impl AsRef<OsStr> {
-        self.askpass_task.socket_path()
     }
 }
 
@@ -400,10 +385,6 @@ impl PasswordProxy {
         &self.askpass_script_path
     }
 
-    #[cfg(target_os = "windows")]
-    pub fn socket_path(&self) -> impl AsRef<OsStr> {
-        &self.askpass_socket_path
-    }
 
     #[cfg(not(target_os = "windows"))]
     pub fn gpg_wrapper_path(&self) -> Option<&std::path::Path> {

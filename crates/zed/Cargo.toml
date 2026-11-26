@@ -14,11 +14,6 @@ workspace = true
 name = "zed"
 path = "src/main.rs"
 
-[[bin]]
-name = "zed-visual-test-runner"
-path = "src/visual_test_runner.rs"
-required-features = ["visual-tests"]
-
 [package.metadata.bundle-dev]
 icon = ["resources/app-icon-dev@2x.png", "resources/app-icon-dev.png"]
 identifier = "dev.zed.Zed-Dev"
@@ -161,8 +156,6 @@ pkg-config = "0.3.22"
 anyhow.workspace = true
 libc.workspace = true
 log.workspace = true
-nix = { workspace = true, features = ["fs", "socket", "uio", "net"] }
-seccompiler.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 

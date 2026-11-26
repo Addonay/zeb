@@ -16,9 +16,6 @@ use std::{
 };
 use util::{ResultExt, maybe};
 
-#[cfg(target_os = "windows")]
-const SERVER_PATH: &str =
-    "node_modules/@tailwindcss/language-server/bin/tailwindcss-language-server";
 #[cfg(not(target_os = "windows"))]
 const SERVER_PATH: &str = "node_modules/.bin/tailwindcss-language-server";
 

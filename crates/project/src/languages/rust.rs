@@ -47,11 +47,6 @@ pub(crate) fn semantic_token_rules() -> SemanticTokenRules {
 
 pub struct RustLspAdapter;
 
-#[cfg(target_os = "macos")]
-impl RustLspAdapter {
-    const GITHUB_ASSET_KIND: AssetKind = AssetKind::Gz;
-    const ARCH_SERVER_NAME: &str = "apple-darwin";
-}
 
 #[cfg(target_os = "linux")]
 impl RustLspAdapter {
@@ -65,11 +60,6 @@ impl RustLspAdapter {
     const ARCH_SERVER_NAME: &str = "unknown-freebsd";
 }
 
-#[cfg(target_os = "windows")]
-impl RustLspAdapter {
-    const GITHUB_ASSET_KIND: AssetKind = AssetKind::Zip;
-    const ARCH_SERVER_NAME: &str = "pc-windows-msvc";
-}
 
 const SERVER_NAME: LanguageServerName = LanguageServerName::new_static("rust-analyzer");
 

@@ -17,7 +17,7 @@ use ui::{
 };
 use crate::{MultiWorkspace, SidebarRenderState, SidebarSide};
 
-use crate::project_panel::platform_title_bar::platforms::{platform_linux, platform_windows};
+use crate::project_panel::platform_title_bar::platforms::platform_linux;
 
 pub use system_window_tabs::{
     DraggedWindowTab, MergeAllWindows, MoveTabToNewWindow, ShowNextWindowTab,
@@ -223,10 +223,7 @@ pub fn render_right_window_controls(
                 .into_any_element(),
             )
         }
-        PlatformStyle::Windows => {
-            Some(platform_windows::WindowsWindowControls::new(height).into_any_element())
-        }
-        PlatformStyle::Mac => None,
+        PlatformStyle::Windows | PlatformStyle::Mac => None,
     }
 }
 

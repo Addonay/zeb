@@ -65,14 +65,6 @@ impl From<tree_sitter::Language> for ParseableLanguage {
     }
 }
 
-#[cfg(target_family = "wasm")]
-impl ParseableLanguage {
-    pub fn from_resolver(
-        resolve: std::sync::Arc<dyn Fn() -> Result<tree_sitter::Language> + Send + Sync>,
-    ) -> Self {
-        Self { resolve }
-    }
-}
 
 impl std::fmt::Debug for ParseableLanguage {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

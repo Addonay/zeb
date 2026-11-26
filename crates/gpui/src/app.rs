@@ -37,8 +37,6 @@ use smallvec::SmallVec;
 pub use test_app::*;
 #[cfg(any(test, feature = "test-support"))]
 pub use test_context::*;
-#[cfg(all(target_os = "macos", any(test, feature = "test-support")))]
-pub use visual_test_context::*;
 
 #[cfg(any(feature = "inspector", debug_assertions))]
 use crate::InspectorElementRegistry;
@@ -72,8 +70,6 @@ mod headless_app_context;
 mod test_app;
 #[cfg(any(test, feature = "test-support"))]
 mod test_context;
-#[cfg(all(target_os = "macos", any(test, feature = "test-support")))]
-mod visual_test_context;
 
 /// The duration for which native applications wait for futures returned from
 /// [Context::on_app_quit] before fully quitting.
@@ -2042,20 +2038,12 @@ impl App {
     /// Used to share the current search string between apps.
     ///
     /// https://developer.apple.com/documentation/appkit/nspasteboard/name-swift.struct/find
-    #[cfg(target_os = "macos")]
-    pub fn read_from_find_pasteboard(&self) -> Option<ClipboardItem> {
-        self.platform.read_from_find_pasteboard()
-    }
 
     /// Writes data to macOS's "Find" pasteboard.
     ///
     /// Used to share the current search string between apps.
     ///
     /// https://developer.apple.com/documentation/appkit/nspasteboard/name-swift.struct/find
-    #[cfg(target_os = "macos")]
-    pub fn write_to_find_pasteboard(&self, item: ClipboardItem) {
-        self.platform.write_to_find_pasteboard(item)
-    }
 
     /// Writes credentials to the platform keychain.
     pub fn write_credentials(
@@ -2074,16 +2062,6 @@ impl App {
     /// # Errors
     ///
     /// Returns an error if Keychain access fails or the platform lacks support.
-    #[cfg(target_os = "macos")]
-    pub fn write_credentials_if_not_exists(
-        &self,
-        url: &str,
-        username: &str,
-        password: &[u8],
-    ) -> Task<Result<bool>> {
-        self.platform
-            .write_credentials_if_not_exists(url, username, password)
-    }
 
     /// Reads credentials from the platform keychain.
     pub fn read_credentials(&self, url: &str) -> Task<Result<Option<(String, Vec<u8>)>>> {

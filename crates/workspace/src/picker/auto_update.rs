@@ -390,27 +390,7 @@ impl InstallerDir {
     }
 }
 
-#[cfg(target_os = "windows")]
-struct InstallerDir(PathBuf);
 
-#[cfg(target_os = "windows")]
-impl InstallerDir {
-    async fn new() -> Result<Self> {
-        let installer_dir = std::env::current_exe()?
-            .parent()
-            .context("No parent dir for Zed.exe")?
-            .join("updates");
-        if smol::fs::metadata(&installer_dir).await.is_ok() {
-            smol::fs::remove_dir_all(&installer_dir).await?;
-        }
-        smol::fs::create_dir(&installer_dir).await?;
-        Ok(Self(installer_dir))
-    }
-
-    fn path(&self) -> &Path {
-        self.0.as_path()
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum UpdateCheckType {

@@ -106,8 +106,6 @@ use crate::node_runtime::NodeRuntime;
 use parking_lot::Mutex;
 pub use prettier_store::PrettierStore;
 use project_settings::{ProjectSettings, SettingsObserver, SettingsObserverEvent};
-#[cfg(target_os = "windows")]
-use crate::remote::wsl_path_to_windows_path;
 use crate::remote::{RemoteClient, RemoteConnectionIdentity, RemoteConnectionOptions};
 use rpc::{
     AnyProtoClient, ErrorCode,

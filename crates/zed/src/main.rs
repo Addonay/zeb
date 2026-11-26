@@ -12,8 +12,6 @@ pub mod lsp_command_selector;
 pub mod lsp_locations;
 pub mod project_bookmarks;
 pub mod project_symbols;
-pub mod sandbox;
-pub mod sandbox_linux;
 pub mod settings_profile_selector;
 pub mod snippets_ui;
 pub mod system_specs;
@@ -22,7 +20,6 @@ pub mod theme_selector;
 pub mod toolchain_selector;
 pub mod ui_prompt;
 pub mod zlog_settings;
-mod watcher_debug;
 mod zed;
 
 // Ensure the binary name stays in sync with APP_NAME so that the paths used
@@ -220,14 +217,6 @@ static STARTUP_TIME: OnceLock<Instant> = OnceLock::new();
 fn main() {
     STARTUP_TIME.get_or_init(|| Instant::now());
 
-    // If this process was re-executed as a Linux sandbox helper, run that mode
-    // without returning. Must run before argument parsing: the wrapped command's
-    // args are appended verbatim and would otherwise be misinterpreted as Zed's
-    // own arguments.
-    crate::sandbox::run_sandbox_launcher_if_invoked();
-    #[cfg(target_os = "linux")]
-    crate::sandbox_linux::run_hidden_entrypoint_if_invoked();
-
     #[cfg(unix)]
     util::prevent_root_execution();
 
@@ -348,21 +337,7 @@ fn main() {
     {
         false
     } else {
-        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-        {
-            crate::zed::listen_for_cli_connections(open_listener.clone()).is_err()
-        }
-
-        #[cfg(target_os = "windows")]
-        {
-            !crate::zed::windows_only_instance::handle_single_instance(open_listener.clone(), &args)
-        }
-
-        #[cfg(target_os = "macos")]
-        {
-            use zed::mac_only_instance::*;
-            ensure_only_instance() != IsOnlyInstance::Yes
-        }
+        crate::zed::listen_for_cli_connections(open_listener.clone()).is_err()
     };
     if failed_single_instance_check {
         println!("zed is already running");
@@ -539,8 +514,6 @@ fn main() {
         Client::set_global(client.clone(), cx);
 
         zed::init(cx);
-        #[cfg(target_os = "macos")]
-        zed::move_to_applications::init(cx);
         project::Project::init(&client, cx);
 
         let _system_id = cx.foreground_executor().block_on(system_id).ok();
@@ -560,7 +533,6 @@ fn main() {
         });
         AppState::set_global(app_state.clone(), cx);
 
-        watcher_debug::init(app_state.clone(), cx);
         workspace::picker::auto_update::init(client.clone(), cx);
         crate::auto_update_ui::init(cx);
         project::extension_host::init(
@@ -583,7 +555,6 @@ fn main() {
         project::snippet_provider::init(cx);
 
         workspace::project_panel::recent_projects::init(cx);
-        workspace::project_panel::dev_container::init(cx);
 
         load_embedded_fonts(cx);
         #[cfg(target_os = "linux")]
@@ -619,7 +590,6 @@ fn main() {
             },
             wrap_div_with_search_actions: workspace::picker::search::buffer_search::register_pane_search_actions,
         });
-        workspace::vim::init(cx);
         workspace::project_panel::terminal_view::init(cx);
         crate::encoding_selector::init(cx);
         crate::language_selector::init(cx);
@@ -2180,20 +2150,3 @@ fn dump_all_gpui_actions() {
     .unwrap();
 }
 
-#[cfg(target_os = "windows")]
-fn check_for_conpty_dll() {
-    use windows::{
-        Win32::{Foundation::FreeLibrary, System::LibraryLoader::LoadLibraryW},
-        core::w,
-    };
-
-    if let Ok(hmodule) = unsafe { LoadLibraryW(w!("conpty.dll")) } {
-        unsafe {
-            FreeLibrary(hmodule)
-                .context("Failed to free conpty.dll")
-                .log_err();
-        }
-    } else {
-        log::warn!("Failed to load conpty.dll. Terminal will work with reduced functionality.");
-    }
-}

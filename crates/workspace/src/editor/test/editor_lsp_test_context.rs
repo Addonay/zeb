@@ -511,10 +511,6 @@ impl EditorLspTestContext {
         self.lsp.notify::<T>(params);
     }
 
-    #[cfg(target_os = "windows")]
-    pub fn root_path() -> &'static Path {
-        Path::new("C:\\root")
-    }
 
     #[cfg(not(target_os = "windows"))]
     pub fn root_path() -> &'static Path {

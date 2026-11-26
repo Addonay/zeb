@@ -1219,13 +1219,6 @@ impl BufferSearchBar {
         self.update_matches(!updated, add_to_history, window, cx)
     }
 
-    #[cfg(target_os = "macos")]
-    pub fn update_find_pasteboard(&mut self, cx: &mut App) {
-        cx.write_to_find_pasteboard(gpui::ClipboardItem::new_string_with_metadata(
-            self.query(cx),
-            self.search_options.bits().to_string(),
-        ));
-    }
 
     pub fn use_selection_for_find(
         &mut self,
@@ -1929,8 +1922,6 @@ mod tests {
     use settings::{SearchSettingsContent, SettingsStore};
     use unindent::Unindent as _;
     use zed_macros::perf;
-    #[cfg(target_os = "macos")]
-    use crate::{AppState, Workspace};
     use crate::{
         MultiWorkspace, Pane, dock::DockPosition, dock::PanelEvent, dock::test::TestPanel,
         item::Item, searchable::SearchableItem,
@@ -3511,128 +3502,6 @@ mod tests {
         });
     }
 
-    #[cfg(target_os = "macos")]
-    #[gpui::test]
-    async fn test_cmd_e_then_cmd_g_uses_selection_for_find(cx: &mut TestAppContext) {
-        init_globals(cx);
-        let app_state = cx.update(AppState::test);
-        let project = Project::test(app_state.fs.clone(), [], cx).await;
-        let buffer = cx.new(|cx| {
-            Buffer::local(
-                r#"
-                dad
-                cat
-                mom
-                dog
-                dog
-                cat
-                dad
-                mom
-                "#
-                .unindent(),
-                cx,
-            )
-        });
-        let multibuffer = cx.update(|cx| MultiBuffer::build_from_buffer(buffer, cx));
-        let mut editor = None;
-        let mut search_bar = None;
-
-        let window = cx.add_window(|window, cx| {
-            let default_key_bindings = settings::KeymapFile::load_asset_allow_partial_failure(
-                "keymaps/default-macos.json",
-                cx,
-            )
-            .unwrap();
-            cx.bind_keys(default_key_bindings);
-            let workspace = cx.new(|cx| Workspace::test_new(project.clone(), window, cx));
-            let multi_workspace = MultiWorkspace::new(workspace.clone(), window, cx);
-            let buffer_search_bar = cx.new(|cx| BufferSearchBar::new(None, window, cx));
-            workspace.update(cx, |workspace, cx| {
-                workspace.active_pane().update(cx, |pane, cx| {
-                    pane.toolbar().update(cx, |toolbar, cx| {
-                        toolbar.add_item(buffer_search_bar.clone(), window, cx);
-                    });
-                });
-            });
-            let editor_handle = cx.new(|cx| {
-                Editor::new(
-                    crate::editor::EditorMode::full(),
-                    multibuffer.clone(),
-                    Some(project.clone()),
-                    window,
-                    cx,
-                )
-            });
-            workspace.update(cx, |workspace, cx| {
-                workspace.add_item_to_center(Box::new(editor_handle.clone()), window, cx);
-            });
-            window.focus(&editor_handle.focus_handle(cx), cx);
-            search_bar = Some(buffer_search_bar);
-            editor = Some(editor_handle);
-            multi_workspace
-        });
-        let cx = VisualTestContext::from_window(*window, cx).into_mut();
-        let editor = editor.unwrap();
-        let search_bar = search_bar.unwrap();
-
-        editor.update_in(cx, |editor, window, cx| {
-            editor.change_selections(SelectionEffects::no_scroll(), window, cx, |selections| {
-                selections.select_display_ranges([
-                    DisplayPoint::new(DisplayRow(3), 1)..DisplayPoint::new(DisplayRow(3), 1)
-                ]);
-            });
-        });
-
-        cx.simulate_keystrokes("cmd-e");
-
-        search_bar.read_with(cx, |search_bar, cx| {
-            assert_eq!(search_bar.query(cx), "dog");
-            assert_eq!(search_bar.active_match_index, Some(0));
-        });
-        cx.read(|cx| {
-            assert_eq!(
-                cx.read_from_find_pasteboard().and_then(|item| item.text()),
-                Some("dog".to_string())
-            );
-        });
-
-        cx.simulate_keystrokes("cmd-g");
-        assert_eq!(
-            editor.update(cx, |editor, cx| editor
-                .selections
-                .display_ranges(&editor.display_snapshot(cx))),
-            [DisplayPoint::new(DisplayRow(4), 0)..DisplayPoint::new(DisplayRow(4), 3)]
-        );
-
-        editor.update_in(cx, |editor, window, cx| {
-            editor.change_selections(SelectionEffects::no_scroll(), window, cx, |selections| {
-                selections.select_display_ranges([
-                    DisplayPoint::new(DisplayRow(1), 1)..DisplayPoint::new(DisplayRow(1), 1)
-                ]);
-            });
-        });
-
-        cx.simulate_keystrokes("cmd-e");
-
-        search_bar.read_with(cx, |search_bar, cx| {
-            assert_eq!(search_bar.query(cx), "cat");
-            assert_eq!(search_bar.active_match_index, Some(0));
-        });
-        cx.read(|cx| {
-            assert_eq!(
-                cx.read_from_find_pasteboard().and_then(|item| item.text()),
-                Some("cat".to_string())
-            );
-        });
-
-        cx.simulate_keystrokes("cmd-g");
-        assert_eq!(
-            editor.update(cx, |editor, cx| editor
-                .selections
-                .display_ranges(&editor.display_snapshot(cx))),
-            [DisplayPoint::new(DisplayRow(5), 0)..DisplayPoint::new(DisplayRow(5), 3)]
-        );
-    }
 
     #[perf]
     #[gpui::test]

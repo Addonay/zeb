@@ -323,11 +323,6 @@ pub struct TyLspAdapter {
     fs: Arc<dyn Fs>,
 }
 
-#[cfg(target_os = "macos")]
-impl TyLspAdapter {
-    const GITHUB_ASSET_KIND: AssetKind = AssetKind::TarGz;
-    const ARCH_SERVER_NAME: &str = "apple-darwin";
-}
 
 #[cfg(target_os = "linux")]
 impl TyLspAdapter {
@@ -341,11 +336,6 @@ impl TyLspAdapter {
     const ARCH_SERVER_NAME: &str = "unknown-freebsd";
 }
 
-#[cfg(target_os = "windows")]
-impl TyLspAdapter {
-    const GITHUB_ASSET_KIND: AssetKind = AssetKind::Zip;
-    const ARCH_SERVER_NAME: &str = "pc-windows-msvc";
-}
 
 impl TyLspAdapter {
     const SERVER_NAME: LanguageServerName = LanguageServerName::new_static("ty");
@@ -2438,11 +2428,6 @@ impl RuffLspAdapter {
     }
 }
 
-#[cfg(target_os = "macos")]
-impl RuffLspAdapter {
-    const GITHUB_ASSET_KIND: AssetKind = AssetKind::TarGz;
-    const ARCH_SERVER_NAME: &str = "apple-darwin";
-}
 
 #[cfg(target_os = "linux")]
 impl RuffLspAdapter {
@@ -2456,11 +2441,6 @@ impl RuffLspAdapter {
     const ARCH_SERVER_NAME: &str = "unknown-freebsd";
 }
 
-#[cfg(target_os = "windows")]
-impl RuffLspAdapter {
-    const GITHUB_ASSET_KIND: AssetKind = AssetKind::Zip;
-    const ARCH_SERVER_NAME: &str = "pc-windows-msvc";
-}
 
 impl RuffLspAdapter {
     const SERVER_NAME: LanguageServerName = LanguageServerName::new_static("ruff");
@@ -2724,11 +2704,6 @@ pub(crate) struct PyreflyLspAdapter {
     fs: Arc<dyn Fs>,
 }
 
-#[cfg(target_os = "macos")]
-impl PyreflyLspAdapter {
-    const GITHUB_ASSET_KIND: AssetKind = AssetKind::TarGz;
-    const ARCH_SERVER_NAME: &str = "macos";
-}
 
 #[cfg(target_os = "linux")]
 impl PyreflyLspAdapter {
@@ -2736,11 +2711,6 @@ impl PyreflyLspAdapter {
     const ARCH_SERVER_NAME: &str = "linux";
 }
 
-#[cfg(target_os = "windows")]
-impl PyreflyLspAdapter {
-    const GITHUB_ASSET_KIND: AssetKind = AssetKind::Zip;
-    const ARCH_SERVER_NAME: &str = "windows";
-}
 
 impl PyreflyLspAdapter {
     const SERVER_NAME: LanguageServerName = LanguageServerName::new_static("pyrefly");

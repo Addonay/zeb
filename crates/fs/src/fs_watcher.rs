@@ -466,18 +466,6 @@ fn is_wsl_drvfs_path(path: &Path) -> bool {
 
 /// Whether the volume backing `path` does case-insensitive name lookups, used to
 /// pick exact vs. folded matching.
-#[cfg(target_os = "macos")]
-pub(crate) fn case_insensitive_path(path: &Path) -> bool {
-    use std::os::unix::ffi::OsStrExt as _;
-
-    // `pathconf(_PC_CASE_SENSITIVE)` returns 1 (sensitive), 0 (insensitive), or -1
-    // on error; default errors to insensitive (the APFS/HFS+ default).
-    let Ok(c_path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
-        return true;
-    };
-    // SAFETY: We just initialized c_path, so it's a valid pointer
-    unsafe { libc::pathconf(c_path.as_ptr(), libc::_PC_CASE_SENSITIVE) == 0 }
-}
 
 #[cfg(target_os = "linux")]
 pub(crate) fn case_insensitive_path(_path: &Path) -> bool {
@@ -504,13 +492,6 @@ pub(crate) fn case_insensitive_path(_path: &Path) -> bool {
     false
 }
 
-#[cfg(target_os = "windows")]
-pub(crate) fn case_insensitive_path(_path: &Path) -> bool {
-    // todo(windows): Windows defaults to case in sensitive, but
-    // they can mark specific directories as case sensitive. Mainly
-    // for WSL use cases
-    true
-}
 
 #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 pub(crate) fn case_insensitive_path(_path: &Path) -> bool {
@@ -1845,44 +1826,6 @@ mod tests {
         assert!(watcher.state.lock().paths.entries.is_empty());
     }
 
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn native_child_delivery_survives_parent_removal() {
-        let directory = tempfile::tempdir().expect("temporary directory");
-        let root = directory.path().canonicalize().expect("canonical root");
-        let child = root.join("child");
-        std::fs::create_dir(&child).expect("create child");
-        let executor = BackgroundExecutor::new(Arc::new(gpui::TestDispatcher::new(0)));
-        let watcher = OsWatcher::new(OsWatcherKind::Native, executor.clone());
-        let parent = watcher
-            .add(root.as_path().into(), false, |_| {})
-            .expect("watch parent")
-            .expect("registered parent");
-        let (sender, receiver) = std::sync::mpsc::channel();
-        watcher
-            .add(child.as_path().into(), false, move |event| {
-                sender.send(event.clone()).expect("receiver alive");
-            })
-            .expect("watch child")
-            .expect("registered child");
-        std::thread::sleep(Duration::from_millis(500));
-        for phase in ["before", "after"] {
-            if phase == "after" {
-                watcher.remove(parent);
-            }
-            let file = child.join(phase);
-            std::fs::write(&file, b"probe").expect("write probe");
-            let deadline = Instant::now() + Duration::from_secs(5);
-            loop {
-                executor.run_until_parked();
-                if receiver.try_iter().any(|event| event.paths.contains(&file)) {
-                    break;
-                }
-                assert!(Instant::now() < deadline, "missing {phase} event");
-                std::thread::sleep(Duration::from_millis(20));
-            }
-        }
-    }
 
     #[test]
     fn partial_promotion_releases_retained_parent_when_failed_subscriber_leaves() {
@@ -2302,19 +2245,6 @@ mod tests {
         assert_ne!(WatchKey::exact(mixed), WatchKey::folded(mixed));
     }
 
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn watch_key_folds_unicode_normalization_on_macos() {
-        // "Café" precomposed (NFC) vs decomposed (NFD) are different byte
-        // sequences but the same directory on a normalization-insensitive volume.
-        let nfc = Path::new("/repo/Caf\u{00e9}");
-        let nfd = Path::new("/repo/Cafe\u{0301}");
-        assert_ne!(nfc, nfd);
-        assert_eq!(
-            WatchKey::folded(SanitizedPath::new(nfc)),
-            WatchKey::folded(SanitizedPath::new(nfd)),
-        );
-    }
 
     #[test]
     fn case_insensitive_registration_matches_differently_cased_event() {
@@ -2507,30 +2437,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(target_os = "windows")]
-    fn event_dispatches_when_reported_path_has_verbatim_prefix() {
-        // `notify` (and Windows APIs generally) can report a changed path using the
-        // verbatim `\\?\` long-path form even when the directory was registered
-        // without it.
-        let backend = Arc::new(Mutex::new(FakeWatchBackend::default()));
-        let watcher = test_os_watcher(OsWatcherKind::Native, Some(backend));
-        let fired = Arc::new(Mutex::new(Vec::new()));
-        {
-            let fired = fired.clone();
-            watcher
-                .add(
-                    Arc::<Path>::from(Path::new("C:\\repo\\src")),
-                    false,
-                    move |_| fired.lock().push(()),
-                )
-                .expect("add watch")
-                .expect("watch registered");
-        }
-
-        watcher.dispatch(Ok(modify_event("\\\\?\\C:\\repo\\src\\main.rs")));
-
-        assert_eq!(fired.lock().len(), 1);
-    }
 
     #[test]
     fn test_coalesce_pending_rescans() {

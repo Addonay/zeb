@@ -3454,16 +3454,8 @@ impl Window {
     }
 
     /// Sets the position of the macOS traffic light buttons.
-    #[cfg(target_os = "macos")]
-    pub fn set_traffic_light_position(&self, position: Point<Pixels>) {
-        self.platform_window.set_traffic_light_position(position);
-    }
 
     /// Shows or hides the native macOS titlebar, including the traffic light buttons.
-    #[cfg(target_os = "macos")]
-    pub fn set_native_titlebar_visibility(&self, visible: bool) {
-        self.platform_window.set_native_titlebar_visibility(visible);
-    }
 
     /// Sets the application identifier.
     pub fn set_app_id(&mut self, app_id: &str) {

@@ -90,37 +90,13 @@ pub enum WgpuBackend {
     Native(wgpu::Backend),
 }
 
-#[cfg(target_family = "wasm")]
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub enum WebBackendPreference {
-    #[default]
-    Auto,
-    WebGpu,
-    WebGl,
-}
 
-#[cfg(target_family = "wasm")]
-pub struct PreparedWebGraphics {
-    pub context: WgpuContext,
-    pub surface: wgpu::Surface<'static>,
-}
 
 /// wgpu-core refuses to create a surface when neither the instance nor the surface
 /// target carries a display handle, and `SurfaceTarget::Canvas` always passes `None`.
 /// The WebGL2 backend never reads the handle (WebGPU bypasses wgpu-core entirely), so
 /// a unit web display handle on the instance satisfies the check.
-#[cfg(target_family = "wasm")]
-#[derive(Debug)]
-struct WebDisplaySource;
 
-#[cfg(target_family = "wasm")]
-impl raw_window_handle::HasDisplayHandle for WebDisplaySource {
-    fn display_handle(
-        &self,
-    ) -> Result<raw_window_handle::DisplayHandle<'_>, raw_window_handle::HandleError> {
-        Ok(raw_window_handle::DisplayHandle::web())
-    }
-}
 
 #[derive(Clone, Copy)]
 pub struct CompositorGpuHint {
@@ -350,89 +326,7 @@ impl WgpuContext {
         true
     }
 
-    #[cfg(target_family = "wasm")]
-    pub async fn new_web(
-        canvas: &web_sys::HtmlCanvasElement,
-        preference: WebBackendPreference,
-    ) -> anyhow::Result<PreparedWebGraphics> {
-        Self::new_web_with_backend(canvas, preference).await
-    }
 
-    #[cfg(target_family = "wasm")]
-    #[allow(clippy::arc_with_non_send_sync)]
-    async fn new_web_with_backend(
-        canvas: &web_sys::HtmlCanvasElement,
-        preference: WebBackendPreference,
-    ) -> anyhow::Result<PreparedWebGraphics> {
-        let backends = match preference {
-            WebBackendPreference::Auto => wgpu::Backends::BROWSER_WEBGPU | wgpu::Backends::GL,
-            WebBackendPreference::WebGpu => wgpu::Backends::BROWSER_WEBGPU,
-            WebBackendPreference::WebGl => wgpu::Backends::GL,
-        };
-        let descriptor = wgpu::InstanceDescriptor {
-            backends,
-            flags: wgpu::InstanceFlags::default(),
-            backend_options: wgpu::BackendOptions::default(),
-            memory_budget_thresholds: wgpu::MemoryBudgetThresholds::default(),
-            display: Some(Box::new(WebDisplaySource)),
-        };
-        let instance = if preference == WebBackendPreference::Auto {
-            wgpu::util::new_instance_with_webgpu_detection(descriptor).await
-        } else {
-            wgpu::Instance::new(descriptor)
-        };
-        let surface = instance
-            .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))
-            .map_err(|error| {
-                anyhow::anyhow!("Failed to create browser graphics surface: {error}")
-            })?;
-
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::HighPerformance,
-                compatible_surface: Some(&surface),
-                force_fallback_adapter: false,
-                apply_limit_buckets: false,
-            })
-            .await
-            .map_err(|error| {
-                anyhow::anyhow!(
-                    "Failed to request a {preference:?} adapter compatible with the canvas: {error}"
-                )
-            })?;
-        let adapter_info = adapter.get_info();
-        let backend = match adapter_info.backend {
-            wgpu::Backend::BrowserWebGpu => WgpuBackend::BrowserWebGpu,
-            wgpu::Backend::Gl => WgpuBackend::Gl,
-            backend => {
-                anyhow::bail!(
-                    "Browser graphics initialization selected unexpected backend {backend:?}"
-                )
-            }
-        };
-
-        let (device, queue, dual_source_blending, color_texture_format) =
-            Self::create_device(&adapter).await?;
-        let errors = DeviceErrorState::install(&device);
-        log::info!(
-            "Browser graphics initialized: requested={preference:?}, selected={backend:?}, \
-             adapter={:?}, limits={:?}, dual_source_blending={dual_source_blending}",
-            adapter_info.name,
-            device.limits(),
-        );
-
-        let context = Self {
-            instance,
-            adapter,
-            device: Arc::new(device),
-            queue: Arc::new(queue),
-            backend,
-            dual_source_blending,
-            color_texture_format,
-            errors,
-        };
-        Ok(PreparedWebGraphics { context, surface })
-    }
 
     async fn create_device(
         adapter: &wgpu::Adapter,

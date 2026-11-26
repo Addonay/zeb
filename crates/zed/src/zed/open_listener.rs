@@ -1311,56 +1311,9 @@ mod tests {
 
     // On Windows `:` is used to delimit NTFS alternate data streams,
     // `notes.txt:10` should be parsed as `notes.txt` at row 10
-    #[cfg(target_os = "windows")]
-    #[gpui::test]
-    async fn test_derive_paths_with_position_colon_in_name_parsed_as_position_on_windows(
-        cx: &mut TestAppContext,
-    ) {
-        let app_state = init_test(cx);
-        let fs = app_state.fs.as_fake();
-
-        fs.insert_tree(path!("/root"), json!({ "test.txt": "" }))
-            .await;
-
-        let result =
-            derive_paths_with_position(fs.as_ref(), vec![path!("/root/test.txt:10").to_string()])
-                .await;
-
-        let paths: Vec<_> = result
-            .iter()
-            .map(|p| (p.path.to_string_lossy().to_string(), p.row, p.column))
-            .collect();
-        assert_eq!(
-            paths,
-            vec![(path!("/root/test.txt").to_string(), Some(10), None)]
-        );
-    }
 
     // The path part of `file://` and `zed://file` URLs starts with `/` before the drive letter,
     // `/C:/root/test.txt` should be parsed as `C:/root/test.txt`
-    #[cfg(target_os = "windows")]
-    #[gpui::test]
-    fn test_parse_file_urls_with_drive_letter_on_windows(cx: &mut TestAppContext) {
-        let _app_state = init_test(cx);
-
-        for (input, expected) in [
-            ("zed://file/C:/root/test.txt:10", "C:/root/test.txt:10"),
-            ("zed://file/C%3A/root/test.txt", "C:/root/test.txt"),
-            ("file:///C:/root/test.txt", "C:/root/test.txt"),
-        ] {
-            let request = cx.update(|cx| {
-                OpenRequest::parse(
-                    RawOpenRequest {
-                        urls: vec![input.into()],
-                        ..Default::default()
-                    },
-                    cx,
-                )
-                .unwrap()
-            });
-            assert_eq!(request.open_paths, vec![expected], "{input}");
-        }
-    }
 
     #[gpui::test]
     fn test_parse_ssh_url_preserves_open_behavior(cx: &mut TestAppContext) {

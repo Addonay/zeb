@@ -308,15 +308,6 @@ impl KeybindingKeystroke {
         }
     }
 
-    #[cfg(target_os = "windows")]
-    #[expect(missing_docs)]
-    pub fn new(inner: Keystroke, display_modifiers: Modifiers, display_key: String) -> Self {
-        KeybindingKeystroke {
-            inner,
-            display_modifiers,
-            display_key,
-        }
-    }
 
     /// Create a new keybinding keystroke from the given keystroke using the given keyboard mapper.
     pub fn new_with_mapper(

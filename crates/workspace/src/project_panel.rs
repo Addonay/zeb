@@ -1,10 +1,8 @@
 pub mod call_hierarchy;
-pub mod dev_container;
 pub mod diagnostics;
 pub mod extension_suggest;
 pub mod extensions_ui;
 pub mod file_finder;
-pub mod http_proxy;
 pub mod keymap_editor;
 pub mod language_tools;
 pub mod markdown_preview;

@@ -16,25 +16,7 @@ mod threaded_dispatcher;
 #[cfg(any(test, feature = "test-support", feature = "bench-support"))]
 mod test;
 
-#[cfg(all(target_os = "macos", any(test, feature = "test-support")))]
-mod visual_test;
-
-#[cfg(all(
-    feature = "screen-capture",
-    any(target_os = "windows", target_os = "linux", target_os = "freebsd",)
-))]
-pub mod scap_screen_capture;
-
-#[cfg(all(
-    any(target_os = "windows", target_os = "linux"),
-    feature = "screen-capture"
-))]
-pub(crate) type PlatformScreenCaptureFrame = scap::frame::Frame;
-#[cfg(not(feature = "screen-capture"))]
 pub(crate) type PlatformScreenCaptureFrame = ();
-#[cfg(all(target_os = "macos", feature = "screen-capture"))]
-pub(crate) type PlatformScreenCaptureFrame =
-    objc2_core_foundation::CFRetained<objc2_core_video::CVImageBuffer>;
 
 use crate::{
     Action, AnyWindowHandle, App, AsyncWindowContext, BackgroundExecutor, Bounds, Corners,
@@ -249,40 +231,7 @@ pub struct GraphicalEnvironment {
 /// A process can only show windows in its own session, so switching to windowed mode fails if
 /// this names another one, for example when a process started over SSH is asked to show a
 /// window on the desktop.
-#[cfg(target_os = "windows")]
-#[derive(Clone, Debug, Default)]
-pub struct GraphicalEnvironment {
-    /// The session ID, as `ProcessIdToSessionId` reports it. `None` means this process's own
-    /// session.
-    pub session_id: Option<u32>,
-}
 
-#[cfg(target_os = "windows")]
-impl GraphicalEnvironment {
-    /// Returns the environment of this process's session.
-    pub fn detect() -> Self {
-        let mut session_id = 0;
-        // SAFETY: `session_id` is a valid pointer for the call's duration.
-        let result = unsafe {
-            windows::Win32::System::RemoteDesktop::ProcessIdToSessionId(
-                windows::Win32::System::Threading::GetCurrentProcessId(),
-                &mut session_id,
-            )
-        };
-        Self {
-            session_id: result.is_ok().then_some(session_id),
-        }
-    }
-
-    /// Does nothing on this platform: programs inherit the session of the process that
-    /// starts them.
-    pub fn apply_to(&self, _command: &mut std::process::Command) {}
-
-    /// Returns `None`: this platform has no desktop environments to tell apart.
-    pub fn desktop_environment(&self) -> Option<String> {
-        None
-    }
-}
 
 /// The graphical session to connect to. Carries nothing yet on this platform.
 #[cfg(not(any(target_os = "linux", target_os = "freebsd", target_os = "windows")))]
@@ -647,27 +596,12 @@ pub trait Platform: 'static {
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     fn write_to_primary(&self, item: ClipboardItem);
 
-    #[cfg(target_os = "macos")]
-    fn read_from_find_pasteboard(&self) -> Option<ClipboardItem>;
-    #[cfg(target_os = "macos")]
-    fn write_to_find_pasteboard(&self, item: ClipboardItem);
 
     fn write_credentials(&self, url: &str, username: &str, password: &[u8]) -> Task<Result<()>>;
 
     /// Atomically writes credentials unless an item with this URL and username exists.
     ///
     /// Returns `true` if written, or `false` if the existing item was left unchanged.
-    #[cfg(target_os = "macos")]
-    fn write_credentials_if_not_exists(
-        &self,
-        _url: &str,
-        _username: &str,
-        _password: &[u8],
-    ) -> Task<Result<bool>> {
-        Task::ready(Err(anyhow::anyhow!(
-            "this platform does not support atomic credential writes"
-        )))
-    }
 
     fn read_credentials(&self, url: &str) -> Task<Result<Option<(String, Vec<u8>)>>>;
     fn delete_credentials(&self, url: &str) -> Task<Result<()>>;
@@ -1435,10 +1369,6 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn is_simple_fullscreen(&self) -> bool {
         false
     }
-    #[cfg(target_os = "macos")]
-    fn set_traffic_light_position(&self, _position: Point<Pixels>) {}
-    #[cfg(target_os = "macos")]
-    fn set_native_titlebar_visibility(&self, _visible: bool) {}
     fn show_character_palette(&self) {}
     fn titlebar_double_click(&self, _is_resizable: bool, _is_minimizable: bool) {}
     fn on_move_tab_to_new_window(&self, _callback: Box<dyn FnMut()>) {}
@@ -1456,8 +1386,6 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     }
     fn restore_native_window_state(&self, _state: &[u8]) {}
 
-    #[cfg(target_os = "windows")]
-    fn get_raw_handle(&self) -> windows::Win32::Foundation::HWND;
 
     // Linux specific methods
     fn inner_window_bounds(&self) -> WindowBounds {

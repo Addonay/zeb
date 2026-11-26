@@ -91,27 +91,8 @@ pub fn init() {
     .expect("setup tracy layer");
 }
 
-#[cfg(all(target_family = "wasm", feature = "web"))]
-mod web;
 
-#[cfg(all(target_family = "wasm", feature = "web"))]
-pub use web::{PerformanceLayer, PerformanceReporter, performance_layer};
 
-#[cfg(all(target_family = "wasm", feature = "web"))]
-pub fn init(start_reporter: impl FnOnce(PerformanceReporter)) {
-    use tracing_subscriber::prelude::*;
-
-    let (performance_layer, reporter) = performance_layer();
-    if tracing::subscriber::set_global_default(
-        tracing_subscriber::registry().with(performance_layer),
-    )
-    .is_ok()
-    {
-        start_reporter(reporter);
-    } else {
-        crate::zlog::error!("failed to set browser performance tracing subscriber");
-    }
-}
 
 #[cfg(all(not(ztracing), not(all(target_family = "wasm", feature = "web"))))]
 pub fn init() {}

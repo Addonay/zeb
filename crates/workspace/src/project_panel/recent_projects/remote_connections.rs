@@ -598,45 +598,6 @@ mod tests {
     }
 
     // A remote workspace on a Unix host cannot hold a `C:` path, so this needs a Windows host.
-    #[cfg(target_os = "windows")]
-    #[gpui::test]
-    async fn test_drive_letter_url_path_matches_saved_connection_with_other_options(
-        cx: &mut TestAppContext,
-        server_cx: &mut TestAppContext,
-    ) {
-        let app_state = init_test(cx);
-        let (opts, _headless) = init_remote_server(cx, server_cx).await;
-        let host = || SshConnectionOptions {
-            host: "example.com".to_string().into(),
-            ..Default::default()
-        };
-        // A saved connection keeps its timeout; options built from a URL leave it unset.
-        let saved = RemoteConnectionOptions::Ssh(SshConnectionOptions {
-            connection_timeout: Some(30),
-            ..host()
-        });
-        cx.update(|cx| project::remote::MockConnection::report_connection_options(&opts, saved, cx));
-        let mut async_cx = cx.to_async();
-        let window = open_remote_project(
-            opts,
-            vec![PathBuf::from(path!("/project"))],
-            app_state,
-            crate::OpenOptions::default(),
-            &mut async_cx,
-        )
-        .await
-        .unwrap();
-        cx.executor().run_until_parked();
-
-        let found = find_existing_workspace(
-            &[PathBuf::from("/C:/project/src/lib.rs")],
-            &crate::OpenOptions::default(),
-            &ProjectHost::Remote(&RemoteConnectionOptions::Ssh(host())),
-            &mut async_cx,
-        );
-
-        assert_eq!(found.map(|target| target.window), Some(window));
-    }
 
     // A retained workspace on a Windows host matches the requested host, which now answers with a
     // Unix path style, as when an SSH alias is repointed. Its style must not leak into the paths
@@ -730,56 +691,6 @@ mod tests {
     }
 
     // A remote workspace on a Unix host cannot hold a `C:` path, so this needs a Windows host.
-    #[cfg(target_os = "windows")]
-    #[gpui::test]
-    async fn test_drive_letter_url_path_reuses_open_remote_workspace(
-        cx: &mut TestAppContext,
-        server_cx: &mut TestAppContext,
-    ) {
-        let app_state = init_test(cx);
-        let (opts, _headless) = init_remote_server(cx, server_cx).await;
-        let mut async_cx = cx.to_async();
-
-        let window = open_remote_project(
-            opts.clone(),
-            vec![PathBuf::from(path!("/project"))],
-            app_state.clone(),
-            crate::OpenOptions::default(),
-            &mut async_cx,
-        )
-        .await
-        .unwrap();
-        cx.executor().run_until_parked();
-
-        // As parsed from `ssh://host/C:/project/src/lib.rs`.
-        open_remote_project(
-            opts,
-            vec![PathBuf::from("/C:/project/src/lib.rs")],
-            app_state,
-            crate::OpenOptions::default(),
-            &mut async_cx,
-        )
-        .await
-        .unwrap();
-        cx.executor().run_until_parked();
-
-        assert_eq!(
-            cx.update(|cx| cx.windows().len()),
-            1,
-            "a drive-letter URL path into the open project should reuse its window"
-        );
-        let opened = window
-            .read_with(cx, |multi_workspace, cx| {
-                multi_workspace
-                    .workspace()
-                    .read(cx)
-                    .active_item(cx)
-                    .and_then(|item| item.project_path(cx))
-                    .map(|project_path| project_path.path.as_unix_str().to_owned())
-            })
-            .unwrap();
-        assert_eq!(opened.as_deref(), Some("src/lib.rs"));
-    }
 
     #[gpui::test]
     async fn test_open_remote_project_with_mock_connection(

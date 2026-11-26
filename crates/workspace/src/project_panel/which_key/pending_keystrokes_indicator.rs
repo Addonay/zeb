@@ -9,7 +9,6 @@ use ui::{
     ButtonLike, CircularProgress, KeyBinding, KeyBindingStyle, prelude::*, tooltip_container,
 };
 use util::ResultExt;
-use settings::vim_mode_setting::{HelixModeSetting, VimModeSetting};
 use crate::{HideStatusItem, StatusBarSettings, StatusItemView, item::ItemHandle};
 
 use crate::project_panel::which_key::{
@@ -104,10 +103,7 @@ impl PendingKeystrokesIndicator {
 
     fn enabled(cx: &App) -> bool {
         let status_bar_settings = StatusBarSettings::get_global(cx);
-        status_bar_settings.show
-            && status_bar_settings.pending_keystrokes_indicator
-            && !VimModeSetting::is_enabled(cx)
-            && !HelixModeSetting::is_enabled(cx)
+        status_bar_settings.show && status_bar_settings.pending_keystrokes_indicator
     }
 
     fn popover_enabled(cx: &App) -> bool {

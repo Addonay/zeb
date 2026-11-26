@@ -1,15 +1,5 @@
 use std::ffi::OsStr;
-#[cfg(not(target_os = "macos"))]
 use std::path::Path;
-
-#[cfg(target_os = "macos")]
-mod darwin;
-
-#[cfg(target_os = "macos")]
-pub use darwin::{Child, Command, Stdio};
-
-#[cfg(target_os = "windows")]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000_u32;
 
 pub use collections::gpui_util::new_std_command;
 

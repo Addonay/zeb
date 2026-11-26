@@ -13,11 +13,7 @@ use std::{
     sync::{Arc, LazyLock, OnceLock},
 };
 
-#[cfg(target_os = "macos")]
-const EMOJI_FONT_FAMILIES: &[&str] = &["Apple Color Emoji", ".AppleColorEmojiUI"];
 
-#[cfg(target_os = "windows")]
-const EMOJI_FONT_FAMILIES: &[&str] = &["Segoe UI Emoji", "Segoe UI Symbol"];
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 const EMOJI_FONT_FAMILIES: &[&str] = &[

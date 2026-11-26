@@ -18,8 +18,3 @@ pub fn platform_title_bar_height(window: &Window) -> Pixels {
     (1.75 * window.rem_size()).max(px(34.))
 }
 
-#[cfg(target_os = "windows")]
-pub fn platform_title_bar_height(_window: &Window) -> Pixels {
-    // todo(windows) instead of hard coded size report the actual size to the Windows platform API
-    px(32.)
-}

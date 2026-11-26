@@ -1,9 +1,7 @@
 extern crate self as settings;
 
-pub mod migrator;
 pub mod settings_content;
 pub mod settings_json;
-pub mod vim_mode_setting;
 mod base_keymap_setting;
 mod content_into_gpui;
 mod editorconfig_store;
@@ -11,7 +9,6 @@ mod granted_write_path;
 mod keymap_file;
 mod settings_file;
 mod settings_store;
-mod vscode_import;
 
 pub use zed_macros::RegisterSetting;
 
@@ -47,8 +44,6 @@ pub use settings_store::{
     LocalSettingsKind, LocalSettingsPath, MigrationStatus, Settings, SettingsFile,
     SettingsJsonSchemaParams, SettingsKey, SettingsLocation, SettingsParseResult, SettingsStore,
 };
-
-pub use vscode_import::{VsCodeSettings, VsCodeSettingsSource};
 
 pub use keymap_file::ActionSequence;
 
@@ -138,11 +133,7 @@ pub fn default_semantic_token_rules() -> Cow<'static, str> {
     asset_str::<SettingsAssets>("settings/default_semantic_token_rules.json")
 }
 
-#[cfg(target_os = "macos")]
-pub const DEFAULT_KEYMAP_PATH: &str = "keymaps/default-macos.json";
 
-#[cfg(target_os = "windows")]
-pub const DEFAULT_KEYMAP_PATH: &str = "keymaps/default-windows.json";
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 pub const DEFAULT_KEYMAP_PATH: &str = "keymaps/default-linux.json";
@@ -162,8 +153,6 @@ pub fn vim_keymap() -> Cow<'static, str> {
 /// while still allowing user keymaps (loaded last) to override them. Shared
 /// across features - prefer adding a context block here over creating another
 /// override keymap file.
-#[cfg(target_os = "macos")]
-pub const SPECIFIC_OVERRIDES_KEYMAP_PATH: &str = "keymaps/specific-overrides-macos.json";
 
 #[cfg(not(target_os = "macos"))]
 pub const SPECIFIC_OVERRIDES_KEYMAP_PATH: &str = "keymaps/specific-overrides.json";

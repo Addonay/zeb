@@ -72,18 +72,6 @@ impl Display for BaseKeymap {
 }
 
 impl BaseKeymap {
-    #[cfg(target_os = "macos")]
-    pub const OPTIONS: [(&'static str, Self); 8] = [
-        ("Zed (Default)", Self::Zed),
-        ("VS Code", Self::VSCode),
-        ("Atom", Self::Atom),
-        ("JetBrains", Self::JetBrains),
-        ("Sublime Text", Self::SublimeText),
-        ("Emacs (beta)", Self::Emacs),
-        ("TextMate", Self::TextMate),
-        ("Cursor", Self::Cursor),
-    ];
-
     #[cfg(not(target_os = "macos"))]
     pub const OPTIONS: [(&'static str, Self); 7] = [
         ("Zed (Default)", Self::Zed),
