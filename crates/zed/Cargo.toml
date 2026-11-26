@@ -82,6 +82,7 @@ icons.workspace = true
 image = { workspace = true, optional = true }
 itertools.workspace = true
 language.workspace = true
+large_file.workspace = true
 log.workspace = true
 mimalloc = { version = "0.1", optional = true }
 ordered-float.workspace = true

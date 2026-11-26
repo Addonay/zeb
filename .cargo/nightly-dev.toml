@@ -6,6 +6,7 @@ codegen-backend = true
 
 [profile.dev]
 codegen-backend = "cranelift"
+debug = "line-tables-only"
 
 # `zmij` (used by `serde_json` for float formatting) calls `_mm_mulhi_epu16`
 # (`llvm.x86.sse2.pmulhu.w`), which Cranelift panics on at runtime.

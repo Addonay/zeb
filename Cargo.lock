@@ -4152,6 +4152,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "large_file"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "collections",
+ "futures 0.3.34",
+ "gpui",
+ "icons",
+ "language",
+ "log",
+ "lru",
+ "memchr",
+ "parking_lot",
+ "project",
+ "settings",
+ "smol",
+ "tempfile",
+ "theme",
+ "ui",
+ "util",
+ "workspace",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11664,6 +11688,7 @@ dependencies = [
  "indoc",
  "itertools 0.14.0",
  "language",
+ "large_file",
  "libc",
  "log",
  "mimalloc",

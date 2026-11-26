@@ -561,6 +561,7 @@ fn main() {
         prewarm_fonts(cx);
 
         workspace::editor::init(cx);
+        large_file::init(cx);
         crate::image_viewer::init(cx);
         workspace::project_panel::diagnostics::init(cx);
 

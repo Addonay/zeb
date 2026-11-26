@@ -14,6 +14,7 @@ members = [
     "crates/http_client",
     "crates/icons",
     "crates/language",
+    "crates/large_file",
     "crates/paths",
     "crates/project",
     "crates/remote_server",
@@ -63,6 +64,7 @@ gpui = { path = "crates/gpui", default-features = false }
 http_client = { path = "crates/http_client" }
 icons = { path = "crates/icons" }
 language = { path = "crates/language" }
+large_file = { path = "crates/large_file" }
 paths = { path = "crates/paths" }
 project = { path = "crates/project" }
 remote_server = { path = "crates/remote_server" }
@@ -366,7 +368,7 @@ khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42
 split-debuginfo = "unpacked"
 incremental = true
 codegen-units = 16
-debug = "limited"
+debug = "line-tables-only"
 
 # mirror configuration for crates compiled for the build platform
 # (without this cargo will compile ~400 crates twice)

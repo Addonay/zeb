@@ -5774,6 +5774,7 @@ mod tests {
                 "keymap_editor",
                 "keystroke_input",
                 "language_selector",
+                "large_file",
                 "welcome",
                 "line_ending_selector",
                 "lsp_command_selector",
