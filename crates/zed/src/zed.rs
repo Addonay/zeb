@@ -52,7 +52,7 @@ use text::rope::Rope;
 use workspace::picker::search::project_search::ProjectSearchBar;
 use settings::{
     BaseKeymap, DEFAULT_KEYMAP_PATH, DefaultOpenBehavior, InvalidSettingsError, KeybindSource,
-    KeymapFile, KeymapFileLoadResult, MigrationStatus, SPECIFIC_OVERRIDES_KEYMAP_PATH, Settings,
+    KeymapFile, KeymapFileLoadResult, SPECIFIC_OVERRIDES_KEYMAP_PATH, Settings,
     SettingsFile, SettingsStore, initial_local_debug_tasks_content,
     initial_project_settings_content, initial_tasks_content, update_settings_file,
 };
@@ -1130,7 +1130,6 @@ fn initialize_pane(
     window: &mut Window,
     cx: &mut Context<Workspace>,
 ) {
-    let workspace_handle = cx.weak_entity();
     pane.update(cx, |pane, cx| {
         pane.toolbar().update(cx, |toolbar, cx| {
             let solo_diff_style_toolbar = cx.new(SoloDiffStyleToolbar::new);
@@ -2422,7 +2421,7 @@ mod tests {
     use project::extension::ExtensionHostProxy;
     use fs::FakeFs;
     use gpui::{
-        Action, AnyWindowHandle, App, AssetSource, BorrowAppContext, Modifiers, OwnedMenuItem,
+        Action, AnyWindowHandle, App, AssetSource, BorrowAppContext, Modifiers,
         TestAppContext, UpdateGlobal, VisualTestContext, WindowHandle, actions, point, px,
     };
     use http_client::BlockedHttpClient;
@@ -9875,16 +9874,5 @@ mod tests {
             }
             cx.run_until_parked();
         }
-    }
-
-    fn has_view_item(cx: &mut App, item_name: &str) -> bool {
-        cx.get_menus()
-            .expect("reload_keymaps should populate the menu bar")
-            .iter()
-            .find(|menu| menu.name == "View")
-            .expect("expected a View menu")
-            .items
-            .iter()
-            .any(|item| matches!(item, OwnedMenuItem::Action { name, .. } if name == item_name))
     }
 }

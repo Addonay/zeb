@@ -31,7 +31,7 @@ use project::{
 };
 use rpc::{
     AnyProtoClient, TypedEnvelope,
-    proto::{self, REMOTE_SERVER_PEER_ID, REMOTE_SERVER_PROJECT_ID},
+    proto::{REMOTE_SERVER_PEER_ID, REMOTE_SERVER_PROJECT_ID},
 };
 use smol::process::Child;
 

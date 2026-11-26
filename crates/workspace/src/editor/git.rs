@@ -108,7 +108,7 @@ impl DiffHunkRenderer for HiddenUnstagedDiffHunkRenderer {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum DisplayDiffHunk {
+pub(crate) enum DisplayDiffHunk {
     Folded {
         display_row: DisplayRow,
     },
@@ -140,7 +140,7 @@ pub(super) struct InlineBlamePopover {
 /// Represents a diff review button indicator that shows up when hovering over lines in the gutter
 /// in diff view mode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct PhantomDiffReviewIndicator {
+pub(crate) struct PhantomDiffReviewIndicator {
     /// The starting anchor of the selection (or the only row if not dragging).
     pub(super) start: Anchor,
     /// The ending anchor of the selection. Equal to start_anchor for single-line selection.
@@ -151,7 +151,7 @@ pub(super) struct PhantomDiffReviewIndicator {
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct DiffReviewDragState {
+pub(crate) struct DiffReviewDragState {
     start_anchor: Anchor,
     current_anchor: Anchor,
 }
@@ -180,7 +180,7 @@ pub(super) struct StoredReviewComment {
 }
 
 /// Represents an active diff review overlay that appears when clicking the "Add Review" button.
-pub(super) struct DiffReviewOverlay {
+pub(crate) struct DiffReviewOverlay {
     pub(super) anchor_range: Range<Anchor>,
     /// The block ID for the overlay.
     pub(super) block_id: CustomBlockId,

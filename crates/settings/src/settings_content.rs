@@ -234,6 +234,9 @@ pub struct SettingsContent {
     /// The settings for the markdown preview.
     pub markdown_preview: Option<MarkdownPreviewSettingsContent>,
 
+    /// Settings for native Python (.ipynb) notebooks.
+    pub notebook: Option<NotebookSettingsContent>,
+
     pub repl: Option<ReplSettingsContent>,
 
     /// Whether or not to enable Helix mode.
@@ -350,7 +353,7 @@ fallible_options::flattened_deserialize!(SettingsContent {
         call_hierarchy, command_palette, file_finder, git_panel, git_graph, tabs, tab_bar, tab_switcher, status_bar, preview_tabs,
         auto_update, base_keymap, debugger, diagnostics,
         git,
-        global_lsp_settings, image_viewer, markdown_preview, repl, helix_mode, hide_mouse,
+        global_lsp_settings, image_viewer, markdown_preview, notebook, repl, helix_mode, hide_mouse,
         journal, log, line_indicator_format, outline_panel, project_panel,
         node, proxy, reduce_motion, server_url, credentials_url, session, terminal,
         title_bar, vim_mode, which_key, vim, modeline_lines,
@@ -1227,6 +1230,25 @@ pub struct MarkdownPreviewSettingsContent {
     ///
     /// Default: 800
     pub max_width: Option<PixelSetting>,
+}
+
+/// Settings for native Python (.ipynb) notebooks.
+#[with_fallible_options]
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, MergeFrom, Default, PartialEq)]
+pub struct NotebookSettingsContent {
+    /// Horizontal space (in pixels) reserved to the left of notebook cells.
+    ///
+    /// Default: 48
+    pub left_margin: Option<f32>,
+    /// Optional maximum width (in pixels) for the notebook content area.
+    /// When unset, expands to fill the available pane width.
+    ///
+    /// Default: null
+    pub max_width: Option<f32>,
+    /// Whether to display line numbers inside notebook code cells.
+    ///
+    /// Default: false
+    pub show_line_numbers: Option<bool>,
 }
 
 /// The settings for the image viewer.

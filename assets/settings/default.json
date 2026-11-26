@@ -2427,6 +2427,15 @@
     //    "typescript": "deno"
     // }
   },
+  // Native Python (.ipynb) notebook settings.
+  "notebook": {
+    // Space in pixels reserved to the left of notebook cells.
+    "left_margin": 48,
+    // Optional maximum width in pixels (null expands to fit the pane).
+    "max_width": null,
+    // Show line numbers inside code cells.
+    "show_line_numbers": false,
+  },
   // REPL settings.
   "repl": {
     // Maximum number of columns to keep in REPL's scrollback buffer.

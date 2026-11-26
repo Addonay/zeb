@@ -19,8 +19,8 @@ pub fn render_outputs_list(
 ) -> AnyElement {
     let mut container = v_flex().w_full().gap_2();
 
-    // Coalesce consecutive stream outputs of the same stream name so real-time print() loops
-    // render as a single unified terminal block rather than one box per line.
+    // Coalesce consecutive stream outputs of the same stream name so streaming print()
+    // renders cleanly as one continuous block.
     let mut idx = 0;
     while idx < outputs.len() {
         match &outputs[idx] {
@@ -54,29 +54,13 @@ pub fn render_outputs_list(
             }
             CellOutput::DisplayData { data, .. } => {
                 container = container.child(render_mime_bundle(
-                    cell_id,
-                    idx,
-                    None,
-                    data,
-                    font,
-                    font_size,
-                    cx,
+                    cell_id, idx, data, font, font_size, cx,
                 ));
                 idx += 1;
             }
-            CellOutput::ExecuteResult {
-                execution_count,
-                data,
-                ..
-            } => {
+            CellOutput::ExecuteResult { data, .. } => {
                 container = container.child(render_mime_bundle(
-                    cell_id,
-                    idx,
-                    *execution_count,
-                    data,
-                    font,
-                    font_size,
-                    cx,
+                    cell_id, idx, data, font, font_size, cx,
                 ));
                 idx += 1;
             }
@@ -85,8 +69,9 @@ pub fn render_outputs_list(
                 evalue,
                 traceback,
             } => {
-                container =
-                    container.child(render_error_card(ename, evalue, traceback, font, font_size, cx));
+                container = container.child(render_colab_error(
+                    ename, evalue, traceback, font, font_size, cx,
+                ));
                 idx += 1;
             }
         }
@@ -103,35 +88,18 @@ fn render_stream_block(
     cx: &App,
 ) -> AnyElement {
     let theme = cx.theme();
-    let colors = theme.colors();
-    let status = theme.status();
     let default_color = if is_stderr {
-        status.error
+        theme.status().error
     } else {
-        colors.terminal_foreground
-    };
-
-    let bg = if is_stderr {
-        status.error_background
-    } else {
-        colors.editor_background
+        theme.colors().editor_foreground
     };
 
     let trimmed = truncate_utf8(text.trim_end_matches('\n'), MAX_DISPLAY_TEXT_BYTES);
     let styled = parse_ansi_styled_text(trimmed, font, default_color, cx);
 
+    // Intentionally transparent so glass themes shine through the attached output tray.
     div()
         .w_full()
-        .px_3()
-        .py_2()
-        .rounded_md()
-        .bg(bg)
-        .border_1()
-        .border_color(if is_stderr {
-            status.error_border
-        } else {
-            colors.border_variant
-        })
         .font(font.clone())
         .text_size(font_size)
         .overflow_x_hidden()
@@ -142,7 +110,6 @@ fn render_stream_block(
 fn render_mime_bundle(
     cell_id: &str,
     output_ix: usize,
-    execution_count: Option<u64>,
     bundle: &MimeBundle,
     font: &Font,
     font_size: Pixels,
@@ -164,16 +131,20 @@ fn render_mime_bundle(
             let cleaned: String = b64.chars().filter(|c| !c.is_whitespace()).collect();
             if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(&cleaned) {
                 let image = Arc::new(Image::from_bytes(format, bytes));
-                let colors = cx.theme().colors();
+                let border = cx.theme().colors().border_variant;
                 return div()
                     .id(SharedString::from(format!("nb-img-{cell_id}-{output_ix}")))
-                    .w_full()
                     .p_2()
                     .rounded_md()
                     .bg(gpui::white())
                     .border_1()
-                    .border_color(colors.border_variant)
-                    .child(img(image).max_w(px(880.0)).max_h(px(620.0)).object_fit(gpui::ObjectFit::Contain))
+                    .border_color(border)
+                    .child(
+                        img(image)
+                            .max_w(px(920.0))
+                            .max_h(px(620.0))
+                            .object_fit(gpui::ObjectFit::Contain),
+                    )
                     .into_any_element();
             }
         }
@@ -185,19 +156,23 @@ fn render_mime_bundle(
             ImageFormat::Svg,
             svg_text.into_bytes(),
         ));
-        let colors = cx.theme().colors();
+        let border = cx.theme().colors().border_variant;
         return div()
-            .w_full()
             .p_2()
             .rounded_md()
             .bg(gpui::white())
             .border_1()
-            .border_color(colors.border_variant)
-            .child(img(image).max_w(px(880.0)).max_h(px(620.0)).object_fit(gpui::ObjectFit::Contain))
+            .border_color(border)
+            .child(
+                img(image)
+                    .max_w(px(920.0))
+                    .max_h(px(620.0))
+                    .object_fit(gpui::ObjectFit::Contain),
+            )
             .into_any_element();
     }
 
-    // 4. Plain text / Markdown / JSON / LaTeX fallback
+    // 4. Plain text / Markdown / JSON / LaTeX fallback (transparent, no nested box)
     let text = bundle
         .get_text("text/markdown")
         .or_else(|| bundle.get_text("text/latex"))
@@ -206,35 +181,16 @@ fn render_mime_bundle(
         .or_else(|| bundle.get_text("text/html"))
         .unwrap_or_default();
 
-    let colors = cx.theme().colors();
+    let default_color = cx.theme().colors().editor_foreground;
     let trimmed = truncate_utf8(&text, MAX_DISPLAY_TEXT_BYTES);
-    let styled = parse_ansi_styled_text(trimmed, font, colors.editor_foreground, cx);
+    let styled = parse_ansi_styled_text(trimmed, font, default_color, cx);
 
-    h_flex()
+    div()
         .w_full()
-        .items_start()
-        .gap_2()
-        .px_3()
-        .py_2()
-        .rounded_md()
-        .bg(colors.surface_background)
-        .border_1()
-        .border_color(colors.border_variant)
-        .when_some(execution_count, |this, count| {
-            this.child(
-                Label::new(format!("Out[{count}]:"))
-                    .size(LabelSize::XSmall)
-                    .color(Color::Accent),
-            )
-        })
-        .child(
-            div()
-                .flex_1()
-                .font(font.clone())
-                .text_size(font_size)
-                .overflow_x_hidden()
-                .child(styled),
-        )
+        .font(font.clone())
+        .text_size(font_size)
+        .overflow_x_hidden()
+        .child(styled)
         .into_any_element()
 }
 
@@ -246,9 +202,8 @@ fn render_dataframe_table(
 ) -> AnyElement {
     let colors = cx.theme().colors();
     let border = colors.border_variant;
-    let header_bg = colors.toolbar_background;
-    let stripe_bg = colors.surface_background;
-    let row_bg = colors.editor_background;
+    let header_bg = colors.surface_background.opacity(0.65);
+    let stripe_bg = colors.surface_background.opacity(0.3);
 
     let label = if table.type_label.is_empty() {
         "DataFrame"
@@ -312,10 +267,9 @@ fn render_dataframe_table(
             .get(row_ix)
             .cloned()
             .unwrap_or_else(|| row_ix.to_string());
-        let bg = if row_ix % 2 == 1 { stripe_bg } else { row_bg };
         let mut row_el = h_flex()
             .w_full()
-            .bg(bg)
+            .when(row_ix % 2 == 1, |this| this.bg(stripe_bg))
             .border_b_1()
             .border_color(border)
             .py_0p5()
@@ -377,7 +331,9 @@ fn render_dataframe_table(
         .into_any_element()
 }
 
-fn render_error_card(
+/// Renders Colab-style clean error tracebacks directly inside the transparent output tray
+/// (no heavy red filled background box; syntax-colored File/line headers and red exception/caret).
+fn render_colab_error(
     ename: &str,
     evalue: &str,
     traceback: &[String],
@@ -385,44 +341,174 @@ fn render_error_card(
     font_size: Pixels,
     cx: &App,
 ) -> AnyElement {
-    let status = cx.theme().status();
-    let colors = cx.theme().colors();
-    let header = if evalue.is_empty() {
-        ename.to_string()
-    } else {
-        format!("{ename}: {evalue}")
-    };
-    let joined_tb = traceback.join("\n");
-    let trimmed_tb = truncate_utf8(&joined_tb, MAX_DISPLAY_TEXT_BYTES);
-    let styled_tb = parse_ansi_styled_text(trimmed_tb, font, colors.editor_foreground, cx);
+    let theme = cx.theme();
+    let colors = theme.colors();
+    let error_color = theme.status().error;
+    let file_color = colors.terminal_ansi_cyan;
+    let muted_color = colors.text_muted;
+    let fg_color = colors.editor_foreground;
 
-    v_flex()
+    let mut lines_col = v_flex()
         .w_full()
-        .rounded_md()
-        .bg(status.error_background)
-        .border_1()
-        .border_l_4()
-        .border_color(status.error)
-        .px_3()
-        .py_2()
-        .gap_1p5()
-        .child(
+        .gap_0p5()
+        .font(font.clone())
+        .text_size(font_size);
+
+    if traceback.is_empty() {
+        let header = if evalue.is_empty() {
+            ename.to_string()
+        } else {
+            format!("{ename}: {evalue}")
+        };
+        lines_col = lines_col.child(
             div()
-                .font_weight(FontWeight::BOLD)
-                .text_color(status.error)
+                .text_color(error_color)
+                .font_weight(FontWeight::MEDIUM)
                 .child(header),
-        )
-        .when(!traceback.is_empty(), |this| {
-            this.child(
-                div()
-                    .w_full()
-                    .font(font.clone())
-                    .text_size(font_size)
-                    .overflow_x_hidden()
-                    .child(styled_tb),
-            )
-        })
-        .into_any_element()
+        );
+    } else {
+        let joined = traceback.join("\n");
+        let trimmed = truncate_utf8(&joined, MAX_DISPLAY_TEXT_BYTES);
+        for raw_line in trimmed.lines() {
+            let line_str = raw_line.trim_end_matches('\r');
+            if line_str.contains('\x1b') {
+                let styled = parse_ansi_styled_text(line_str, font, fg_color, cx);
+                lines_col = lines_col.child(div().w_full().overflow_x_hidden().child(styled));
+                continue;
+            }
+
+            let trimmed_start = line_str.trim_start();
+            if trimmed_start.starts_with("File \"") {
+                lines_col = lines_col.child(render_traceback_file_line(
+                    line_str,
+                    font,
+                    muted_color,
+                    file_color,
+                    fg_color,
+                ));
+            } else if trimmed_start.starts_with("Traceback ") {
+                lines_col = lines_col.child(
+                    div()
+                        .text_color(muted_color)
+                        .child(line_str.to_string()),
+                );
+            } else if (!ename.is_empty() && trimmed_start.starts_with(ename))
+                || trimmed_start.chars().all(|c| c == '^' || c == '~' || c == ' ')
+            {
+                let styled = render_exception_line(line_str, ename, font, error_color, fg_color);
+                lines_col = lines_col.child(div().w_full().overflow_x_hidden().child(styled));
+            } else {
+                // Offending source line highlighted softly in error color just like Colab
+                lines_col = lines_col.child(
+                    div()
+                        .w_full()
+                        .overflow_x_hidden()
+                        .text_color(error_color)
+                        .child(line_str.to_string()),
+                );
+            }
+        }
+    }
+
+    lines_col.into_any_element()
+}
+
+fn render_traceback_file_line(
+    line: &str,
+    font: &Font,
+    muted: Hsla,
+    file_color: Hsla,
+    fg: Hsla,
+) -> StyledText {
+    let mut runs = Vec::new();
+    if let Some(first_quote) = line.find('"')
+        && let Some(rel_end) = line[first_quote + 1..].find('"')
+    {
+        let second_quote = first_quote + 1 + rel_end;
+        if first_quote > 0 {
+            runs.push(TextRun {
+                len: first_quote,
+                font: font.clone(),
+                color: muted,
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            });
+        }
+        runs.push(TextRun {
+            len: second_quote + 1 - first_quote,
+            font: font.clone(),
+            color: file_color,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        });
+        if second_quote + 1 < line.len() {
+            runs.push(TextRun {
+                len: line.len() - (second_quote + 1),
+                font: font.clone(),
+                color: fg,
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            });
+        }
+    } else {
+        runs.push(TextRun {
+            len: line.len(),
+            font: font.clone(),
+            color: muted,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        });
+    }
+    StyledText::new(SharedString::from(line.to_string())).with_runs(runs)
+}
+
+fn render_exception_line(
+    line: &str,
+    ename: &str,
+    font: &Font,
+    error_color: Hsla,
+    fg_color: Hsla,
+) -> StyledText {
+    let mut runs = Vec::new();
+    if !ename.is_empty()
+        && let Some(colon_ix) = line.find(':')
+        && line[..colon_ix].trim() == ename
+    {
+        let mut bold_font = font.clone();
+        bold_font.weight = FontWeight::SEMIBOLD;
+        runs.push(TextRun {
+            len: colon_ix + 1,
+            font: bold_font,
+            color: error_color,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        });
+        if colon_ix + 1 < line.len() {
+            runs.push(TextRun {
+                len: line.len() - (colon_ix + 1),
+                font: font.clone(),
+                color: fg_color,
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            });
+        }
+    } else {
+        runs.push(TextRun {
+            len: line.len(),
+            font: font.clone(),
+            color: error_color,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        });
+    }
+    StyledText::new(SharedString::from(line.to_string())).with_runs(runs)
 }
 
 fn parse_ansi_styled_text(text: &str, font: &Font, default_color: Hsla, cx: &App) -> StyledText {

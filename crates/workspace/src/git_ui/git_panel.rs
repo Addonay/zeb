@@ -55,7 +55,6 @@ use gpui::{
 };
 use itertools::Itertools;
 use language::{Buffer, BufferEvent, File};
-use ui::menu;
 use crate::multi_buffer::ExcerptBoundaryInfo;
 use crate::picker::notifications::status_toast::StatusToast;
 use project::git_store::GitAccess;

@@ -3902,7 +3902,7 @@ struct MetadataCellStyle {
     is_key: bool,
 }
 
-struct MarkdownElementBuilder {
+pub(crate) struct MarkdownElementBuilder {
     div_stack: Vec<DivStackEntry>,
     rendered_lines: Vec<Rc<RenderedLine>>,
     pending_line: PendingLine,

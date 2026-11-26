@@ -12,7 +12,6 @@ use project::git_store::{Repository, RepositoryEvent};
 use settings::Settings;
 use std::sync::Arc;
 use time::OffsetDateTime;
-use crate::git_ui::time_format;
 use ui::{HighlightedLabel, KeyBinding, ListItem, ListItemSpacing, Tooltip, prelude::*};
 use util::ResultExt;
 use crate::notifications::DetachAndPromptErr;

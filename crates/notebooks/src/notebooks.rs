@@ -9,10 +9,10 @@ use crate::runtime::{KernelEvent, NotebookKernel, PythonRuntime, VariableInfo, d
 use anyhow::Result;
 use futures::StreamExt as _;
 use gpui::{
-    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
-    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, ScrollHandle,
-    SharedString, StatefulInteractiveElement as _, Styled, Subscription, Task, Window, actions, div,
-    px,
+    AnyElement, App, BoxShadow, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
+    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Render,
+    ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled, Subscription, Task,
+    TimedTransformation, Transformation, Window, actions, div, point, px, svg,
 };
 use icons::file_icons::FileIcons;
 use language::zed_actions::notebook::{
@@ -24,17 +24,42 @@ use language::{Buffer, Language, LanguageName, Toolchain};
 use project::markdown::{Markdown, MarkdownElement, MarkdownFont, MarkdownStyle};
 use project::{Project, ProjectEntryId, ProjectPath};
 use serde_json::{Map, Value};
-use settings::Settings as _;
-use std::collections::VecDeque;
+use settings::{AutosaveSetting, RegisterSetting, Settings as _};
+use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 use theme::ActiveTheme as _;
 use theme::theme_settings::ThemeSettings;
-use ui::{ButtonStyle, Icon, IconName, IconSize, Label, LabelSize, h_flex, prelude::*, v_flex};
+use ui::{
+    ButtonStyle, Icon, IconButton, IconButtonShape, IconName, IconSize, Label, LabelSize, h_flex,
+    prelude::*, v_flex,
+};
 use workspace::editor::{Editor, EditorMode};
 use workspace::item::{Item, ItemEvent, ProjectItem, SaveOptions, TabContentParams};
 use workspace::multi_buffer::MultiBuffer;
-use workspace::{ItemSettings, OpenOptions, Pane, Workspace};
+use workspace::{ItemSettings, OpenOptions, Pane, Workspace, WorkspaceSettings};
+
+#[derive(Clone, Debug, RegisterSetting)]
+pub struct NotebookSettings {
+    pub left_margin: f32,
+    pub max_width: Option<f32>,
+    pub show_line_numbers: bool,
+}
+
+impl settings::Settings for NotebookSettings {
+    fn from_settings(content: &settings::SettingsContent) -> Self {
+        let nb = content.notebook.as_ref();
+        Self {
+            left_margin: nb
+                .and_then(|s| s.left_margin)
+                .unwrap_or(48.0)
+                .clamp(0.0, 320.0),
+            max_width: nb.and_then(|s| s.max_width).filter(|w| *w >= 480.0),
+            show_line_numbers: nb.and_then(|s| s.show_line_numbers).unwrap_or(false),
+        }
+    }
+}
 
 actions!(
     notebook,
@@ -78,7 +103,10 @@ fn create_new_notebook_in_workspace(
 
     let notebook = NotebookFile::empty_python();
     if let Err(error) = notebook.save_atomic(&candidate) {
-        log::error!("notebooks: failed to create {}: {error:#}", candidate.display());
+        log::error!(
+            "notebooks: failed to create {}: {error:#}",
+            candidate.display()
+        );
         return;
     }
     workspace
@@ -89,6 +117,7 @@ fn create_new_notebook_in_workspace(
 pub struct NotebookDocument {
     abs_path: PathBuf,
     project_path: ProjectPath,
+    project: Entity<Project>,
     entry_id: Option<ProjectEntryId>,
     initial_notebook: NotebookFile,
     dirty: bool,
@@ -132,6 +161,7 @@ impl project::ProjectItem for NotebookDocument {
 
         let entry_id = project_read.entry_for_path(path, cx).map(|entry| entry.id);
         let project_path = path.clone();
+        let project_clone = project.clone();
 
         Some(cx.spawn(async move |cx| {
             let notebook = cx
@@ -144,6 +174,7 @@ impl project::ProjectItem for NotebookDocument {
                 cx.new(|_| NotebookDocument {
                     abs_path,
                     project_path,
+                    project: project_clone,
                     entry_id,
                     initial_notebook: notebook,
                     dirty: false,
@@ -152,8 +183,13 @@ impl project::ProjectItem for NotebookDocument {
         }))
     }
 
-    fn entry_id(&self, _cx: &App) -> Option<ProjectEntryId> {
-        self.entry_id
+    fn entry_id(&self, cx: &App) -> Option<ProjectEntryId> {
+        self.entry_id.or_else(|| {
+            self.project
+                .read(cx)
+                .entry_for_path(&self.project_path, cx)
+                .map(|entry| entry.id)
+        })
     }
 
     fn project_path(&self, _cx: &App) -> Option<ProjectPath> {
@@ -184,6 +220,7 @@ struct NotebookCellState {
     outputs: Vec<CellOutput>,
     outputs_collapsed: bool,
     running: bool,
+    started_at: Option<Instant>,
     queued: bool,
     last_duration_ms: Option<u64>,
     last_ok: Option<bool>,
@@ -198,6 +235,14 @@ struct TocHeading {
     title: String,
 }
 
+struct CellRenderInfo {
+    visible: bool,
+    heading_level: Option<usize>,
+    is_folded: bool,
+    hidden_children: usize,
+    hidden_running: bool,
+}
+
 pub struct NotebookView {
     document: Entity<NotebookDocument>,
     project: Entity<Project>,
@@ -205,6 +250,7 @@ pub struct NotebookView {
     scroll_handle: ScrollHandle,
     cells: Vec<NotebookCellState>,
     selected_cell: usize,
+    folded_headings: HashSet<String>,
     notebook_metadata: Map<String, Value>,
     notebook_extra: Map<String, Value>,
     nbformat: u32,
@@ -227,9 +273,10 @@ pub struct NotebookView {
     show_toc: bool,
     show_variables: bool,
     show_runtime_picker: bool,
-    status_message: Option<SharedString>,
 
     _kernel_event_task: Option<Task<()>>,
+    _elapsed_ticker_task: Option<Task<()>>,
+    _autosave_task: Option<Task<()>>,
     _runtime_discovery_task: Task<()>,
     _language_load_task: Task<()>,
     _subscriptions: Vec<Subscription>,
@@ -251,6 +298,30 @@ impl NotebookView {
         let nbformat = initial.nbformat;
         let nbformat_minor = initial.nbformat_minor;
 
+        let focus_out_sub = cx.on_focus_out(&focus_handle, window, |this, _, _window, cx| {
+            let autosave = WorkspaceSettings::get_global(cx).autosave;
+            if matches!(
+                autosave,
+                AutosaveSetting::OnFocusChange | AutosaveSetting::OnWindowChange
+            ) && this.document.read(cx).dirty
+            {
+                this.save_notebook(cx).detach_and_log_err(cx);
+            }
+        });
+
+        let settings_sub = cx.observe_global::<settings::SettingsStore>(|this, cx| {
+            let show_line_numbers = NotebookSettings::get_global(cx).show_line_numbers;
+            for cell in &this.cells {
+                if cell.cell_type == CellType::Code {
+                    cell.editor.update(cx, |editor, cx| {
+                        editor.set_show_gutter(show_line_numbers, cx);
+                        editor.set_show_line_numbers(show_line_numbers, cx);
+                    });
+                }
+            }
+            cx.notify();
+        });
+
         let mut view = Self {
             document,
             project,
@@ -258,6 +329,7 @@ impl NotebookView {
             scroll_handle,
             cells: Vec::new(),
             selected_cell: 0,
+            folded_headings: HashSet::new(),
             notebook_metadata,
             notebook_extra,
             nbformat,
@@ -277,11 +349,12 @@ impl NotebookView {
             show_toc: false,
             show_variables: false,
             show_runtime_picker: false,
-            status_message: Some("Detecting Python runtime...".into()),
             _kernel_event_task: None,
+            _elapsed_ticker_task: None,
+            _autosave_task: None,
             _runtime_discovery_task: Task::ready(()),
             _language_load_task: Task::ready(()),
-            _subscriptions: Vec::new(),
+            _subscriptions: vec![focus_out_sub, settings_sub],
         };
 
         for cell in initial.cells {
@@ -306,6 +379,9 @@ impl NotebookView {
         cx: &mut Context<Self>,
     ) -> NotebookCellState {
         let source_text = cell.source.0;
+        let show_line_numbers = NotebookSettings::get_global(cx).show_line_numbers;
+        let cell_id = cell.id.clone();
+        let is_code = cell.cell_type == CellType::Code;
         let language = match cell.cell_type {
             CellType::Code => self.python_language.clone(),
             CellType::Markdown => self.markdown_language.clone(),
@@ -324,7 +400,7 @@ impl NotebookView {
         let editor = cx.new(|cx| {
             let mut ed = Editor::new(
                 EditorMode::AutoHeight {
-                    min_lines: 2,
+                    min_lines: if is_code { 1 } else { 2 },
                     max_lines: None,
                 },
                 multi_buffer,
@@ -332,21 +408,17 @@ impl NotebookView {
                 window,
                 cx,
             );
-            ed.set_show_gutter(cell.cell_type == CellType::Code, cx);
-            ed.set_show_line_numbers(cell.cell_type == CellType::Code, cx);
+            ed.set_show_gutter(is_code && show_line_numbers, cx);
+            ed.set_show_line_numbers(is_code && show_line_numbers, cx);
             ed.set_show_git_diff_gutter(false, cx);
             ed.set_show_code_actions(false, cx);
             ed.set_show_wrap_guides(false, cx);
-            ed.set_show_indent_guides(cell.cell_type == CellType::Code, cx);
+            ed.set_show_indent_guides(is_code, cx);
             ed.set_soft_wrap_mode(language::language_settings::SoftWrap::EditorWidth, cx);
-            if cell.cell_type == CellType::Code {
-                ed.set_placeholder_text("Write Python code... (Shift+Enter to run)", window, cx);
+            if is_code {
+                ed.set_placeholder_text("Write Python code...", window, cx);
             } else {
-                ed.set_placeholder_text(
-                    "Write Markdown text... (Shift+Enter or Esc to render)",
-                    window,
-                    cx,
-                );
+                ed.set_placeholder_text("Write Markdown text...", window, cx);
             }
             ed
         });
@@ -354,7 +426,7 @@ impl NotebookView {
         let markdown_preview = if cell.cell_type == CellType::Markdown {
             let registry = Some(self.project.read(cx).languages().clone());
             let md_text = if source_text.trim().is_empty() {
-                SharedString::from("*Empty text cell — double-click to edit*")
+                SharedString::from("*Double-click to edit text cell*")
             } else {
                 SharedString::from(source_text.clone())
             };
@@ -366,7 +438,11 @@ impl NotebookView {
         let editing_markdown = cell.cell_type == CellType::Markdown
             && (edit_markdown_immediately || source_text.trim().is_empty());
 
-        let editor_sub = cx.observe(&buffer, |this, _, cx| {
+        let is_markdown = cell.cell_type == CellType::Markdown;
+        let editor_sub = cx.observe(&buffer, move |this, _, cx| {
+            if is_markdown {
+                this.refresh_markdown_preview_by_id(&cell_id, cx);
+            }
             this.mark_dirty(cx);
         });
 
@@ -381,6 +457,7 @@ impl NotebookView {
             outputs: cell.outputs.unwrap_or_default(),
             outputs_collapsed: false,
             running: false,
+            started_at: None,
             queued: false,
             last_duration_ms: None,
             last_ok: None,
@@ -388,6 +465,20 @@ impl NotebookView {
             extra: cell.extra,
             _editor_sub: editor_sub,
         }
+    }
+
+    fn refresh_markdown_preview_by_id(&mut self, cell_id: &str, cx: &mut Context<Self>) {
+        let registry = Some(self.project.read(cx).languages().clone());
+        let Some(cell) = self.cells.iter_mut().find(|c| c.id == cell_id) else {
+            return;
+        };
+        let text = cell.editor.read(cx).text(cx);
+        let md_text = if text.trim().is_empty() {
+            SharedString::from("*Double-click to edit text cell*")
+        } else {
+            SharedString::from(text)
+        };
+        cell.markdown_preview = Some(cx.new(|cx| Markdown::new(md_text, registry, None, cx)));
     }
 
     fn spawn_load_languages(&self, cx: &mut Context<Self>) -> Task<()> {
@@ -403,14 +494,16 @@ impl NotebookView {
                         match cell.cell_type {
                             CellType::Code => {
                                 if let Some(lang) = &py_lang {
-                                    cell.buffer
-                                        .update(cx, |buf, cx| buf.set_language(Some(lang.clone()), cx));
+                                    cell.buffer.update(cx, |buf, cx| {
+                                        buf.set_language(Some(lang.clone()), cx)
+                                    });
                                 }
                             }
                             CellType::Markdown => {
                                 if let Some(lang) = &md_lang {
-                                    cell.buffer
-                                        .update(cx, |buf, cx| buf.set_language(Some(lang.clone()), cx));
+                                    cell.buffer.update(cx, |buf, cx| {
+                                        buf.set_language(Some(lang.clone()), cx)
+                                    });
                                 }
                             }
                             CellType::Raw => {}
@@ -435,15 +528,12 @@ impl NotebookView {
         let project_path = self.document.read(cx).project_path().clone();
         let project = self.project.clone();
 
-        // Phase 1: Instant local scan (< 2ms) so we auto-connect immediately without waiting on pet.
         let instant_runtimes = discover_runtimes(notebook_dir.as_deref(), &[], None);
         if let Some(best) = instant_runtimes.first().cloned() {
             self.available_runtimes = instant_runtimes;
             self.connect_runtime(best, cx);
         }
 
-        // Phase 2: Query Zed's `pet`-powered Python toolchain store asynchronously to populate all
-        // conda/uv/poetry/pyenv/venv environments and auto-upgrade if a better project env exists.
         cx.spawn(async move |this, cx| {
             let py_lang_name = LanguageName::new("Python");
             let active_tc_task = project.read_with(cx, |project, cx| {
@@ -474,7 +564,6 @@ impl NotebookView {
                 })
                 .await;
 
-            // Sync active project toolchain so `ty` + `ruff` use the same Python environment!
             if active_toolchain.is_none()
                 && let Some(first_tc) = discovered_toolchains.first().cloned()
             {
@@ -504,8 +593,6 @@ impl NotebookView {
                         }
                     } else if this.active_runtime.is_none() {
                         this.kernel_status = KernelStatus::Disconnected;
-                        this.status_message =
-                            Some("No Python runtime found on PATH or in project".into());
                     }
                     cx.notify();
                 })
@@ -521,16 +608,17 @@ impl NotebookView {
             old_kernel.shutdown();
         }
         self._kernel_event_task = None;
+        self._elapsed_ticker_task = None;
         self.active_exec = None;
         self.run_queue.clear();
         for cell in &mut self.cells {
             cell.running = false;
+            cell.started_at = None;
             cell.queued = false;
         }
         self.variables.clear();
         self.kernel_status = KernelStatus::Connecting;
         self.active_runtime = Some(runtime.clone());
-        self.status_message = Some(format!("Connecting to {}...", runtime.display_badge()).into());
         cx.notify();
 
         let working_dir = self
@@ -540,7 +628,7 @@ impl NotebookView {
             .parent()
             .map(Path::to_path_buf);
 
-        match NotebookKernel::start(runtime.clone(), working_dir.as_deref()) {
+        match NotebookKernel::start(runtime, working_dir.as_deref()) {
             Ok((kernel, mut receiver)) => {
                 let kernel = Arc::new(kernel);
                 self.kernel = Some(kernel);
@@ -558,11 +646,34 @@ impl NotebookView {
                 }));
             }
             Err(error) => {
+                log::error!("notebooks: runtime failed to start: {error:#}");
                 self.kernel_status = KernelStatus::Disconnected;
-                self.status_message = Some(format!("Runtime failed: {error:#}").into());
                 cx.notify();
             }
         }
+    }
+
+    fn start_elapsed_ticker(&mut self, cx: &mut Context<Self>) {
+        self._elapsed_ticker_task = Some(cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(500))
+                    .await;
+                let keep_going = this
+                    .update(cx, |this, cx| {
+                        if this.kernel_status == KernelStatus::Busy {
+                            cx.notify();
+                            true
+                        } else {
+                            false
+                        }
+                    })
+                    .unwrap_or(false);
+                if !keep_going {
+                    return;
+                }
+            }
+        }));
     }
 
     fn handle_kernel_event(&mut self, event: KernelEvent, cx: &mut Context<Self>) {
@@ -572,16 +683,9 @@ impl NotebookView {
                 rss_mb,
                 ..
             } => {
-                self.kernel_python_version = Some(python_version.clone());
+                self.kernel_python_version = Some(python_version);
                 self.kernel_rss_mb = rss_mb;
                 self.kernel_status = KernelStatus::Idle;
-                let badge = self
-                    .active_runtime
-                    .as_ref()
-                    .map(PythonRuntime::display_badge)
-                    .unwrap_or_else(|| "Python".to_string());
-                self.status_message =
-                    Some(format!("Connected • {badge} • Python {python_version}").into());
                 self.dispatch_next_queued_cell(cx);
             }
             KernelEvent::Output { exec_id, output } => {
@@ -603,11 +707,13 @@ impl NotebookView {
             } => {
                 self.kernel_rss_mb = rss_mb;
                 self.variables = variables;
+                self._elapsed_ticker_task = None;
                 if let Some((active_id, cell_id)) = self.active_exec.take()
                     && active_id == exec_id
                     && let Some(cell) = self.cells.iter_mut().find(|c| c.id == cell_id)
                 {
                     cell.running = false;
+                    cell.started_at = None;
                     cell.execution_count = Some(execution_count);
                     cell.last_duration_ms = Some(duration_ms);
                     cell.last_ok = Some(ok);
@@ -617,23 +723,22 @@ impl NotebookView {
                 if ok {
                     self.dispatch_next_queued_cell(cx);
                 } else {
-                    // Stop queued Run All chain on error, just like Google Colab.
                     self.run_queue.clear();
                     for cell in &mut self.cells {
                         cell.queued = false;
                     }
-                    self.status_message = Some("Execution stopped on error".into());
                 }
             }
-            KernelEvent::Exited { message } => {
+            KernelEvent::Exited { .. } => {
                 self.kernel_status = KernelStatus::Disconnected;
+                self._elapsed_ticker_task = None;
                 self.active_exec = None;
                 self.run_queue.clear();
                 for cell in &mut self.cells {
                     cell.running = false;
+                    cell.started_at = None;
                     cell.queued = false;
                 }
-                self.status_message = Some(message.into());
             }
         }
         cx.notify();
@@ -657,7 +762,6 @@ impl NotebookView {
 
         let code = self.cells[cell_ix].editor.read(cx).text(cx);
         let Some(kernel) = self.kernel.clone() else {
-            self.status_message = Some("No active Python runtime — click Runtime pill to connect".into());
             return;
         };
 
@@ -667,15 +771,18 @@ impl NotebookView {
         let cell = &mut self.cells[cell_ix];
         cell.queued = false;
         cell.running = true;
+        cell.started_at = Some(Instant::now());
         cell.outputs.clear();
         cell.outputs_collapsed = false;
         cell.last_ok = None;
 
         self.active_exec = Some((exec_id, next_cell_id));
         self.kernel_status = KernelStatus::Busy;
+        self.start_elapsed_ticker(cx);
 
         if let Err(error) = kernel.execute(exec_id, &code) {
             self.cells[cell_ix].running = false;
+            self.cells[cell_ix].started_at = None;
             self.cells[cell_ix].last_ok = Some(false);
             self.cells[cell_ix].outputs.push(CellOutput::Error {
                 ename: "KernelError".to_string(),
@@ -683,8 +790,8 @@ impl NotebookView {
                 traceback: Vec::new(),
             });
             self.active_exec = None;
+            self._elapsed_ticker_task = None;
             self.kernel_status = KernelStatus::Disconnected;
-            self.status_message = Some(format!("Kernel write failed: {error:#}").into());
         }
         cx.notify();
     }
@@ -719,7 +826,13 @@ impl NotebookView {
         cx.notify();
     }
 
-    fn run_selected_cell(&mut self, advance: bool, insert_below: bool, window: &mut Window, cx: &mut Context<Self>) {
+    fn run_selected_cell(
+        &mut self,
+        advance: bool,
+        insert_below: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let ix = self.selected_cell;
         if ix >= self.cells.len() {
             return;
@@ -769,12 +882,10 @@ impl NotebookView {
         for cell in &mut self.cells {
             cell.queued = false;
         }
-        if let Some(kernel) = &self.kernel {
-            if let Err(error) = kernel.interrupt() {
-                self.status_message = Some(format!("Interrupt failed: {error:#}").into());
-            } else {
-                self.status_message = Some("Interrupting execution...".into());
-            }
+        if let Some(kernel) = &self.kernel
+            && let Err(error) = kernel.interrupt()
+        {
+            log::warn!("notebooks: interrupt failed: {error:#}");
         }
         cx.notify();
     }
@@ -785,8 +896,6 @@ impl NotebookView {
             .clone()
             .or_else(|| self.available_runtimes.first().cloned())
         else {
-            self.status_message = Some("No Python runtime available".into());
-            cx.notify();
             return;
         };
         for cell in &mut self.cells {
@@ -842,7 +951,8 @@ impl NotebookView {
         if self.cells.len() <= 1 || index >= self.cells.len() {
             return;
         }
-        self.cells.remove(index);
+        let removed = self.cells.remove(index);
+        self.folded_headings.remove(&removed.id);
         if self.selected_cell >= self.cells.len() {
             self.selected_cell = self.cells.len() - 1;
         }
@@ -881,8 +991,28 @@ impl NotebookView {
             CellType::Raw => NotebookCell::new_code(text),
         };
         cell.id = existing.id.clone();
+        self.folded_headings.remove(&cell.id);
         let rebuilt = self.build_cell_state(cell, new_type == CellType::Markdown, window, cx);
         self.cells[index] = rebuilt;
+        self.mark_dirty(cx);
+        cx.notify();
+    }
+
+    fn apply_markdown_snippet(
+        &mut self,
+        index: usize,
+        snippet: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(cell) = self.cells.get(index) else {
+            return;
+        };
+        cell.editor.update(cx, |editor, cx| {
+            editor.insert(snippet, window, cx);
+        });
+        let id = cell.id.clone();
+        self.refresh_markdown_preview_by_id(&id, cx);
         self.mark_dirty(cx);
         cx.notify();
     }
@@ -897,7 +1027,7 @@ impl NotebookView {
         }
         let text = cell.editor.read(cx).text(cx);
         let md_text = if text.trim().is_empty() {
-            SharedString::from("*Empty text cell — double-click to edit*")
+            SharedString::from("*Double-click to edit text cell*")
         } else {
             SharedString::from(text)
         };
@@ -917,10 +1047,39 @@ impl NotebookView {
         }
     }
 
+    fn toggle_fold_section(&mut self, cell_id: &str, cx: &mut Context<Self>) {
+        if !self.folded_headings.remove(cell_id) {
+            self.folded_headings.insert(cell_id.to_string());
+        }
+        cx.notify();
+    }
+
     fn mark_dirty(&mut self, cx: &mut Context<Self>) {
         self.document.update(cx, |doc, cx| doc.set_dirty(true, cx));
         cx.emit(ItemEvent::Edit);
         cx.emit(ItemEvent::UpdateTab);
+
+        // Mirror Zed's normal-file `autosave` setting cleanly (even for files opened outside a worktree).
+        if let AutosaveSetting::AfterDelay { milliseconds } =
+            WorkspaceSettings::get_global(cx).autosave
+        {
+            let delay = Duration::from_millis(milliseconds.0);
+            self._autosave_task = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(delay).await;
+                if let Ok(save_task) = this.update(cx, |this, cx| {
+                    if this.document.read(cx).dirty {
+                        Some(this.save_notebook(cx))
+                    } else {
+                        None
+                    }
+                }) && let Some(save_task) = save_task
+                {
+                    if let Err(error) = save_task.await {
+                        log::error!("notebooks: autosave failed: {error:#}");
+                    }
+                }
+            }));
+        }
     }
 
     fn snapshot_notebook_file(&self, cx: &App) -> NotebookFile {
@@ -962,16 +1121,13 @@ impl NotebookView {
         let snapshot = self.snapshot_notebook_file(cx);
         let abs_path = self.document.read(cx).abs_path().to_path_buf();
         let doc = self.document.clone();
-        self.status_message = Some("Saving notebook...".into());
-        cx.notify();
 
         cx.spawn(async move |this, cx| {
             cx.background_spawn(async move { snapshot.save_atomic(&abs_path) })
                 .await?;
             doc.update(cx, |doc, cx| doc.set_dirty(false, cx));
             if this
-                .update(cx, |this, cx| {
-                    this.status_message = Some("Saved .ipynb".into());
+                .update(cx, |_, cx| {
                     cx.emit(ItemEvent::UpdateTab);
                     cx.notify();
                 })
@@ -981,6 +1137,75 @@ impl NotebookView {
             }
             Ok(())
         })
+    }
+
+    fn cell_heading_level(cell: &NotebookCellState, cx: &App) -> Option<usize> {
+        if cell.cell_type != CellType::Markdown {
+            return None;
+        }
+        let text = cell.editor.read(cx).text(cx);
+        for line in text.lines() {
+            let trimmed = line.trim_start();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let hashes = trimmed.bytes().take_while(|&b| b == b'#').count();
+            if (1..=6).contains(&hashes) && trimmed.as_bytes().get(hashes) == Some(&b' ') {
+                return Some(hashes);
+            }
+            return None;
+        }
+        None
+    }
+
+    fn compute_render_info(&self, cx: &App) -> Vec<CellRenderInfo> {
+        let count = self.cells.len();
+        let levels: Vec<Option<usize>> = self
+            .cells
+            .iter()
+            .map(|c| Self::cell_heading_level(c, cx))
+            .collect();
+
+        let mut infos: Vec<CellRenderInfo> = (0..count)
+            .map(|i| CellRenderInfo {
+                visible: true,
+                heading_level: levels[i],
+                is_folded: levels[i].is_some() && self.folded_headings.contains(&self.cells[i].id),
+                hidden_children: 0,
+                hidden_running: false,
+            })
+            .collect();
+
+        let mut i = 0;
+        while i < count {
+            if infos[i].visible
+                && infos[i].is_folded
+                && let Some(level) = infos[i].heading_level
+            {
+                let mut hidden = 0usize;
+                let mut any_running = false;
+                let mut j = i + 1;
+                while j < count {
+                    if let Some(next_level) = levels[j]
+                        && next_level <= level
+                    {
+                        break;
+                    }
+                    infos[j].visible = false;
+                    hidden += 1;
+                    if self.cells[j].running || self.cells[j].queued {
+                        any_running = true;
+                    }
+                    j += 1;
+                }
+                infos[i].hidden_children = hidden;
+                infos[i].hidden_running = any_running;
+                i = j;
+            } else {
+                i += 1;
+            }
+        }
+        infos
     }
 
     fn collect_toc_headings(&self, cx: &App) -> Vec<TocHeading> {
@@ -1006,6 +1231,15 @@ impl NotebookView {
             }
         }
         headings
+    }
+
+    fn is_cell_focused(&self, index: usize, window: &Window, cx: &App) -> bool {
+        if self.selected_cell == index {
+            return true;
+        }
+        self.cells
+            .get(index)
+            .is_some_and(|cell| cell.editor.read(cx).focus_handle(cx).is_focused(window))
     }
 
     fn handle_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -1055,7 +1289,6 @@ impl NotebookView {
             return;
         }
 
-        // Command-mode shortcuts only when the notebook container itself has focus (not inside a cell Editor).
         if !self.focus_handle.is_focused(window) {
             return;
         }
@@ -1089,7 +1322,10 @@ impl NotebookView {
                 cx.stop_propagation();
             }
             "m" => {
-                if self.cells.get(self.selected_cell).is_some_and(|c| c.cell_type == CellType::Code)
+                if self
+                    .cells
+                    .get(self.selected_cell)
+                    .is_some_and(|c| c.cell_type == CellType::Code)
                 {
                     self.toggle_cell_type(self.selected_cell, window, cx);
                 }
@@ -1110,9 +1346,8 @@ impl NotebookView {
     }
 
     fn render_toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let is_dirty = self.document.read(cx).dirty;
         let is_busy = self.kernel_status == KernelStatus::Busy;
-        let (bg, border, dot_color) = {
+        let (border, dot_color) = {
             let theme = cx.theme();
             let status = theme.status();
             let dot = match self.kernel_status {
@@ -1120,11 +1355,7 @@ impl NotebookView {
                 KernelStatus::Busy | KernelStatus::Connecting => status.warning,
                 KernelStatus::Disconnected => status.error,
             };
-            (
-                theme.colors().toolbar_background,
-                theme.colors().border_variant,
-                dot,
-            )
+            (theme.colors().border_variant, dot)
         };
 
         let runtime_pill_label = match (&self.active_runtime, &self.kernel_python_version) {
@@ -1135,22 +1366,23 @@ impl NotebookView {
                     format!("{} • Py {}", rt.label, ver)
                 }
             }
-            (Some(rt), None) => format!("{} (starting...)", rt.label),
-            (None, _) => "No Python Runtime".to_string(),
+            (Some(rt), None) => format!("{} (connecting...)", rt.label),
+            (None, _) => "No Runtime".to_string(),
         };
 
+        // Slim Colab-style top command strip (transparent for glass themes).
         h_flex()
             .w_full()
-            .px_3()
-            .py_1p5()
+            .px_4()
+            .py_1()
             .gap_2()
             .justify_between()
-            .bg(bg)
             .border_b_1()
             .border_color(border)
             .child(
                 h_flex()
                     .gap_1()
+                    .items_center()
                     .child(
                         ui::Button::new("nb-add-code", "+ Code")
                             .style(ButtonStyle::Subtle)
@@ -1179,10 +1411,11 @@ impl NotebookView {
                                 this.focus_cell_editor(ix, window, cx);
                             })),
                     )
-                    .child(div().w(px(1.0)).h(px(16.0)).mx_1().bg(border))
+                    .child(div().w(px(1.0)).h(px(14.0)).mx_1().bg(border))
                     .child(
-                        ui::Button::new("nb-run-all", "▶ Run All")
-                            .style(ButtonStyle::Filled)
+                        ui::Button::new("nb-run-all", "Run all")
+                            .start_icon(Icon::new(IconName::PlayFilled).size(IconSize::XSmall))
+                            .style(ButtonStyle::Subtle)
                             .label_size(LabelSize::XSmall)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.run_all_cells(cx);
@@ -1190,7 +1423,8 @@ impl NotebookView {
                     )
                     .when(is_busy, |this| {
                         this.child(
-                            ui::Button::new("nb-interrupt", "■ Stop")
+                            ui::Button::new("nb-interrupt", "Stop")
+                                .start_icon(Icon::new(IconName::Stop).size(IconSize::XSmall))
                                 .style(ButtonStyle::Subtle)
                                 .label_size(LabelSize::XSmall)
                                 .on_click(cx.listener(|this, _, _, cx| {
@@ -1199,7 +1433,8 @@ impl NotebookView {
                         )
                     })
                     .child(
-                        ui::Button::new("nb-restart", "↻ Restart")
+                        ui::Button::new("nb-restart", "Restart")
+                            .start_icon(Icon::new(IconName::RotateCw).size(IconSize::XSmall))
                             .style(ButtonStyle::Subtle)
                             .label_size(LabelSize::XSmall)
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -1207,7 +1442,7 @@ impl NotebookView {
                             })),
                     )
                     .child(
-                        ui::Button::new("nb-clear-all", "Clear Outputs")
+                        ui::Button::new("nb-clear-all", "Clear outputs")
                             .style(ButtonStyle::Subtle)
                             .label_size(LabelSize::XSmall)
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -1217,42 +1452,39 @@ impl NotebookView {
             )
             .child(
                 h_flex()
-                    .gap_1p5()
+                    .gap_1()
                     .items_center()
                     .child(
-                        ui::Button::new("nb-toc", "TOC")
+                        IconButton::new("nb-toc", IconName::ListTree)
+                            .icon_size(IconSize::Small)
                             .style(if self.show_toc {
                                 ButtonStyle::Tinted(ui::TintColor::Accent)
                             } else {
                                 ButtonStyle::Subtle
                             })
-                            .label_size(LabelSize::XSmall)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.show_toc = !this.show_toc;
                                 cx.notify();
                             })),
                     )
                     .child(
-                        ui::Button::new(
-                            "nb-vars",
-                            format!("Vars ({})", self.variables.len()),
-                        )
-                        .style(if self.show_variables {
-                            ButtonStyle::Tinted(ui::TintColor::Accent)
-                        } else {
-                            ButtonStyle::Subtle
-                        })
-                        .label_size(LabelSize::XSmall)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.show_variables = !this.show_variables;
-                            cx.notify();
-                        })),
+                        ui::Button::new("nb-vars", format!("Vars ({})", self.variables.len()))
+                            .style(if self.show_variables {
+                                ButtonStyle::Tinted(ui::TintColor::Accent)
+                            } else {
+                                ButtonStyle::Subtle
+                            })
+                            .label_size(LabelSize::XSmall)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.show_variables = !this.show_variables;
+                                cx.notify();
+                            })),
                     )
                     .child(
                         h_flex()
                             .id("nb-runtime-pill")
                             .px_2p5()
-                            .py_1()
+                            .py_0p5()
                             .gap_1p5()
                             .items_center()
                             .rounded_md()
@@ -1263,25 +1495,12 @@ impl NotebookView {
                                 this.show_runtime_picker = !this.show_runtime_picker;
                                 cx.notify();
                             }))
-                            .child(div().size(px(8.0)).rounded_full().bg(dot_color))
+                            .child(div().size(px(7.0)).rounded_full().bg(dot_color))
                             .child(
                                 Label::new(runtime_pill_label)
                                     .size(LabelSize::XSmall)
                                     .color(Color::Default),
                             ),
-                    )
-                    .child(
-                        ui::Button::new("nb-save", if is_dirty { "Save •" } else { "Saved" })
-                            .style(if is_dirty {
-                                ButtonStyle::Filled
-                            } else {
-                                ButtonStyle::Subtle
-                            })
-                            .label_size(LabelSize::XSmall)
-                            .disabled(!is_dirty)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.save_notebook(cx).detach_and_log_err(cx);
-                            })),
                     ),
             )
     }
@@ -1293,7 +1512,7 @@ impl NotebookView {
         let (bg, border, active_bg) = {
             let colors = cx.theme().colors();
             (
-                colors.surface_background,
+                colors.elevated_surface_background,
                 colors.border_variant,
                 colors.element_selected,
             )
@@ -1303,7 +1522,7 @@ impl NotebookView {
             .w_full()
             .px_4()
             .py_2()
-            .gap_1p5()
+            .gap_1()
             .bg(bg)
             .border_b_1()
             .border_color(border)
@@ -1311,7 +1530,7 @@ impl NotebookView {
                 h_flex()
                     .justify_between()
                     .child(
-                        Label::new("Auto-Detected Python Runtimes (click to switch)")
+                        Label::new("Python Runtimes (auto-detected)")
                             .size(LabelSize::XSmall)
                             .color(Color::Accent),
                     )
@@ -1319,7 +1538,7 @@ impl NotebookView {
                         h_flex()
                             .gap_1()
                             .child(
-                                ui::Button::new("nb-rt-restart-run-all", "Restart & Run All")
+                                ui::Button::new("nb-rt-restart-run-all", "Restart & Run all")
                                     .style(ButtonStyle::Subtle)
                                     .label_size(LabelSize::XSmall)
                                     .on_click(cx.listener(|this, _, _, cx| {
@@ -1328,9 +1547,8 @@ impl NotebookView {
                                     })),
                             )
                             .child(
-                                ui::Button::new("nb-rt-close", "Close")
-                                    .style(ButtonStyle::Subtle)
-                                    .label_size(LabelSize::XSmall)
+                                IconButton::new("nb-rt-close", IconName::Close)
+                                    .icon_size(IconSize::XSmall)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.show_runtime_picker = false;
                                         cx.notify();
@@ -1396,33 +1614,28 @@ impl NotebookView {
             return None;
         }
         let headings = self.collect_toc_headings(cx);
-        let (bg, border, selected_bg) = {
+        let (border, selected_bg) = {
             let colors = cx.theme().colors();
-            (
-                colors.panel_background,
-                colors.border_variant,
-                colors.element_selected,
-            )
+            (colors.border_variant, colors.element_selected)
         };
 
         let mut panel = v_flex()
             .w(px(230.0))
             .h_full()
             .flex_shrink_0()
-            .bg(bg)
             .border_r_1()
             .border_color(border)
             .p_3()
             .gap_1p5()
             .child(
-                Label::new("Table of Contents")
+                Label::new("Table of contents")
                     .size(LabelSize::Small)
-                    .color(Color::Accent),
+                    .color(Color::Muted),
             );
 
         if headings.is_empty() {
             panel = panel.child(
-                Label::new("Add # Markdown headings to build an outline.")
+                Label::new("Add # headings in text cells.")
                     .size(LabelSize::XSmall)
                     .color(Color::Muted),
             );
@@ -1465,20 +1678,15 @@ impl NotebookView {
         if !self.show_variables {
             return None;
         }
-        let (bg, border, card_bg) = {
+        let (border, card_bg) = {
             let colors = cx.theme().colors();
-            (
-                colors.panel_background,
-                colors.border_variant,
-                colors.surface_background,
-            )
+            (colors.border_variant, colors.surface_background)
         };
 
         let mut panel = v_flex()
-            .w(px(280.0))
+            .w(px(270.0))
             .h_full()
             .flex_shrink_0()
-            .bg(bg)
             .border_l_1()
             .border_color(border)
             .p_3()
@@ -1489,10 +1697,10 @@ impl NotebookView {
                     .child(
                         Label::new("Variables")
                             .size(LabelSize::Small)
-                            .color(Color::Accent),
+                            .color(Color::Muted),
                     )
                     .child(
-                        Label::new(format!("{:.1} MB RSS", self.kernel_rss_mb))
+                        Label::new(format!("{:.1} MB", self.kernel_rss_mb))
                             .size(LabelSize::XSmall)
                             .color(Color::Muted),
                     ),
@@ -1500,7 +1708,7 @@ impl NotebookView {
 
         if self.variables.is_empty() {
             panel = panel.child(
-                Label::new("Run a code cell to inspect live Python variables.")
+                Label::new("Run a code cell to inspect variables.")
                     .size(LabelSize::XSmall)
                     .color(Color::Muted),
             );
@@ -1547,165 +1755,135 @@ impl NotebookView {
         Some(panel.into_any_element())
     }
 
-    fn render_insert_divider(&self, insert_index: usize, cx: &mut Context<Self>) -> AnyElement {
-        let border = cx.theme().colors().border_variant;
+    /// Hover-only `+ Code` / `+ Text` divider bar between cells (clean empty gap until hovered).
+    fn render_hover_insert_gap(&self, insert_index: usize, cx: &mut Context<Self>) -> AnyElement {
+        let (border, pill_bg) = {
+            let colors = cx.theme().colors();
+            (colors.border_variant, colors.elevated_surface_background)
+        };
+        let group_name = SharedString::from(format!("nb-insert-gap-{insert_index}"));
+
         h_flex()
+            .id(("nb-gap-zone", insert_index))
+            .group(group_name.clone())
             .w_full()
-            .py_0p5()
-            .gap_2()
+            .pl(px(82.0))
+            .h(px(22.0))
             .items_center()
-            .child(div().flex_1().h(px(1.0)).bg(border))
             .child(
-                ui::Button::new(("nb-ins-code", insert_index), "+ Code")
-                    .style(ButtonStyle::Subtle)
-                    .label_size(LabelSize::XSmall)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        let ix = this.insert_cell_at(insert_index, CellType::Code, window, cx);
-                        this.focus_cell_editor(ix, window, cx);
-                    })),
+                h_flex()
+                    .w_full()
+                    .gap_2()
+                    .items_center()
+                    .opacity(0.0)
+                    .group_hover(group_name, |style| style.opacity(1.0))
+                    .child(div().flex_1().h(px(1.0)).bg(border))
+                    .child(
+                        h_flex()
+                            .gap_1()
+                            .px_1p5()
+                            .py_0p5()
+                            .rounded_md()
+                            .bg(pill_bg)
+                            .border_1()
+                            .border_color(border)
+                            .child(
+                                ui::Button::new(("nb-ins-code", insert_index), "+ Code")
+                                    .style(ButtonStyle::Subtle)
+                                    .label_size(LabelSize::XSmall)
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        let ix = this.insert_cell_at(
+                                            insert_index,
+                                            CellType::Code,
+                                            window,
+                                            cx,
+                                        );
+                                        this.focus_cell_editor(ix, window, cx);
+                                    })),
+                            )
+                            .child(
+                                ui::Button::new(("nb-ins-md", insert_index), "+ Text")
+                                    .style(ButtonStyle::Subtle)
+                                    .label_size(LabelSize::XSmall)
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        let ix = this.insert_cell_at(
+                                            insert_index,
+                                            CellType::Markdown,
+                                            window,
+                                            cx,
+                                        );
+                                        this.focus_cell_editor(ix, window, cx);
+                                    })),
+                            ),
+                    )
+                    .child(div().flex_1().h(px(1.0)).bg(border)),
             )
-            .child(
-                ui::Button::new(("nb-ins-md", insert_index), "+ Text")
-                    .style(ButtonStyle::Subtle)
-                    .label_size(LabelSize::XSmall)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        let ix = this.insert_cell_at(insert_index, CellType::Markdown, window, cx);
-                        this.focus_cell_editor(ix, window, cx);
-                    })),
-            )
-            .child(div().flex_1().h(px(1.0)).bg(border))
             .into_any_element()
     }
 
-    fn render_cell_card(
-        &self,
-        index: usize,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    /// Floating icon action pill positioned on the top-right edge of the currently focused cell.
+    fn render_focused_cell_actions(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
         let cell = &self.cells[index];
-        let is_selected = self.selected_cell == index;
         let is_code = cell.cell_type == CellType::Code;
-        let is_running = cell.running;
-        let is_queued = cell.queued;
+        let editing_md = cell.editing_markdown;
         let has_outputs = !cell.outputs.is_empty();
         let outputs_collapsed = cell.outputs_collapsed;
-        let editing_md = cell.editing_markdown;
         let cell_count = self.cells.len();
 
-        let (card_bg, editor_bg, border_color, accent_color, ok_color, err_color, warn_color) = {
-            let theme = cx.theme();
-            let colors = theme.colors();
-            let status = theme.status();
-            (
-                colors.surface_background,
-                colors.editor_background,
-                if is_selected {
-                    colors.border_focused
-                } else {
-                    colors.border_variant
-                },
-                colors.border_focused,
-                status.created,
-                status.error,
-                status.warning,
-            )
+        let (pill_bg, border) = {
+            let colors = cx.theme().colors();
+            (colors.elevated_surface_background, colors.border_variant)
         };
 
-        let left_stripe_color = if is_running {
-            warn_color
-        } else if cell.last_ok == Some(false) {
-            err_color
-        } else if is_selected {
-            accent_color
-        } else {
-            border_color
-        };
-
-        let exec_badge = if is_running {
-            "[*]".to_string()
-        } else if is_queued {
-            "[…]".to_string()
-        } else if let Some(count) = cell.execution_count {
-            format!("[{count}]")
-        } else {
-            "[ ]".to_string()
-        };
-
-        let duration_label = cell.last_duration_ms.map(|ms| {
-            let prefix = if cell.last_ok == Some(false) { "✕" } else { "✓" };
-            if ms >= 1000 {
-                format!("{prefix} {:.1}s", ms as f64 / 1000.0)
-            } else {
-                format!("{prefix} {ms}ms")
-            }
-        });
-
-        let theme_settings = ThemeSettings::get_global(cx);
-        let font = theme_settings.buffer_font.clone();
-        let font_size = theme_settings.buffer_font_size(cx);
-
-        let cell_toolbar = h_flex()
+        h_flex()
+            .px_1()
+            .py_0p5()
             .gap_0p5()
             .items_center()
-            .when(!is_code && !editing_md, |this| {
-                this.child(
-                    ui::Button::new(("nb-md-edit", index), "Edit")
-                        .style(ButtonStyle::Subtle)
-                        .label_size(LabelSize::XSmall)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.focus_cell_editor(index, window, cx);
-                        })),
-                )
-            })
-            .when(!is_code && editing_md, |this| {
-                this.child(
-                    ui::Button::new(("nb-md-done", index), "Render")
-                        .style(ButtonStyle::Filled)
-                        .label_size(LabelSize::XSmall)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.finish_editing_markdown(index, cx);
-                            this.focus_handle.focus(window, cx);
-                        })),
-                )
-            })
+            .rounded_md()
+            .bg(pill_bg)
+            .border_1()
+            .border_color(border)
             .child(
-                ui::Button::new(("nb-cell-up", index), "↑")
-                    .style(ButtonStyle::Subtle)
-                    .label_size(LabelSize::XSmall)
+                IconButton::new(("nb-act-up", index), IconName::ArrowUp)
+                    .icon_size(IconSize::XSmall)
+                    .shape(IconButtonShape::Square)
                     .disabled(index == 0)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.move_cell(index, -1, cx);
                     })),
             )
             .child(
-                ui::Button::new(("nb-cell-down", index), "↓")
-                    .style(ButtonStyle::Subtle)
-                    .label_size(LabelSize::XSmall)
+                IconButton::new(("nb-act-down", index), IconName::ArrowDown)
+                    .icon_size(IconSize::XSmall)
+                    .shape(IconButtonShape::Square)
                     .disabled(index + 1 >= cell_count)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.move_cell(index, 1, cx);
                     })),
             )
-            .child(
-                ui::Button::new(
-                    ("nb-cell-type", index),
-                    if is_code { "To Text" } else { "To Code" },
-                )
-                .style(ButtonStyle::Subtle)
-                .label_size(LabelSize::XSmall)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.toggle_cell_type(index, window, cx);
-                })),
-            )
-            .when(has_outputs, |this| {
+            .when(!is_code && !editing_md, |this| {
                 this.child(
-                    ui::Button::new(
-                        ("nb-cell-collapse", index),
-                        if outputs_collapsed { "Show Output" } else { "Hide" },
+                    IconButton::new(("nb-act-edit", index), IconName::Pencil)
+                        .icon_size(IconSize::XSmall)
+                        .shape(IconButtonShape::Square)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.focus_cell_editor(index, window, cx);
+                        })),
+                )
+            })
+            .when(is_code && has_outputs, |this| {
+                this.child(
+                    IconButton::new(
+                        ("nb-act-toggle-out", index),
+                        if outputs_collapsed {
+                            IconName::Eye
+                        } else {
+                            IconName::EyeOff
+                        },
                     )
-                    .style(ButtonStyle::Subtle)
-                    .label_size(LabelSize::XSmall)
+                    .icon_size(IconSize::XSmall)
+                    .shape(IconButtonShape::Square)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(c) = this.cells.get_mut(index) {
                             c.outputs_collapsed = !c.outputs_collapsed;
@@ -1714,9 +1892,9 @@ impl NotebookView {
                     })),
                 )
                 .child(
-                    ui::Button::new(("nb-cell-clear", index), "Clear")
-                        .style(ButtonStyle::Subtle)
-                        .label_size(LabelSize::XSmall)
+                    IconButton::new(("nb-act-clear-out", index), IconName::Close)
+                        .icon_size(IconSize::XSmall)
+                        .shape(IconButtonShape::Square)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(c) = this.cells.get_mut(index) {
                                 c.outputs.clear();
@@ -1727,44 +1905,524 @@ impl NotebookView {
                 )
             })
             .child(
-                ui::Button::new(("nb-cell-del", index), "✕")
-                    .style(ButtonStyle::Subtle)
-                    .label_size(LabelSize::XSmall)
+                IconButton::new(("nb-act-del", index), IconName::Trash)
+                    .icon_size(IconSize::XSmall)
+                    .shape(IconButtonShape::Square)
                     .disabled(cell_count <= 1)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.delete_cell(index, cx);
                     })),
-            );
+            )
+            .into_any_element()
+    }
 
-        let main_content: AnyElement = if is_code {
-            div()
+    fn build_notebook_markdown_style(window: &Window, cx: &App) -> MarkdownStyle {
+        let mut style = MarkdownStyle::themed(MarkdownFont::Preview, window, cx);
+        // Generous readable separation between headings and body paragraphs (like Colab).
+        style.base_text_style.line_height = gpui::relative(1.65);
+        style
+    }
+
+    fn render_cell(
+        &self,
+        index: usize,
+        info: &CellRenderInfo,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let cell = &self.cells[index];
+        let is_focused = self.is_cell_focused(index, window, cx);
+        let is_code = cell.cell_type == CellType::Code;
+
+        let (
+            code_fill,
+            border_idle,
+            border_focused,
+            ok_color,
+            err_color,
+            warn_color,
+            text_color,
+            muted_color,
+        ) = {
+            let theme = cx.theme();
+            let colors = theme.colors();
+            let status = theme.status();
+            (
+                colors.surface_background,
+                colors.border_variant,
+                colors.border_focused,
+                status.created,
+                status.error,
+                status.warning,
+                colors.text,
+                colors.text_muted,
+            )
+        };
+
+        let focus_glow = vec![BoxShadow {
+            color: border_focused.alpha(0.32),
+            offset: point(px(0.0), px(0.0)),
+            blur_radius: px(8.0),
+            spread_radius: px(0.5),
+            inset: false,
+        }];
+
+        if is_code {
+            let is_running = cell.running;
+            let is_queued = cell.queued;
+            let has_outputs = !cell.outputs.is_empty();
+            let outputs_collapsed = cell.outputs_collapsed;
+            let cell_id = cell.id.clone();
+
+            let exec_brackets = if is_running {
+                "[*]".to_string()
+            } else if is_queued {
+                "[…]".to_string()
+            } else if let Some(count) = cell.execution_count {
+                format!("[{count}]")
+            } else {
+                "[ ]".to_string()
+            };
+
+            let time_under_brackets: Option<(String, gpui::Hsla)> = if is_running {
+                let secs = cell
+                    .started_at
+                    .map(|t| t.elapsed().as_secs())
+                    .unwrap_or(0);
+                Some((format!("{secs}s"), warn_color))
+            } else if let Some(ms) = cell.last_duration_ms {
+                let dur = if ms >= 1000 {
+                    format!("{:.1}s", ms as f64 / 1000.0)
+                } else {
+                    format!("{}s", ms / 1000)
+                };
+                if cell.last_ok == Some(false) {
+                    Some((format!("✕ {dur}"), err_color))
+                } else {
+                    Some((format!("✓ {dur}"), ok_color))
+                }
+            } else {
+                None
+            };
+
+            // Outside left column: Play/Stop button (animated spinning ring when running) + [n] brackets + time directly under [n].
+            let play_button: AnyElement = if is_running {
+                div()
+                    .id(("nb-play-btn", index))
+                    .relative()
+                    .size(px(26.0))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.selected_cell = index;
+                        this.interrupt_kernel(cx);
+                    }))
+                    .child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(
+                                svg()
+                                    .path(IconName::ArrowCircle.path())
+                                    .size(px(24.0))
+                                    .text_color(border_focused)
+                                    .with_timed_transformation(TimedTransformation::rotation(
+                                        Duration::from_millis(900),
+                                        Transformation::default(),
+                                    )),
+                            ),
+                    )
+                    .child(div().size(px(8.0)).rounded(px(2.0)).bg(text_color))
+                    .into_any_element()
+            } else {
+                div()
+                    .id(("nb-play-btn", index))
+                    .size(px(26.0))
+                    .rounded_full()
+                    .border_1()
+                    .border_color(if cell.last_ok == Some(false) {
+                        err_color
+                    } else if is_focused {
+                        border_focused
+                    } else {
+                        border_idle
+                    })
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.selected_cell = index;
+                        this.enqueue_cell_run(index, cx);
+                    }))
+                    .child(
+                        Icon::new(IconName::PlayFilled)
+                            .size(IconSize::XSmall)
+                            .color(if cell.last_ok == Some(false) {
+                                Color::Error
+                            } else {
+                                Color::Default
+                            }),
+                    )
+                    .into_any_element()
+            };
+
+            let outside_left_column = h_flex()
+                .w(px(82.0))
+                .flex_shrink_0()
+                .pt_2()
+                .pr_2()
+                .gap_1p5()
+                .items_start()
+                .justify_end()
+                .child(play_button)
+                .child(
+                    v_flex()
+                        .w(px(36.0))
+                        .items_start()
+                        .gap_0p5()
+                        .pt(px(2.0))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(if cell.last_ok == Some(false) {
+                                    err_color
+                                } else {
+                                    muted_color
+                                })
+                                .child(exec_brackets),
+                        )
+                        .when_some(time_under_brackets, |this, (label, color)| {
+                            this.child(div().text_xs().text_color(color).child(label))
+                        }),
+                );
+
+            let theme_settings = ThemeSettings::get_global(cx);
+            let font = theme_settings.buffer_font.clone();
+            let font_size = theme_settings.buffer_font_size(cx);
+
+            // Code block (top, ONLY filled element!) + attached transparent output tray (Image 5 diagram!)
+            let code_card = div()
+                .relative()
                 .w_full()
-                .px_2()
-                .py_1p5()
-                .rounded_md()
-                .bg(editor_bg)
+                .rounded_lg()
+                .bg(code_fill)
                 .border_1()
-                .border_color(border_color)
-                .child(cell.editor.clone())
-                .into_any_element()
-        } else if editing_md {
-            div()
+                .border_color(if is_focused {
+                    border_focused
+                } else if cell.last_ok == Some(false) {
+                    err_color.alpha(0.7)
+                } else {
+                    border_idle
+                })
+                .when(is_focused, |this| this.shadow(focus_glow.clone()))
+                .px_3()
+                .py_2p5()
+                .child(cell.editor.clone());
+
+            let attached_output: Option<AnyElement> = if has_outputs && !outputs_collapsed {
+                Some(
+                    h_flex()
+                        .w_full()
+                        // Tuck right beneath the code block's bottom rounded corners (Image 5!)
+                        .mt(px(-8.0))
+                        .pt(px(16.0))
+                        .pb_2p5()
+                        .px_3()
+                        .gap_2()
+                        .items_start()
+                        // Transparent (NO bg fill!) with continuous left, right, and bottom border
+                        .border_l_1()
+                        .border_r_1()
+                        .border_b_1()
+                        .border_color(if is_focused {
+                            border_focused.alpha(0.75)
+                        } else {
+                            border_idle
+                        })
+                        .rounded_b_lg()
+                        .child(
+                            div().pt(px(1.0)).child(
+                                IconButton::new(("nb-out-collapse", index), IconName::ChevronDown)
+                                    .icon_size(IconSize::XSmall)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        if let Some(c) = this.cells.get_mut(index) {
+                                            c.outputs_collapsed = true;
+                                            cx.notify();
+                                        }
+                                    })),
+                            ),
+                        )
+                        .child(div().flex_1().min_w_0().child(render_outputs_list(
+                            &cell_id,
+                            &cell.outputs,
+                            &font,
+                            font_size,
+                            cx,
+                        )))
+                        .into_any_element(),
+                )
+            } else if has_outputs && outputs_collapsed {
+                Some(
+                    h_flex()
+                        .id(("nb-out-expand", index))
+                        .w_full()
+                        .mt(px(-8.0))
+                        .pt(px(12.0))
+                        .pb_1p5()
+                        .px_3()
+                        .gap_1p5()
+                        .items_center()
+                        .border_l_1()
+                        .border_r_1()
+                        .border_b_1()
+                        .border_color(border_idle)
+                        .rounded_b_lg()
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if let Some(c) = this.cells.get_mut(index) {
+                                c.outputs_collapsed = false;
+                                cx.notify();
+                            }
+                        }))
+                        .child(
+                            Icon::new(IconName::ChevronRight)
+                                .size(IconSize::XSmall)
+                                .color(Color::Muted),
+                        )
+                        .child(
+                            Label::new("Output hidden (click to expand)")
+                                .size(LabelSize::XSmall)
+                                .color(Color::Muted),
+                        )
+                        .into_any_element(),
+                )
+            } else {
+                None
+            };
+
+            return h_flex()
+                .id(("nb-cell-row", index))
                 .w_full()
-                .px_2()
-                .py_1p5()
-                .rounded_md()
-                .bg(editor_bg)
+                .items_start()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, cx| {
+                        if this.selected_cell != index {
+                            this.selected_cell = index;
+                            cx.notify();
+                        }
+                    }),
+                )
+                .child(outside_left_column)
+                .child(
+                    v_flex()
+                        .relative()
+                        .flex_1()
+                        .min_w_0()
+                        .child(code_card)
+                        .children(attached_output)
+                        .when(is_focused, |this| {
+                            this.child(
+                                div()
+                                    .absolute()
+                                    .top(px(-13.0))
+                                    .right(px(12.0))
+                                    .child(self.render_focused_cell_actions(index, cx)),
+                            )
+                        }),
+                )
+                .into_any_element();
+        }
+
+        // Markdown / Text cell (Image 1, 2, 6, 7):
+        // - Outside left column holds the section fold chevron (▾ / ▸) when the cell starts with a heading.
+        // - Unfilled transparent preview (edges light up with glowing border only when focused).
+        // - Split-pane live Markdown editor when editing (Image 2!).
+        let editing_md = cell.editing_markdown;
+        let cell_id_for_fold = cell.id.clone();
+
+        let outside_md_gutter = h_flex()
+            .w(px(82.0))
+            .flex_shrink_0()
+            .pt_2()
+            .pr_2()
+            .justify_end()
+            .when(info.heading_level.is_some(), |this| {
+                let fold_id = cell_id_for_fold.clone();
+                this.child(
+                    IconButton::new(
+                        ("nb-fold-btn", index),
+                        if info.is_folded {
+                            IconName::ChevronRight
+                        } else {
+                            IconName::ChevronDown
+                        },
+                    )
+                    .icon_size(IconSize::Small)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.toggle_fold_section(&fold_id, cx);
+                    })),
+                )
+            });
+
+        let md_style = Self::build_notebook_markdown_style(window, cx);
+
+        let md_body: AnyElement = if editing_md {
+            // Colab-style split-view Markdown editor with formatting toolbar & live preview (Image 2!)
+            let toolbar = h_flex()
+                .w_full()
+                .px_2p5()
+                .py_1()
+                .gap_1()
+                .justify_between()
+                .border_b_1()
+                .border_color(border_idle)
+                .child(
+                    h_flex()
+                        .gap_1()
+                        .child(
+                            ui::Button::new(("nb-md-h", index), "H")
+                                .style(ButtonStyle::Subtle)
+                                .label_size(LabelSize::XSmall)
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.apply_markdown_snippet(index, "## ", window, cx);
+                                })),
+                        )
+                        .child(
+                            ui::Button::new(("nb-md-b", index), "B")
+                                .style(ButtonStyle::Subtle)
+                                .label_size(LabelSize::XSmall)
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.apply_markdown_snippet(index, "**bold**", window, cx);
+                                })),
+                        )
+                        .child(
+                            ui::Button::new(("nb-md-i", index), "I")
+                                .style(ButtonStyle::Subtle)
+                                .label_size(LabelSize::XSmall)
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.apply_markdown_snippet(index, "*italic*", window, cx);
+                                })),
+                        )
+                        .child(
+                            ui::Button::new(("nb-md-code", index), "<>")
+                                .style(ButtonStyle::Subtle)
+                                .label_size(LabelSize::XSmall)
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.apply_markdown_snippet(index, "`code`", window, cx);
+                                })),
+                        )
+                        .child(
+                            ui::Button::new(("nb-md-list", index), "• List")
+                                .style(ButtonStyle::Subtle)
+                                .label_size(LabelSize::XSmall)
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.apply_markdown_snippet(index, "\n- ", window, cx);
+                                })),
+                        ),
+                )
+                .child(
+                    ui::Button::new(("nb-md-close", index), "Close")
+                        .style(ButtonStyle::Subtle)
+                        .label_size(LabelSize::XSmall)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.finish_editing_markdown(index, cx);
+                            this.focus_handle.focus(window, cx);
+                        })),
+                );
+
+            v_flex()
+                .w_full()
+                .rounded_lg()
                 .border_1()
-                .border_color(accent_color)
-                .child(cell.editor.clone())
+                .border_color(border_focused)
+                .shadow(focus_glow.clone())
+                .child(toolbar)
+                .child(
+                    h_flex()
+                        .w_full()
+                        .items_start()
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .px_3()
+                                .py_2p5()
+                                .child(cell.editor.clone()),
+                        )
+                        .child(div().w(px(1.0)).self_stretch().bg(border_idle))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .px_4()
+                                .py_2p5()
+                                .when_some(cell.markdown_preview.clone(), |this, md_entity| {
+                                    this.child(MarkdownElement::new(md_entity, md_style))
+                                }),
+                        ),
+                )
                 .into_any_element()
-        } else if let Some(md_entity) = &cell.markdown_preview {
-            let md_style = MarkdownStyle::themed(MarkdownFont::Preview, window, cx);
-            div()
+        } else {
+            let folded_badge = if info.is_folded && info.hidden_children > 0 {
+                let fold_id = cell_id_for_fold;
+                let count_text = if info.hidden_children == 1 {
+                    "1 cell hidden".to_string()
+                } else {
+                    format!("{} cells hidden", info.hidden_children)
+                };
+                Some(
+                    h_flex()
+                        .id(("nb-folded-pill", index))
+                        .mt_2()
+                        .gap_1p5()
+                        .items_center()
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.toggle_fold_section(&fold_id, cx);
+                        }))
+                        .when(info.hidden_running, |this| {
+                            this.child(
+                                svg()
+                                    .path(IconName::ArrowCircle.path())
+                                    .size(px(14.0))
+                                    .text_color(border_focused)
+                                    .with_timed_transformation(TimedTransformation::rotation(
+                                        Duration::from_millis(900),
+                                        Transformation::default(),
+                                    )),
+                            )
+                        })
+                        .child(
+                            Icon::new(IconName::ArrowDownRight)
+                                .size(IconSize::XSmall)
+                                .color(Color::Muted),
+                        )
+                        .child(Label::new(count_text).size(LabelSize::XSmall).color(Color::Muted)),
+                )
+            } else {
+                None
+            };
+
+            v_flex()
                 .id(("nb-md-preview", index))
                 .w_full()
-                .px_2()
-                .py_1()
+                .rounded_lg()
+                .px_3()
+                .py_2()
+                .border_1()
+                .border_color(if is_focused {
+                    border_focused
+                } else {
+                    gpui::transparent_black()
+                })
+                .when(is_focused, |this| this.shadow(focus_glow.clone()))
                 .cursor_pointer()
                 .on_mouse_down(
                     MouseButton::Left,
@@ -1773,113 +2431,22 @@ impl NotebookView {
                         if event.click_count >= 2 {
                             this.focus_cell_editor(index, window, cx);
                         } else {
+                            this.focus_handle.focus(window, cx);
                             cx.notify();
                         }
                     }),
                 )
-                .child(MarkdownElement::new(md_entity.clone(), md_style))
-                .into_any_element()
-        } else {
-            div().into_any_element()
-        };
-
-        let output_block = if is_code && has_outputs && !outputs_collapsed {
-            Some(
-                div()
-                    .w_full()
-                    .pt_2()
-                    .child(render_outputs_list(
-                        &cell.id,
-                        &cell.outputs,
-                        &font,
-                        font_size,
-                        cx,
-                    )),
-            )
-        } else {
-            None
-        };
-
-        let gutter = if is_code {
-            v_flex()
-                .w(px(62.0))
-                .flex_shrink_0()
-                .items_center()
-                .gap_1()
-                .pt_1()
-                .child(
-                    div()
-                        .id(("nb-play-btn", index))
-                        .size(px(30.0))
-                        .rounded_full()
-                        .bg(if is_running { warn_color } else { editor_bg })
-                        .border_1()
-                        .border_color(if is_running { warn_color } else { border_color })
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.selected_cell = index;
-                            if this.cells.get(index).is_some_and(|c| c.running) {
-                                this.interrupt_kernel(cx);
-                            } else {
-                                this.enqueue_cell_run(index, cx);
-                            }
-                        }))
-                        .child(
-                            Label::new(if is_running { "■" } else { "▶" })
-                                .size(LabelSize::XSmall)
-                                .color(if is_running {
-                                    Color::Default
-                                } else {
-                                    Color::Accent
-                                }),
-                        ),
-                )
-                .child(
-                    Label::new(exec_badge)
-                        .size(LabelSize::XSmall)
-                        .color(Color::Muted),
-                )
-                .when_some(duration_label, |this, dur| {
-                    this.child(
-                        div()
-                            .text_color(if cell.last_ok == Some(false) {
-                                err_color
-                            } else {
-                                ok_color
-                            })
-                            .child(Label::new(dur).size(LabelSize::XSmall)),
-                    )
+                .when_some(cell.markdown_preview.clone(), |this, md_entity| {
+                    this.child(MarkdownElement::new(md_entity, md_style))
                 })
-                .into_any_element()
-        } else {
-            div()
-                .w(px(62.0))
-                .flex_shrink_0()
-                .pt_1()
-                .flex()
-                .justify_center()
-                .child(Label::new("MD").size(LabelSize::XSmall).color(Color::Muted))
+                .children(folded_badge)
                 .into_any_element()
         };
 
-        v_flex()
-            .id(("nb-cell-card", index))
+        h_flex()
+            .id(("nb-cell-row", index))
             .w_full()
-            .rounded_lg()
-            .bg(if is_code { card_bg } else { editor_bg })
-            .border_1()
-            .border_l_4()
-            .border_color(if is_selected {
-                left_stripe_color
-            } else {
-                border_color
-            })
-            .px_2p5()
-            .py_2()
-            .gap_1p5()
+            .items_start()
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| {
@@ -1889,39 +2456,22 @@ impl NotebookView {
                     }
                 }),
             )
+            .child(outside_md_gutter)
             .child(
-                h_flex()
-                    .w_full()
-                    .justify_between()
-                    .items_center()
-                    .child(
-                        Label::new(if is_code {
-                            format!("Code • Cell {}", index + 1)
-                        } else {
-                            format!("Text • Cell {}", index + 1)
-                        })
-                        .size(LabelSize::XSmall)
-                        .color(if is_selected {
-                            Color::Accent
-                        } else {
-                            Color::Muted
-                        }),
-                    )
-                    .child(cell_toolbar),
-            )
-            .child(
-                h_flex()
-                    .w_full()
-                    .items_start()
-                    .gap_2()
-                    .child(gutter)
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .child(main_content)
-                            .children(output_block),
-                    ),
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .child(md_body)
+                    .when(is_focused, |this| {
+                        this.child(
+                            div()
+                                .absolute()
+                                .top(px(-13.0))
+                                .right(px(12.0))
+                                .child(self.render_focused_cell_actions(index, cx)),
+                        )
+                    }),
             )
             .into_any_element()
     }
@@ -1937,43 +2487,35 @@ impl EventEmitter<ItemEvent> for NotebookView {}
 
 impl Render for NotebookView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let (canvas_bg, status_bg, border) = {
-            let colors = cx.theme().colors();
-            (
-                colors.editor_background,
-                colors.status_bar_background,
-                colors.border_variant,
-            )
-        };
+        let nb_settings = NotebookSettings::get_global(cx);
+        let left_margin = nb_settings.left_margin;
+        let max_width = nb_settings.max_width;
+        let render_infos = self.compute_render_info(cx);
 
         let mut notebook_column = v_flex()
             .w_full()
-            .max_w(px(1040.0))
-            .mx_auto()
-            .px_5()
-            .py_4()
-            .gap_2()
-            .child(self.render_insert_divider(0, cx));
+            .when_some(max_width, |this, width| this.max_w(px(width)))
+            .pl(px(left_margin))
+            .pr(px(28.0))
+            .pt_2()
+            .pb(px(120.0))
+            .child(self.render_hover_insert_gap(0, cx));
 
-        for index in 0..self.cells.len() {
+        for (index, info) in render_infos.iter().enumerate() {
+            if !info.visible {
+                continue;
+            }
             notebook_column = notebook_column
-                .child(self.render_cell_card(index, window, cx))
-                .child(self.render_insert_divider(index + 1, cx));
+                .child(self.render_cell(index, info, window, cx))
+                .child(self.render_hover_insert_gap(index + 1, cx));
         }
 
-        let footer_text = self.status_message.clone().unwrap_or_else(|| {
-            SharedString::from(format!(
-                "{} cells  •  Shift+Enter run & advance  •  Ctrl+Enter run  •  Ctrl+S save",
-                self.cells.len()
-            ))
-        });
-
+        // Transparent root & canvas (NO bottom status bar!) so glass themes shine through cleanly.
         v_flex()
             .id("notebook-view")
             .key_context("NotebookView")
             .track_focus(&self.focus_handle)
             .size_full()
-            .bg(canvas_bg)
             .on_key_down(cx.listener(Self::handle_key_down))
             .on_action(cx.listener(|this, _: &Run, window, cx| {
                 this.run_selected_cell(false, false, window, cx);
@@ -2076,22 +2618,6 @@ impl Render for NotebookView {
                             .child(notebook_column),
                     )
                     .children(self.render_variables_sidebar(cx)),
-            )
-            .child(
-                h_flex()
-                    .w_full()
-                    .px_3()
-                    .py_1()
-                    .justify_between()
-                    .bg(status_bg)
-                    .border_t_1()
-                    .border_color(border)
-                    .child(Label::new(footer_text).size(LabelSize::XSmall).color(Color::Muted))
-                    .child(
-                        Label::new("Shift+Enter Run & Next  •  Ctrl+Enter Run  •  Esc Command Mode")
-                            .size(LabelSize::XSmall)
-                            .color(Color::Muted),
-                    ),
             )
     }
 }

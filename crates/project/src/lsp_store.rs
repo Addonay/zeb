@@ -107,7 +107,7 @@ use language::lsp::{
 };
 use crate::node_runtime::read_package_installed_version;
 use parking_lot::Mutex;
-use postage::{mpsc, sink::Sink, stream::Stream, watch};
+use postage::{mpsc, sink::Sink, stream::Stream, watch as postage_watch};
 use rand::prelude::*;
 use rpc::{
     AnyProtoClient, ErrorCode, ErrorExt as _,
@@ -129,7 +129,7 @@ use std::{
     ffi::OsStr,
     iter, mem,
     ops::{ControlFlow, Range},
-    path::{self, Path, PathBuf},
+    path::{Path, PathBuf},
     pin::pin,
     rc::Rc,
     sync::{
@@ -393,7 +393,7 @@ pub struct LocalLspStore {
         LanguageServerId,
         HashMap<Option<SharedString>, HashMap<PathBuf, Option<SharedString>>>,
     >,
-    restricted_worktrees_tasks: HashMap<WorktreeId, (Subscription, watch::Receiver<bool>)>,
+    restricted_worktrees_tasks: HashMap<WorktreeId, (Subscription, postage_watch::Receiver<bool>)>,
     auto_start_language_servers: bool,
     language_server_start_overrides: HashMap<LanguageServerName, bool>,
     language_server_restart_tasks: Vec<Task<()>>,
@@ -548,7 +548,7 @@ impl LocalLspStore {
                     match self.restricted_worktrees_tasks.entry(worktree_id) {
                         hash_map::Entry::Occupied(o) => Some(o.get().1.clone()),
                         hash_map::Entry::Vacant(v) => {
-                            let (mut tx, rx) = watch::channel::<bool>();
+                            let (mut tx, rx) = postage_watch::channel::<bool>();
                             let lsp_store = self.weak.clone();
                             let subscription = cx.subscribe(&trusted_worktrees, move |_, e, cx| {
                                 if let TrustedWorktreesEvent::Trusted(_, trusted_paths) = e {
@@ -795,7 +795,7 @@ impl LocalLspStore {
         toolchain: Option<Toolchain>,
         delegate: Arc<dyn LspAdapterDelegate>,
         allow_binary_download: bool,
-        wait_until_worktree_trust: Option<watch::Receiver<bool>>,
+        wait_until_worktree_trust: Option<postage_watch::Receiver<bool>>,
         cx: &mut App,
     ) -> Task<Result<LanguageServerBinary>> {
         if let Some(settings) = &settings.binary
@@ -4621,7 +4621,7 @@ pub struct LspStore {
     pub languages: Arc<LanguageRegistry>,
     pub language_server_statuses: BTreeMap<LanguageServerId, LanguageServerStatus>,
     active_entry: Option<ProjectEntryId>,
-    _maintain_workspace_config: (Task<Result<()>>, watch::Sender<()>),
+    _maintain_workspace_config: (Task<Result<()>>, postage_watch::Sender<()>),
     _maintain_buffer_languages: Task<()>,
     diagnostic_summaries:
         HashMap<WorktreeId, HashMap<Arc<RelPath>, HashMap<LanguageServerId, DiagnosticSummary>>>,
@@ -4970,7 +4970,7 @@ impl LspStore {
         let binary_status_task = subscribe_to_binary_statuses(&languages, cx);
 
         let _maintain_workspace_config = {
-            let (sender, receiver) = watch::channel();
+            let (sender, receiver) = postage_watch::channel();
             (Self::maintain_workspace_config(receiver, cx), sender)
         };
 
@@ -5082,7 +5082,7 @@ impl LspStore {
         cx.subscribe(&worktree_store, Self::on_worktree_store_event)
             .detach();
         let _maintain_workspace_config = {
-            let (sender, receiver) = watch::channel();
+            let (sender, receiver) = postage_watch::channel();
             (Self::maintain_workspace_config(receiver, cx), sender)
         };
         Self {
@@ -9956,7 +9956,7 @@ impl LspStore {
     }
 
     fn maintain_workspace_config(
-        mut external_refresh_requests: watch::Receiver<()>,
+        mut external_refresh_requests: postage_watch::Receiver<()>,
         cx: &mut Context<Self>,
     ) -> Task<Result<()>> {
         // Multiple things can happen when a workspace environment (selected toolchain + settings) change:

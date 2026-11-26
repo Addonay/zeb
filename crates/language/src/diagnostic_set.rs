@@ -9,7 +9,7 @@ use std::{
     ops::Range,
     sync::Arc,
 };
-use collections::sum_tree::{self, Bias, SumTree};
+use collections::sum_tree::{Bias, SumTree};
 use text::{Anchor, FromAnchor, PointUtf16, ToOffset};
 
 /// A set of diagnostics associated with a given buffer, provided

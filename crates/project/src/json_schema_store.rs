@@ -326,7 +326,7 @@ async fn resolve_dynamic_schema(
                 let deprecations = cx.deprecated_actions_to_preferred_actions();
                 let deprecation_messages = cx.action_deprecation_messages();
 
-                let mut schema =
+                let schema =
                     settings::SettingsStore::json_schema(&settings::SettingsJsonSchemaParams {
                         language_names,
                         font_names,

@@ -1654,35 +1654,30 @@ pub struct RewrapOptions {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum GutterButtonIntent {
     SetBookmark,
-    SetBreakpoint,
 }
 
 impl GutterButtonIntent {
     fn as_str(&self) -> &'static str {
         match self {
             Self::SetBookmark => "Set Bookmark",
-            Self::SetBreakpoint => "Set Breakpoint",
         }
     }
 
     fn icon(&self) -> ui::IconName {
         match self {
             Self::SetBookmark => ui::IconName::Bookmark,
-            Self::SetBreakpoint => ui::IconName::DebugBreakpoint,
         }
     }
 
     fn color(&self) -> Color {
         match self {
             Self::SetBookmark => Color::Info,
-            Self::SetBreakpoint => Color::Hint,
         }
     }
 
     fn action(&self) -> &'static dyn Action {
         match self {
             Self::SetBookmark => &ToggleBookmark,
-            Self::SetBreakpoint => &ToggleBreakpoint,
         }
     }
 }
@@ -1716,7 +1711,6 @@ impl GutterButtonTooltip {
         };
         let secondary = match self.secondary {
             GutterButtonIntent::SetBookmark => "bookmark",
-            GutterButtonIntent::SetBreakpoint => "breakpoint",
         };
         format!(
             "{}-click to add a {secondary}\n{RIGHT_CLICK_HINT}",

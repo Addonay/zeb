@@ -30,7 +30,6 @@ use gpui::{
 use itertools::Itertools;
 use language::{Buffer, Language};
 use ui::menu::Confirm;
-use crate::multi_buffer;
 use project::{
     Project, ProjectPath, SearchResults,
     search::{SearchInputKind, SearchQuery, SearchResult},

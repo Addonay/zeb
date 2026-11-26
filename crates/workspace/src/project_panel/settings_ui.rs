@@ -1589,7 +1589,7 @@ fn all_language_names(cx: &App) -> Vec<SharedString> {
 }
 
 #[derive(Clone, PartialEq, Debug)]
-enum SettingsUiFile {
+pub(crate) enum SettingsUiFile {
     User,                                // Uses all settings.
     Project((WorktreeId, Arc<RelPath>)), // Has a special name, and special set of settings
     Server(&'static str),                // Uses a special name, and the user settings
@@ -2361,15 +2361,6 @@ impl SettingsWindow {
         self.update_matches(cx);
 
         cx.notify();
-    }
-
-    fn rebuild_pages(&mut self, window: &mut Window, cx: &mut Context<SettingsWindow>) {
-        self.pages.clear();
-        self.navbar_entries.clear();
-        self.navbar_focus_subscriptions.clear();
-        self.content_handles.clear();
-        self.build_ui(window, cx);
-        self.build_search_index();
     }
 
     #[track_caller]

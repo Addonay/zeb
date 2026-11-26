@@ -292,7 +292,6 @@ mod tests {
     use settings::Settings;
     use theme::theme_settings::ThemeSettings;
     use workspace::{self, AppState, MultiWorkspace};
-    use language::zed_actions::settings_profile_selector;
 
     async fn init_test(
         user_settings_json: serde_json::Value,

@@ -1,4 +1,3 @@
-use crate::proto;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, map};
 use strum::VariantNames;

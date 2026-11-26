@@ -36,7 +36,7 @@ use project::remote::{
     proxy::ProxyLaunchError,
 };
 use http_client::reqwest_client::ReqwestClient;
-use rpc::proto::{self, Envelope, REMOTE_SERVER_PROJECT_ID};
+use rpc::proto::{Envelope, REMOTE_SERVER_PROJECT_ID};
 use rpc::{AnyProtoClient, TypedEnvelope};
 use settings::{Settings, SettingsStore, watch_config_file};
 use smol::{
