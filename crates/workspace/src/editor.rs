@@ -1549,8 +1549,8 @@ struct SnippetState {
 }
 
 pub struct RenameTarget {
-    range: Range<text::Anchor>,
-    language_server_id: Option<LanguageServerId>,
+    pub range: Range<text::Anchor>,
+    pub language_server_id: Option<LanguageServerId>,
 }
 
 #[doc(hidden)]
@@ -3137,6 +3137,10 @@ impl Editor {
 
     pub fn set_semantics_provider(&mut self, provider: Option<Rc<dyn SemanticsProvider>>) {
         self.semantics_provider = provider;
+    }
+
+    pub fn set_code_action_providers(&mut self, providers: Vec<Rc<dyn CodeActionProvider>>) {
+        self.code_action_providers = providers;
     }
 
     pub fn placeholder_text(&self, cx: &mut App) -> Option<String> {

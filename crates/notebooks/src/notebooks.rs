@@ -4,18 +4,21 @@ pub mod output_view;
 pub mod runtime;
 
 use crate::ipynb::{CellOutput, CellType, MultilineString, NotebookCell, NotebookFile};
-use crate::lsp::{NotebookCompletionProvider, NotebookLspSession};
+use crate::lsp::{
+    NotebookCodeActionProvider, NotebookCompletionProvider, NotebookLspSession,
+    NotebookSemanticsProvider,
+};
 use crate::output_view::{extract_outputs_plain_text, render_outputs_list};
 use crate::runtime::{KernelEvent, NotebookKernel, PythonRuntime, VariableInfo, discover_runtimes};
 
 use anyhow::Result;
 use futures::StreamExt as _;
 use gpui::{
-    AnyElement, App, Bounds, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    FontWeight, Hsla, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement,
-    Pixels, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled,
-    Subscription, Task, TimedTransformation, Transformation, Window, actions, div, hsla, px, svg,
-    transparent_black,
+    AnyElement, App, Bounds, BoxShadow, ClipboardItem, Context, Entity, EventEmitter, FocusHandle,
+    Focusable, FontWeight, Hsla, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
+    ParentElement, Pixels, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _,
+    Styled, Subscription, Task, TimedTransformation, Transformation, Window, actions, div, hsla,
+    point, px, svg, transparent_black,
 };
 use icons::file_icons::FileIcons;
 use language::language_settings::SoftWrap;
@@ -24,12 +27,12 @@ use language::zed_actions::notebook::{
     InterruptKernel, MoveCellDown, MoveCellUp, NotebookMoveDown, NotebookMoveUp, RestartKernel,
     Run, RunAll, RunAndAdvance,
 };
-use language::{Buffer, Language, LanguageName, Toolchain};
+use language::{Buffer, BufferEvent, Language, LanguageName, Toolchain};
 use project::markdown::{Markdown, MarkdownElement, MarkdownFont, MarkdownStyle};
 use project::{Project, ProjectEntryId, ProjectPath};
 use serde_json::{Map, Value};
 use settings::{AutosaveSetting, RegisterSetting, Settings as _};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -45,6 +48,8 @@ use workspace::editor::{Editor, EditorMode, SizingBehavior};
 use workspace::item::{Item, ItemBufferKind, ItemEvent, ProjectItem, SaveOptions, TabContentParams};
 use workspace::multi_buffer::MultiBuffer;
 use workspace::{ItemSettings, OpenOptions, Pane, Workspace, WorkspaceSettings};
+
+const CELL_LEFT_GUTTER_WIDTH: f32 = 132.0;
 
 fn teal_ring_color() -> Hsla {
     hsla(174.0 / 360.0, 0.72, 0.45, 1.0)
@@ -131,24 +136,76 @@ fn create_new_notebook_in_workspace(
 #[derive(Clone)]
 struct DraggedNotebookCell {
     index: usize,
-    label: SharedString,
+    is_code: bool,
+    badge: SharedString,
+    preview_lines: SharedString,
+    width: Pixels,
 }
 
 struct DraggedCellGhost {
-    label: SharedString,
+    is_code: bool,
+    badge: SharedString,
+    preview_lines: SharedString,
+    width: Pixels,
 }
 
 impl Render for DraggedCellGhost {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let bg = cx.theme().colors().elevated_surface_background;
-        div()
+        let theme_settings = ThemeSettings::get_global(cx);
+        let font = theme_settings.buffer_font.clone();
+        let font_size = theme_settings.buffer_font_size(cx);
+        let (card_bg, text_color, muted_color) = {
+            let colors = cx.theme().colors();
+            (
+                if self.is_code {
+                    colors.editor_background
+                } else {
+                    colors.elevated_surface_background
+                },
+                colors.text,
+                colors.text_muted,
+            )
+        };
+        let teal = teal_ring_color();
+        let lift_shadow = vec![BoxShadow {
+            color: hsla(0.0, 0.0, 0.0, 0.5),
+            offset: point(px(0.0), px(14.0)),
+            blur_radius: px(28.0),
+            spread_radius: px(2.0),
+            inset: false,
+        }];
+
+        h_flex()
+            .w(self.width)
             .px_3()
-            .py_1p5()
-            .rounded_md()
-            .bg(bg)
-            .border_1()
-            .border_color(teal_ring_color())
-            .child(Label::new(self.label.clone()).size(LabelSize::Small))
+            .py_2p5()
+            .gap_3()
+            .items_start()
+            .rounded_lg()
+            .bg(card_bg)
+            .border_2()
+            .border_color(teal)
+            .shadow(lift_shadow)
+            .opacity(0.95)
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .font(font.clone())
+                    .text_size(px(f32::from(font_size) * 0.85))
+                    .text_color(muted_color)
+                    .whitespace_nowrap()
+                    .child(self.badge.clone()),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .font(font)
+                    .text_size(font_size)
+                    .text_color(text_color)
+                    .child(self.preview_lines.clone()),
+            )
     }
 }
 
@@ -289,6 +346,9 @@ pub struct NotebookView {
     zoom_scroll_handle: ScrollHandle,
     runtime_menu_handle: PopoverMenuHandle<ContextMenu>,
     cell_row_bounds: Rc<RefCell<HashMap<usize, Bounds<Pixels>>>>,
+    last_sticky_offsets: Rc<RefCell<HashMap<usize, Pixels>>>,
+    pending_scroll_anchor: Rc<Cell<Option<(usize, Pixels)>>>,
+    dragging_cell_index: Rc<Cell<Option<usize>>>,
     cells: Vec<NotebookCellState>,
     selected_cell: usize,
     folded_headings: HashSet<String>,
@@ -336,6 +396,9 @@ impl NotebookView {
         let zoom_scroll_handle = ScrollHandle::new();
         let runtime_menu_handle = PopoverMenuHandle::default();
         let cell_row_bounds = Rc::new(RefCell::new(HashMap::new()));
+        let last_sticky_offsets = Rc::new(RefCell::new(HashMap::new()));
+        let pending_scroll_anchor = Rc::new(Cell::new(None));
+        let dragging_cell_index = Rc::new(Cell::new(None));
 
         let initial = document.read(cx).initial_notebook.clone();
         let notebook_metadata = initial.metadata;
@@ -388,6 +451,9 @@ impl NotebookView {
             zoom_scroll_handle,
             runtime_menu_handle,
             cell_row_bounds,
+            last_sticky_offsets,
+            pending_scroll_anchor,
+            dragging_cell_index,
             cells: Vec::new(),
             selected_cell: 0,
             folded_headings: HashSet::new(),
@@ -452,21 +518,46 @@ impl NotebookView {
             code_cells,
             cx,
         );
-        self.attach_completion_providers(cx);
+        if let Some(session) = self.lsp_session.clone() {
+            let lsp_buffer = session.lsp_buffer().clone();
+            let diag_sub = cx.subscribe(&lsp_buffer, move |this, _, event, cx| {
+                if matches!(
+                    event,
+                    BufferEvent::DiagnosticsUpdated | BufferEvent::LanguageChanged(_)
+                ) && let Some(session) = &this.lsp_session
+                {
+                    session.sync_diagnostics_to_cells(cx);
+                    cx.notify();
+                }
+            });
+            self._subscriptions.push(diag_sub);
+            session.sync_diagnostics_to_cells(cx);
+        }
+        self.attach_lsp_providers(cx);
     }
 
-    fn attach_completion_providers(&self, cx: &mut Context<Self>) {
+    fn attach_lsp_providers(&self, cx: &mut Context<Self>) {
         let Some(session) = &self.lsp_session else {
             return;
         };
         for cell in &self.cells {
             if cell.cell_type == CellType::Code {
-                let provider = Rc::new(NotebookCompletionProvider::new(
+                let completion = Rc::new(NotebookCompletionProvider::new(
                     cell.id.clone(),
                     Arc::clone(session),
                 ));
-                cell.editor.update(cx, |editor, _| {
-                    editor.set_completion_provider(Some(provider));
+                let semantics = Rc::new(NotebookSemanticsProvider::new(
+                    cell.id.clone(),
+                    Arc::clone(session),
+                ));
+                let code_actions: Rc<dyn workspace::editor::CodeActionProvider> = Rc::new(
+                    NotebookCodeActionProvider::new(cell.id.clone(), Arc::clone(session)),
+                );
+                cell.editor.update(cx, |editor, cx| {
+                    editor.set_show_code_actions(true, cx);
+                    editor.set_completion_provider(Some(completion));
+                    editor.set_semantics_provider(Some(semantics));
+                    editor.set_code_action_providers(vec![code_actions]);
                 });
             }
         }
@@ -529,7 +620,7 @@ impl NotebookView {
             ed.set_show_gutter(is_code && show_line_numbers, cx);
             ed.set_show_line_numbers(is_code && show_line_numbers, cx);
             ed.set_show_git_diff_gutter(false, cx);
-            ed.set_show_code_actions(false, cx);
+            ed.set_show_code_actions(is_code, cx);
             ed.set_show_wrap_guides(false, cx);
             ed.set_show_indent_guides(is_code, cx);
             if is_code {
@@ -537,9 +628,17 @@ impl NotebookView {
                 ed.set_placeholder_text("Write Python code...", window, cx);
                 if let Some(session) = lsp_session_opt {
                     ed.set_completion_provider(Some(Rc::new(NotebookCompletionProvider::new(
+                        cell_id_for_provider.clone(),
+                        Arc::clone(&session),
+                    ))));
+                    ed.set_semantics_provider(Some(Rc::new(NotebookSemanticsProvider::new(
+                        cell_id_for_provider.clone(),
+                        Arc::clone(&session),
+                    ))));
+                    ed.set_code_action_providers(vec![Rc::new(NotebookCodeActionProvider::new(
                         cell_id_for_provider,
                         session,
-                    ))));
+                    ))]);
                 }
             } else {
                 ed.set_soft_wrap_mode(
@@ -834,9 +933,10 @@ impl NotebookView {
             KernelEvent::Output { exec_id, output } => {
                 if let Some((active_id, cell_id)) = &self.active_exec
                     && *active_id == exec_id
-                    && let Some(cell) = self.cells.iter_mut().find(|c| c.id == *cell_id)
+                    && let Some(cell_ix) = self.cells.iter().position(|c| c.id == *cell_id)
                 {
-                    cell.outputs.push(output);
+                    self.capture_scroll_anchor_if_cell_above_viewport(cell_ix);
+                    self.cells[cell_ix].outputs.push(output);
                     self.mark_dirty(cx);
                 }
             }
@@ -918,6 +1018,7 @@ impl NotebookView {
         let exec_id = self.next_exec_id;
         self.next_exec_id += 1;
 
+        self.capture_scroll_anchor_if_cell_above_viewport(cell_ix);
         let cell = &mut self.cells[cell_ix];
         cell.queued = false;
         cell.running = true;
@@ -1160,8 +1261,10 @@ impl NotebookView {
     }
 
     fn reorder_cell(&mut self, from_index: usize, to_index: usize, cx: &mut Context<Self>) {
+        self.dragging_cell_index.set(None);
         if from_index >= self.cells.len() || to_index >= self.cells.len() || from_index == to_index
         {
+            cx.notify();
             return;
         }
         let item = self.cells.remove(from_index);
@@ -1526,6 +1629,40 @@ impl NotebookView {
         self.focused_or_selected_cell(window, cx) == index
     }
 
+    fn capture_scroll_anchor_if_cell_above_viewport(&self, mutating_cell_index: usize) {
+        if self.pending_scroll_anchor.get().is_some() {
+            return;
+        }
+        let viewport_bounds = self.scroll_handle.bounds();
+        if viewport_bounds.size.height <= px(0.0) {
+            return;
+        }
+        let viewport_top = viewport_bounds.origin.y;
+        let bounds_map = self.cell_row_bounds.borrow();
+        let Some(mutating_bounds) = bounds_map.get(&mutating_cell_index) else {
+            return;
+        };
+        // Only anchor when a cell above the user's current viewport changes height.
+        if mutating_bounds.origin.y >= viewport_top {
+            return;
+        }
+        let mut best_anchor: Option<(usize, Pixels)> = None;
+        for (&ix, bounds) in bounds_map.iter() {
+            if ix <= mutating_cell_index {
+                continue;
+            }
+            if bounds.origin.y + bounds.size.height > viewport_top {
+                match best_anchor {
+                    Some((_, best_y)) if bounds.origin.y >= best_y => {}
+                    _ => best_anchor = Some((ix, bounds.origin.y)),
+                }
+            }
+        }
+        if let Some(anchor) = best_anchor {
+            self.pending_scroll_anchor.set(Some(anchor));
+        }
+    }
+
     fn sticky_offset_for_cell(&self, cell_index: usize) -> Pixels {
         let viewport_bounds = self.scroll_handle.bounds();
         if viewport_bounds.size.height <= px(0.0) {
@@ -1538,13 +1675,28 @@ impl NotebookView {
         let viewport_top = viewport_bounds.origin.y + px(8.0);
         let row_top = row_bounds.origin.y;
         let row_height = row_bounds.size.height;
-        let gutter_height = px(68.0);
+        let gutter_height = px(76.0);
         if row_top < viewport_top && row_height > gutter_height {
             let max_sticky = (row_height - gutter_height).max(px(0.0));
             (viewport_top - row_top).clamp(px(0.0), max_sticky)
         } else {
             px(0.0)
         }
+    }
+
+    fn sticky_offsets_changed(&self) -> bool {
+        let last = self.last_sticky_offsets.borrow();
+        for (ix, cell) in self.cells.iter().enumerate() {
+            if cell.cell_type != CellType::Code {
+                continue;
+            }
+            let current = self.sticky_offset_for_cell(ix);
+            let prev = last.get(&ix).copied().unwrap_or(px(0.0));
+            if (current - prev).abs() >= px(1.0) {
+                return true;
+            }
+        }
+        false
     }
 
     fn handle_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -2036,7 +2188,7 @@ impl NotebookView {
             .group(group_name.clone())
             .w_full()
             .min_w_0()
-            .pl(px(124.0))
+            .pl(px(CELL_LEFT_GUTTER_WIDTH))
             .h(px(26.0))
             .items_center()
             .child(
@@ -2254,6 +2406,8 @@ impl NotebookView {
                 }))
             });
 
+        let icon_color = cx.theme().colors().icon;
+
         h_flex()
             .px_1p5()
             .py_0p5()
@@ -2264,23 +2418,47 @@ impl NotebookView {
             .border_1()
             .border_color(border)
             .child(
-                IconButton::new(("nb-act-run-above", index), IconName::ExpandUp)
-                    .icon_size(IconSize::Small)
-                    .shape(IconButtonShape::Square)
+                ui::ButtonLike::new(("nb-act-run-above", index))
+                    .style(ButtonStyle::Subtle)
                     .tooltip(Tooltip::text("Execute cell and above"))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.run_range_of_cells(0..index + 1, cx);
-                    })),
+                    }))
+                    .child(
+                        div()
+                            .p_0p5()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(
+                                svg()
+                                    .path("icons/nb_run_above.svg")
+                                    .size(px(15.0))
+                                    .text_color(icon_color),
+                            ),
+                    ),
             )
             .child(
-                IconButton::new(("nb-act-run-below", index), IconName::ExpandDown)
-                    .icon_size(IconSize::Small)
-                    .shape(IconButtonShape::Square)
+                ui::ButtonLike::new(("nb-act-run-below", index))
+                    .style(ButtonStyle::Subtle)
                     .tooltip(Tooltip::text("Execute cell and below"))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let len = this.cells.len();
                         this.run_range_of_cells(index..len, cx);
-                    })),
+                    }))
+                    .child(
+                        div()
+                            .p_0p5()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(
+                                svg()
+                                    .path("icons/nb_run_below.svg")
+                                    .size(px(15.0))
+                                    .text_color(icon_color),
+                            ),
+                    ),
             )
             .child(
                 IconButton::new(("nb-act-del", index), IconName::Trash)
@@ -2436,11 +2614,35 @@ impl NotebookView {
             )
         };
 
-        let drag_label: SharedString = if is_code {
-            format!("Code cell {}", index + 1).into()
-        } else {
-            format!("Text cell {}", index + 1).into()
+        let is_being_dragged = self.dragging_cell_index.get() == Some(index);
+        let cell_preview_lines: SharedString = {
+            let text = cell.buffer.read(cx).text();
+            let mut lines: Vec<&str> = text.lines().take(6).collect();
+            if text.lines().count() > 6 {
+                lines.push("…");
+            }
+            let joined = lines.join("\n");
+            if joined.trim().is_empty() {
+                if is_code {
+                    SharedString::from("# empty code cell")
+                } else {
+                    SharedString::from("Empty text cell")
+                }
+            } else {
+                SharedString::from(joined)
+            }
         };
+        let drag_card_width: Pixels = self
+            .cell_row_bounds
+            .borrow()
+            .get(&index)
+            .map(|b| {
+                let card_w = f32::from(b.size.width) - CELL_LEFT_GUTTER_WIDTH;
+                px(card_w.clamp(420.0, 780.0))
+            })
+            .unwrap_or(px(560.0));
+        let dragging_tracker = Rc::clone(&self.dragging_cell_index);
+        let view_weak_for_drag = cx.entity().downgrade();
 
         if is_code {
             let sticky_top = self.sticky_offset_for_cell(index);
@@ -2547,36 +2749,58 @@ impl NotebookView {
                     .into_any_element()
             };
 
-            // Sticky + draggable outside left column (Play/Stop button + [n] + single-line duration below [n])
+            // Full-height draggable outside left column; inner Play/[n]/time block is positioned
+            // absolutely so sticky scrolling can never alter row height or cause layout jitter.
+            self.last_sticky_offsets
+                .borrow_mut()
+                .insert(index, sticky_top);
+            let drag_payload = DraggedNotebookCell {
+                index,
+                is_code: true,
+                badge: exec_brackets.clone().into(),
+                preview_lines: cell_preview_lines,
+                width: drag_card_width,
+            };
             let outside_left_column = div()
                 .id(("nb-drag-left", index))
-                .w(px(124.0))
+                .relative()
+                .w(px(CELL_LEFT_GUTTER_WIDTH))
+                .min_h(px(76.0))
                 .flex_shrink_0()
-                .pt_2()
-                .mt(sticky_top)
-                .pr_3()
+                .self_stretch()
+                .rounded_l_md()
                 .cursor_grab()
-                .tooltip(Tooltip::text("Drag to reorder cell"))
-                .on_drag(
-                    DraggedNotebookCell {
-                        index,
-                        label: drag_label,
-                    },
-                    |drag, _, _, cx| {
-                        cx.new(|_| DraggedCellGhost {
-                            label: drag.label.clone(),
-                        })
-                    },
-                )
+                .hover(move |style| style.bg(border_idle.alpha(0.14)))
+                .tooltip(Tooltip::text("Hold and drag anywhere here to reorder cell"))
+                .on_drag(drag_payload, move |drag, _, _, cx| {
+                    dragging_tracker.set(Some(drag.index));
+                    if view_weak_for_drag
+                        .update(cx, |_, cx| cx.notify())
+                        .is_err()
+                    {
+                        log::debug!("notebooks: view dropped during drag");
+                    }
+                    cx.new(|_| DraggedCellGhost {
+                        is_code: drag.is_code,
+                        badge: drag.badge.clone(),
+                        preview_lines: drag.preview_lines.clone(),
+                        width: drag.width,
+                    })
+                })
                 .child(
                     h_flex()
-                        .w_full()
+                        .absolute()
+                        .top(sticky_top + px(8.0))
+                        .left_0()
+                        .right(px(12.0))
                         .gap_2()
                         .items_start()
                         .justify_end()
                         .child(play_button)
                         .child(
                             v_flex()
+                                .w(px(76.0))
+                                .flex_shrink_0()
                                 .items_start()
                                 .gap_0p5()
                                 .pt(px(2.0))
@@ -2755,7 +2979,8 @@ impl NotebookView {
                 .id(("nb-cell-row", index))
                 .w_full()
                 .min_w_0()
-                .items_start()
+                .items_stretch()
+                .when(is_being_dragged, |this| this.opacity(0.22))
                 .drag_over::<DraggedNotebookCell>(move |style, _, _, _| {
                     style.border_t_2().border_color(teal)
                 })
@@ -2793,26 +3018,42 @@ impl NotebookView {
         let editing_md = cell.editing_markdown;
         let cell_id_for_fold = cell.id.clone();
 
+        let md_drag_payload = DraggedNotebookCell {
+            index,
+            is_code: false,
+            badge: SharedString::from("MD"),
+            preview_lines: cell_preview_lines,
+            width: drag_card_width,
+        };
         let outside_md_gutter = h_flex()
             .id(("nb-drag-md", index))
-            .w(px(124.0))
+            .w(px(CELL_LEFT_GUTTER_WIDTH))
             .flex_shrink_0()
+            .self_stretch()
+            .items_start()
             .pt_2()
+            .pb_2()
             .pr_3()
+            .rounded_l_md()
             .justify_end()
             .cursor_grab()
-            .tooltip(Tooltip::text("Drag to reorder cell"))
-            .on_drag(
-                DraggedNotebookCell {
-                    index,
-                    label: drag_label,
-                },
-                |drag, _, _, cx| {
-                    cx.new(|_| DraggedCellGhost {
-                        label: drag.label.clone(),
-                    })
-                },
-            )
+            .hover(move |style| style.bg(border_idle.alpha(0.14)))
+            .tooltip(Tooltip::text("Hold and drag anywhere here to reorder cell"))
+            .on_drag(md_drag_payload, move |drag, _, _, cx| {
+                dragging_tracker.set(Some(drag.index));
+                if view_weak_for_drag
+                    .update(cx, |_, cx| cx.notify())
+                    .is_err()
+                {
+                    log::debug!("notebooks: view dropped during drag");
+                }
+                cx.new(|_| DraggedCellGhost {
+                    is_code: drag.is_code,
+                    badge: drag.badge.clone(),
+                    preview_lines: drag.preview_lines.clone(),
+                    width: drag.width,
+                })
+            })
             .when(info.heading_level.is_some(), |this| {
                 let fold_id = cell_id_for_fold.clone();
                 let is_folded = info.is_folded;
@@ -3168,7 +3409,8 @@ impl NotebookView {
             .id(("nb-cell-row", index))
             .w_full()
             .min_w_0()
-            .items_start()
+            .items_stretch()
+            .when(is_being_dragged, |this| this.opacity(0.22))
             .drag_over::<DraggedNotebookCell>(move |style, _, _, _| {
                 style.border_t_2().border_color(teal)
             })
@@ -3238,6 +3480,9 @@ impl EventEmitter<ItemEvent> for NotebookView {}
 
 impl Render for NotebookView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !cx.has_active_drag() && self.dragging_cell_index.get().is_some() {
+            self.dragging_cell_index.set(None);
+        }
         let body_element: AnyElement = if let Some(zoomed_id) = self.zoomed_output_cell_id.clone()
             && let Some(zoomed) = self.render_zoomed_output_view(&zoomed_id, cx)
         {
@@ -3271,6 +3516,8 @@ impl Render for NotebookView {
             }
 
             let bounds_map = Rc::clone(&self.cell_row_bounds);
+            let pending_anchor = Rc::clone(&self.pending_scroll_anchor);
+            let scroll_handle_for_anchor = self.scroll_handle.clone();
             let notebook_column =
                 notebook_column.on_children_prepainted(move |children_bounds, _window, _cx| {
                     let mut map = bounds_map.borrow_mut();
@@ -3279,6 +3526,16 @@ impl Render for NotebookView {
                     for (k, &cell_index) in visible_cell_indices.iter().enumerate() {
                         if let Some(bounds) = children_bounds.get(1 + 2 * k) {
                             map.insert(cell_index, *bounds);
+                        }
+                    }
+                    if let Some((anchor_ix, expected_y)) = pending_anchor.take()
+                        && let Some(new_bounds) = map.get(&anchor_ix)
+                    {
+                        let delta_y = new_bounds.origin.y - expected_y;
+                        if delta_y.abs() > px(0.5) {
+                            let current = scroll_handle_for_anchor.offset();
+                            let compensated_y = (current.y - delta_y).min(px(0.0));
+                            scroll_handle_for_anchor.set_offset(point(current.x, compensated_y));
                         }
                     }
                 });
@@ -3299,7 +3556,11 @@ impl Render for NotebookView {
                         .overflow_y_scroll()
                         .overflow_x_hidden()
                         .track_scroll(&self.scroll_handle)
-                        .on_scroll(cx.listener(|_, _, _, cx| cx.notify()))
+                        .on_scroll(cx.listener(|this, _, _, cx| {
+                            if this.sticky_offsets_changed() {
+                                cx.notify();
+                            }
+                        }))
                         .child(notebook_column),
                 )
                 .children(self.render_variables_sidebar(cx))
