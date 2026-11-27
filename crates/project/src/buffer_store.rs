@@ -1742,12 +1742,17 @@ impl BufferStore {
         &mut self,
         text: &str,
         language: Option<Arc<Language>>,
+        file: Option<Arc<File>>,
         project_searchable: bool,
         cx: &mut Context<Self>,
     ) -> Entity<Buffer> {
         let buffer = cx.new(|cx| {
             let mut buffer = Buffer::local(text, cx)
                 .with_language(language.unwrap_or_else(|| language::PLAIN_TEXT.clone()), cx);
+            if let Some(file) = file {
+                buffer.set_content_language_detection_enabled(false);
+                buffer.file_updated(file, cx);
+            }
             apply_initial_line_ending(&mut buffer, cx);
             buffer
         });

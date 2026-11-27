@@ -16,9 +16,9 @@ use futures::StreamExt as _;
 use gpui::{
     AnyElement, App, Bounds, BoxShadow, ClipboardItem, Context, Entity, EventEmitter, FocusHandle,
     Focusable, FontWeight, Hsla, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
-    ParentElement, Pixels, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _,
-    Styled, Subscription, Task, TimedTransformation, Transformation, Window, actions, div, hsla,
-    point, px, svg, transparent_black,
+    ParentElement, PathBuilder, Pixels, Render, ScrollHandle, SharedString,
+    StatefulInteractiveElement as _, Styled, Subscription, Task, TimedTransformation,
+    Transformation, Window, actions, canvas, div, hsla, point, px, svg, transparent_black,
 };
 use icons::file_icons::FileIcons;
 use language::language_settings::SoftWrap;
@@ -44,8 +44,11 @@ use ui::{
     ButtonStyle, ContextMenu, Icon, IconButton, IconButtonShape, IconName, IconPosition, IconSize,
     Label, LabelSize, PopoverMenu, PopoverMenuHandle, Tooltip, h_flex, prelude::*, v_flex,
 };
+use util::ResultExt as _;
 use workspace::editor::{Editor, EditorMode, SizingBehavior};
-use workspace::item::{Item, ItemBufferKind, ItemEvent, ProjectItem, SaveOptions, TabContentParams};
+use workspace::item::{
+    Item, ItemBufferKind, ItemEvent, ProjectItem, SaveOptions, TabContentParams,
+};
 use workspace::multi_buffer::MultiBuffer;
 use workspace::{ItemSettings, OpenOptions, Pane, Workspace, WorkspaceSettings};
 
@@ -53,6 +56,90 @@ const CELL_LEFT_GUTTER_WIDTH: f32 = 54.0;
 
 fn teal_ring_color() -> Hsla {
     hsla(174.0 / 360.0, 0.72, 0.45, 1.0)
+}
+
+fn running_cell_indicator(started_at: Instant, color: Hsla) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |bounds, (), window, _| {
+            let center = bounds.center();
+            let elapsed = started_at.elapsed().as_secs_f32();
+
+            // Colab's Material circular progress combines a linear turn with eased
+            // 135° steps and two half-rings whose sweeps are half a cycle apart.
+            let cycle = elapsed / 1.333;
+            let step = cycle * 2.0;
+            let rotation = 360.0 * (elapsed / 1.5682353).fract()
+                + 135.0 * (step.floor() % 8.0 + material_progress_easing(step.fract()));
+            let half_ring = |phase: f32| {
+                let progress = phase.fract();
+                let sweep = 1.0 - (2.0 * progress - 1.0).abs();
+                265.0 - 135.0 * material_progress_easing(sweep)
+            };
+            let start = rotation + half_ring(cycle);
+            let end = rotation + 145.0 + half_ring(cycle + 0.5);
+
+            let stroke = px(26.0 * 0.12);
+            let radius = px(13.0) - stroke / 2.0;
+            let on_ring = |angle: f32| {
+                let (sine, cosine) = angle.to_radians().sin_cos();
+                center + point(radius * cosine, radius * sine)
+            };
+            let mut ring = PathBuilder::stroke(stroke);
+            ring.move_to(on_ring(start));
+            ring.arc_to(
+                point(radius, radius),
+                px(0.0),
+                end - start > 180.0,
+                true,
+                on_ring(end),
+            );
+            if let Ok(path) = ring.build() {
+                window.paint_path(path, color);
+            }
+
+            let radius = px(6.4224 * 34.0 / 24.0);
+            let radii = point(radius, radius);
+            let right = center + point(radius, px(0.0));
+            let left = center - point(radius, px(0.0));
+            let mut stop = PathBuilder::fill();
+            stop.move_to(right);
+            stop.arc_to(radii, px(0.0), false, true, left);
+            stop.arc_to(radii, px(0.0), false, true, right);
+            stop.close();
+            let half_square = px(3.0 * 34.0 / 24.0);
+            stop.move_to(center + point(-half_square, -half_square));
+            stop.line_to(center + point(-half_square, half_square));
+            stop.line_to(center + point(half_square, half_square));
+            stop.line_to(center + point(half_square, -half_square));
+            stop.close();
+            if let Ok(path) = stop.build() {
+                window.paint_path(path, color);
+            }
+            window.request_animation_frame();
+        },
+    )
+    .size(px(34.0))
+    .flex_shrink_0()
+}
+
+fn material_progress_easing(progress: f32) -> f32 {
+    // Solve cubic-bezier(.4, 0, .2, 1) for the parameter at the given time.
+    let mut lower = 0.0;
+    let mut upper = 1.0;
+    for _ in 0..16 {
+        let parameter = (lower + upper) / 2.0;
+        let inverse = 1.0 - parameter;
+        let time = 3.0 * inverse * parameter * (0.4 * inverse + 0.2 * parameter)
+            + parameter * parameter * parameter;
+        if time < progress {
+            lower = parameter;
+        } else {
+            upper = parameter;
+        }
+    }
+    let parameter = (lower + upper) / 2.0;
+    parameter * parameter * (3.0 - 2.0 * parameter)
 }
 
 #[derive(Clone, Debug, RegisterSetting)]
@@ -494,7 +581,6 @@ impl NotebookView {
             view.cells.push(state);
         }
 
-        view.init_lsp_session(cx);
         view._language_load_task = view.spawn_load_languages(cx);
         view._runtime_discovery_task = view.spawn_auto_runtime_detection(cx);
         view
@@ -508,13 +594,13 @@ impl NotebookView {
             .collect()
     }
 
-    fn init_lsp_session(&mut self, cx: &mut Context<Self>) {
+    fn init_lsp_session(&mut self, python_language: Arc<Language>, cx: &mut Context<Self>) {
         let project_path = self.document.read(cx).project_path().clone();
         let code_cells = self.code_cell_buffers();
         self.lsp_session = NotebookLspSession::new(
             self.project.clone(),
             &project_path,
-            self.python_language.clone(),
+            python_language,
             code_cells,
             cx,
         );
@@ -669,7 +755,10 @@ impl NotebookView {
         let editing_markdown = cell.cell_type == CellType::Markdown && edit_markdown_immediately;
 
         let is_markdown = cell.cell_type == CellType::Markdown;
-        let editor_sub = cx.observe(&buffer, move |this, _, cx| {
+        let editor_sub = cx.subscribe(&buffer, move |this, _, event, cx| {
+            if !matches!(event, BufferEvent::Edited { .. }) {
+                return;
+            }
             if is_markdown {
                 this.refresh_markdown_preview_by_id(&cell_id, cx);
             } else if let Some(session) = &this.lsp_session {
@@ -716,18 +805,18 @@ impl NotebookView {
     fn spawn_load_languages(&self, cx: &mut Context<Self>) -> Task<()> {
         let languages = self.project.read(cx).languages().clone();
         cx.spawn(async move |this, cx| {
-            let py_lang = languages.language_for_name("Python").await.ok();
-            let md_lang = languages.language_for_name("Markdown").await.ok();
+            let (py_lang, md_lang) = futures::join!(
+                languages.language_for_name("Python"),
+                languages.language_for_name("Markdown"),
+            );
+            let py_lang = py_lang.log_err();
+            let md_lang = md_lang.log_err();
             if this
                 .update(cx, |this, cx| {
                     this.python_language = py_lang.clone();
                     this.markdown_language = md_lang.clone();
                     if let Some(lang) = &py_lang {
-                        if let Some(session) = &this.lsp_session {
-                            session.set_language(lang.clone(), cx);
-                        } else {
-                            this.init_lsp_session(cx);
-                        }
+                        this.init_lsp_session(lang.clone(), cx);
                     }
                     for cell in &this.cells {
                         match cell.cell_type {
@@ -2682,8 +2771,7 @@ impl NotebookView {
 
             let play_button: AnyElement = if is_running {
                 div()
-                    .id(("nb-play-btn", index))
-                    .relative()
+                    .id(("nb-stop-btn", index))
                     .size(px(30.0))
                     .flex_shrink_0()
                     .flex()
@@ -2695,25 +2783,10 @@ impl NotebookView {
                         this.selected_cell = index;
                         this.interrupt_kernel(cx);
                     }))
-                    .child(
-                        div()
-                            .absolute()
-                            .inset_0()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(
-                                svg()
-                                    .path(IconName::ArrowCircle.path())
-                                    .size(px(28.0))
-                                    .text_color(teal)
-                                    .with_timed_transformation(TimedTransformation::rotation(
-                                        Duration::from_millis(900),
-                                        Transformation::default(),
-                                    )),
-                            ),
-                    )
-                    .child(div().size(px(9.0)).rounded(px(2.0)).bg(text_color))
+                    .child(running_cell_indicator(
+                        cell.started_at.unwrap_or_else(Instant::now),
+                        text_color.opacity(if is_focused { 1.0 } else { 0.5 }),
+                    ))
                     .into_any_element()
             } else {
                 div()

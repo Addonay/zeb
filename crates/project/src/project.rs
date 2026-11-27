@@ -3004,7 +3004,19 @@ impl Project {
             panic!("called create_local_buffer on a remote project")
         }
         self.buffer_store.update(cx, |buffer_store, cx| {
-            buffer_store.create_local_buffer(text, language, project_searchable, cx)
+            buffer_store.create_local_buffer(text, language, None, project_searchable, cx)
+        })
+    }
+
+    pub fn create_virtual_buffer(
+        &self,
+        text: &str,
+        language: Arc<Language>,
+        file: Arc<File>,
+        cx: &mut App,
+    ) -> Entity<Buffer> {
+        self.buffer_store.update(cx, |buffer_store, cx| {
+            buffer_store.create_local_buffer(text, Some(language), Some(file), false, cx)
         })
     }
 

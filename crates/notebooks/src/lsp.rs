@@ -31,7 +31,6 @@ use workspace::editor::{
 };
 
 struct SyncedCellLayout {
-    last_combined_source: String,
     cell_row_spans: HashMap<String, (u32, u32)>,
     cell_buffers: Vec<(String, Entity<Buffer>)>,
     diagnostic_servers: HashSet<LanguageServerId>,
@@ -52,13 +51,15 @@ impl NotebookLspSession {
     pub fn new(
         project: Entity<Project>,
         notebook_project_path: &ProjectPath,
-        python_language: Option<Arc<Language>>,
+        python_language: Arc<Language>,
         initial_cells: Vec<(String, Entity<Buffer>)>,
         cx: &mut App,
     ) -> Option<Arc<Self>> {
-        let worktree = project
-            .read(cx)
-            .worktree_for_id(notebook_project_path.worktree_id, cx)?;
+        let project_ref = project.read(cx);
+        if !project_ref.is_local() {
+            return None;
+        }
+        let worktree = project_ref.worktree_for_id(notebook_project_path.worktree_id, cx)?;
 
         let virtual_path_str = format!("{}.py", notebook_project_path.path.as_unix_str());
         let virtual_rel_path: Arc<RelPath> = RelPath::from_unix_str(&virtual_path_str).ok()?.into();
@@ -73,17 +74,13 @@ impl NotebookLspSession {
 
         let (combined_source, cell_row_spans) = build_combined_python(&initial_cells, cx);
 
-        let lsp_buffer = cx.new(|cx| {
-            let mut buffer = Buffer::local(combined_source.clone(), cx);
-            buffer.file_updated(virtual_file, cx);
-            if let Some(lang) = python_language {
-                buffer.set_language(Some(lang), cx);
-            }
-            buffer
-        });
-
-        let lsp_handle = project.update(cx, |project, cx| {
-            project.register_buffer_with_language_servers(&lsp_buffer, cx)
+        let (lsp_buffer, lsp_handle) = project.update(cx, |project, cx| {
+            // The project discovers open documents on server startup and forwards edits
+            // to them through its buffer store.
+            let lsp_buffer =
+                project.create_virtual_buffer(&combined_source, python_language, virtual_file, cx);
+            let handle = project.register_buffer_with_language_servers(&lsp_buffer, cx);
+            (lsp_buffer, handle)
         });
 
         Some(Arc::new(Self {
@@ -91,18 +88,11 @@ impl NotebookLspSession {
             lsp_buffer,
             _lsp_handle: lsp_handle,
             layout: RwLock::new(SyncedCellLayout {
-                last_combined_source: combined_source,
                 cell_row_spans,
                 cell_buffers: initial_cells,
                 diagnostic_servers: HashSet::default(),
             }),
         }))
-    }
-
-    pub fn set_language(&self, python_language: Arc<Language>, cx: &mut App) {
-        self.lsp_buffer.update(cx, |buffer, cx| {
-            buffer.set_language(Some(python_language), cx);
-        });
     }
 
     pub fn update_cell_list(&self, cells: Vec<(String, Entity<Buffer>)>, cx: &mut App) {
@@ -120,24 +110,37 @@ impl NotebookLspSession {
             layout.cell_buffers.clone()
         };
 
-        let (new_source, new_spans) = build_combined_python(&cells_snapshot, cx);
-        let needs_edit = {
-            let mut layout = self.layout.write();
-            layout.cell_row_spans = new_spans;
-            if layout.last_combined_source == new_source {
-                false
-            } else {
-                layout.last_combined_source = new_source.clone();
-                true
-            }
-        };
-
-        if needs_edit {
-            self.lsp_buffer.update(cx, |buffer, cx| {
-                let old_len = buffer.len();
-                buffer.edit([(0..old_len, new_source)], None, cx);
-            });
+        let (source, new_spans) = build_combined_python(&cells_snapshot, cx);
+        self.layout.write().cell_row_spans = new_spans;
+        let previous_source = self.lsp_buffer.read(cx).text();
+        if previous_source == source {
+            return;
         }
+
+        // Replacing the whole document invalidates anchors even when an edit is in another cell.
+        let prefix: usize = previous_source
+            .chars()
+            .zip(source.chars())
+            .take_while(|(old, new)| old == new)
+            .map(|(character, _)| character.len_utf8())
+            .sum();
+        let suffix: usize = previous_source[prefix..]
+            .chars()
+            .rev()
+            .zip(source[prefix..].chars().rev())
+            .take_while(|(old, new)| old == new)
+            .map(|(character, _)| character.len_utf8())
+            .sum();
+        self.lsp_buffer.update(cx, |buffer, cx| {
+            buffer.edit(
+                [(
+                    prefix..previous_source.len() - suffix,
+                    &source[prefix..source.len() - suffix],
+                )],
+                None,
+                cx,
+            );
+        });
     }
 
     /// Projects all diagnostics published on `lsp_buffer` by `ty`, `ruff`, or any other active
