@@ -1520,6 +1520,10 @@ impl Item for LargeFileView {
         f(self.document.entity_id(), self.document.read(cx));
     }
 
+    fn buffer_kind(&self, _cx: &App) -> workspace::item::ItemBufferKind {
+        workspace::item::ItemBufferKind::Singleton
+    }
+
     fn is_dirty(&self, cx: &App) -> bool {
         self.document.read(cx).piece_tree().read().is_dirty()
     }

@@ -10,6 +10,56 @@ use ui::{Label, LabelSize, h_flex, prelude::*, v_flex};
 
 const MAX_DISPLAY_TEXT_BYTES: usize = 32_768;
 
+pub fn extract_outputs_plain_text(outputs: &[CellOutput]) -> String {
+    let mut out = String::new();
+    for output in outputs {
+        match output {
+            CellOutput::Stream { text, .. } => {
+                out.push_str(text.as_str());
+            }
+            CellOutput::DisplayData { data, .. } | CellOutput::ExecuteResult { data, .. } => {
+                if let Some(table) = data.get_table() {
+                    if !out.is_empty() && !out.ends_with('\n') {
+                        out.push('\n');
+                    }
+                    out.push_str(&table.columns.join("\t"));
+                    out.push('\n');
+                    for row in &table.rows {
+                        out.push_str(&row.join("\t"));
+                        out.push('\n');
+                    }
+                } else if let Some(text) = data
+                    .get_text("text/plain")
+                    .or_else(|| data.get_text("text/markdown"))
+                    .or_else(|| data.get_text("application/json"))
+                {
+                    if !out.is_empty() && !out.ends_with('\n') {
+                        out.push('\n');
+                    }
+                    out.push_str(&text);
+                    out.push('\n');
+                }
+            }
+            CellOutput::Error {
+                ename,
+                evalue,
+                traceback,
+            } => {
+                if !out.is_empty() && !out.ends_with('\n') {
+                    out.push('\n');
+                }
+                if traceback.is_empty() {
+                    out.push_str(&format!("{ename}: {evalue}\n"));
+                } else {
+                    out.push_str(&traceback.join("\n"));
+                    out.push('\n');
+                }
+            }
+        }
+    }
+    out.trim_end_matches('\n').to_string()
+}
+
 pub fn render_outputs_list(
     cell_id: &str,
     outputs: &[CellOutput],
