@@ -11,11 +11,11 @@ use crate::runtime::{KernelEvent, NotebookKernel, PythonRuntime, VariableInfo, d
 use anyhow::Result;
 use futures::StreamExt as _;
 use gpui::{
-    AnyElement, App, Bounds, BoxShadow, ClipboardItem, Context, Entity, EventEmitter, FocusHandle,
-    Focusable, FontWeight, Hsla, InteractiveElement, IntoElement, KeyDownEvent, MouseButton,
-    ParentElement, Pixels, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _,
-    Styled, Subscription, Task, TimedTransformation, Transformation, Window, actions, div, hsla,
-    point, px, svg,
+    AnyElement, App, Bounds, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    FontWeight, Hsla, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement,
+    Pixels, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled,
+    Subscription, Task, TimedTransformation, Transformation, Window, actions, div, hsla, px, svg,
+    transparent_black,
 };
 use icons::file_icons::FileIcons;
 use language::language_settings::SoftWrap;
@@ -2414,7 +2414,6 @@ impl NotebookView {
         let cell = &self.cells[index];
         let is_focused = self.is_cell_focused(index, window, cx);
         let is_code = cell.cell_type == CellType::Code;
-        let sticky_top = self.sticky_offset_for_cell(index);
         let teal = teal_ring_color();
 
         let theme_settings = ThemeSettings::get_global(cx);
@@ -2437,14 +2436,6 @@ impl NotebookView {
             )
         };
 
-        let teal_glow = vec![BoxShadow {
-            color: teal.alpha(0.32),
-            offset: point(px(0.0), px(0.0)),
-            blur_radius: px(8.0),
-            spread_radius: px(0.5),
-            inset: false,
-        }];
-
         let drag_label: SharedString = if is_code {
             format!("Code cell {}", index + 1).into()
         } else {
@@ -2452,6 +2443,7 @@ impl NotebookView {
         };
 
         if is_code {
+            let sticky_top = self.sticky_offset_for_cell(index);
             let is_running = cell.running;
             let is_queued = cell.queued;
             let has_outputs = !cell.outputs.is_empty();
@@ -2612,24 +2604,35 @@ impl NotebookView {
                 );
 
             let code_card = div()
-                .relative()
                 .w_full()
                 .min_w_0()
-                .rounded_lg()
-                .overflow_hidden()
-                .bg(code_fill)
+                .rounded(px(9.0))
                 .border_1()
                 .border_color(if is_focused {
-                    teal
-                } else if cell.last_ok == Some(false) {
-                    err_color.alpha(0.7)
+                    teal.alpha(0.45)
                 } else {
-                    border_idle
+                    transparent_black()
                 })
-                .when(is_focused, |this| this.shadow(teal_glow.clone()))
-                .px_3()
-                .py_2p5()
-                .child(cell.editor.clone());
+                .child(
+                    div()
+                        .relative()
+                        .w_full()
+                        .min_w_0()
+                        .rounded_lg()
+                        .overflow_hidden()
+                        .bg(code_fill)
+                        .border_1()
+                        .border_color(if is_focused {
+                            teal
+                        } else if cell.last_ok == Some(false) {
+                            err_color.alpha(0.7)
+                        } else {
+                            border_idle
+                        })
+                        .px_3()
+                        .py_2p5()
+                        .child(cell.editor.clone()),
+                );
 
             let zoom_cell_id = cell_id.clone();
             let attached_output: Option<AnyElement> = if has_outputs && !outputs_collapsed {
@@ -2795,7 +2798,6 @@ impl NotebookView {
             .w(px(124.0))
             .flex_shrink_0()
             .pt_2()
-            .mt(sticky_top)
             .pr_3()
             .justify_end()
             .cursor_grab()
@@ -3048,23 +3050,30 @@ impl NotebookView {
                 );
 
             // Full-width Markdown editor (no side-by-side split preview; focuses directly into edit mode)
-            v_flex()
+            div()
                 .w_full()
                 .min_w_0()
-                .rounded_lg()
-                .overflow_hidden()
+                .rounded(px(9.0))
                 .border_1()
-                .border_color(teal)
-                .shadow(teal_glow.clone())
-                .child(toolbar)
+                .border_color(teal.alpha(0.45))
                 .child(
-                    div()
+                    v_flex()
                         .w_full()
                         .min_w_0()
+                        .rounded_lg()
                         .overflow_hidden()
-                        .px_3()
-                        .py_2p5()
-                        .child(cell.editor.clone()),
+                        .border_1()
+                        .border_color(teal)
+                        .child(toolbar)
+                        .child(
+                            div()
+                                .w_full()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .px_3()
+                                .py_2p5()
+                                .child(cell.editor.clone()),
+                        ),
                 )
                 .into_any_element()
         } else {
