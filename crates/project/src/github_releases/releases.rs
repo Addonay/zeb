@@ -5,7 +5,7 @@ use serde::{Deserialize, Deserializer};
 use std::{sync::Arc, time::Duration};
 
 const GITHUB_API_URL: &str = "https://api.github.com";
-const GITHUB_RELEASE_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+const GITHUB_RELEASE_REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub struct GitHubLspBinaryVersion {
     pub name: String,
@@ -52,7 +52,7 @@ pub async fn latest_github_release(
     pre_release: bool,
     http: Arc<dyn HttpClient>,
 ) -> anyhow::Result<GithubRelease> {
-    let url = format!("{GITHUB_API_URL}/repos/{repo_name_with_owner}/releases");
+    let url = format!("{GITHUB_API_URL}/repos/{repo_name_with_owner}/releases?per_page=10");
 
     let request = github_api_request(&url)?;
 

@@ -49,7 +49,7 @@ use workspace::item::{Item, ItemBufferKind, ItemEvent, ProjectItem, SaveOptions,
 use workspace::multi_buffer::MultiBuffer;
 use workspace::{ItemSettings, OpenOptions, Pane, Workspace, WorkspaceSettings};
 
-const CELL_LEFT_GUTTER_WIDTH: f32 = 132.0;
+const CELL_LEFT_GUTTER_WIDTH: f32 = 54.0;
 
 fn teal_ring_color() -> Hsla {
     hsla(174.0 / 360.0, 0.72, 0.45, 1.0)
@@ -856,9 +856,6 @@ impl NotebookView {
             cell.queued = false;
         }
         self.variables.clear();
-        if let Some(session) = &self.lsp_session {
-            session.update_runtime_variables(Vec::new());
-        }
         self.kernel_status = KernelStatus::Connecting;
         self.active_runtime = Some(runtime.clone());
         cx.notify();
@@ -949,13 +946,6 @@ impl NotebookView {
                 variables,
             } => {
                 self.kernel_rss_mb = rss_mb;
-                if let Some(session) = &self.lsp_session {
-                    let var_pairs = variables
-                        .iter()
-                        .map(|v| (v.name.clone(), v.type_name.clone()))
-                        .collect();
-                    session.update_runtime_variables(var_pairs);
-                }
                 self.variables = variables;
                 self._elapsed_ticker_task = None;
                 if let Some((active_id, cell_id)) = self.active_exec.take()
@@ -1663,7 +1653,7 @@ impl NotebookView {
         }
     }
 
-    fn sticky_offset_for_cell(&self, cell_index: usize) -> Pixels {
+    fn sticky_offset_for_cell(&self, cell_index: usize, cx: &App) -> Pixels {
         let viewport_bounds = self.scroll_handle.bounds();
         if viewport_bounds.size.height <= px(0.0) {
             return px(0.0);
@@ -1675,22 +1665,33 @@ impl NotebookView {
         let viewport_top = viewport_bounds.origin.y + px(8.0);
         let row_top = row_bounds.origin.y;
         let row_height = row_bounds.size.height;
-        let gutter_height = px(76.0);
-        if row_top < viewport_top && row_height > gutter_height {
-            let max_sticky = (row_height - gutter_height).max(px(0.0));
+        // Estimate the code block height so the sticky play button stops cleanly above `[n]`
+        // at the bottom of the code block rather than drifting down into cell outputs.
+        let code_height = if let Some(cell) = self.cells.get(cell_index)
+            && !cell.outputs.is_empty()
+            && !cell.outputs_collapsed
+        {
+            let lines = (cell.buffer.read(cx).max_point().row + 1) as f32;
+            px(lines * 22.0 + 36.0).min(row_height)
+        } else {
+            row_height
+        };
+        let gutter_clearance = px(64.0);
+        if row_top < viewport_top && code_height > gutter_clearance {
+            let max_sticky = (code_height - gutter_clearance).max(px(0.0));
             (viewport_top - row_top).clamp(px(0.0), max_sticky)
         } else {
             px(0.0)
         }
     }
 
-    fn sticky_offsets_changed(&self) -> bool {
+    fn sticky_offsets_changed(&self, cx: &App) -> bool {
         let last = self.last_sticky_offsets.borrow();
         for (ix, cell) in self.cells.iter().enumerate() {
             if cell.cell_type != CellType::Code {
                 continue;
             }
-            let current = self.sticky_offset_for_cell(ix);
+            let current = self.sticky_offset_for_cell(ix, cx);
             let prev = last.get(&ix).copied().unwrap_or(px(0.0));
             if (current - prev).abs() >= px(1.0) {
                 return true;
@@ -2645,7 +2646,7 @@ impl NotebookView {
         let view_weak_for_drag = cx.entity().downgrade();
 
         if is_code {
-            let sticky_top = self.sticky_offset_for_cell(index);
+            let sticky_top = self.sticky_offset_for_cell(index, cx);
             let is_running = cell.running;
             let is_queued = cell.queued;
             let has_outputs = !cell.outputs.is_empty();
@@ -2749,8 +2750,9 @@ impl NotebookView {
                     .into_any_element()
             };
 
-            // Full-height draggable outside left column; inner Play/[n]/time block is positioned
-            // absolutely so sticky scrolling can never alter row height or cause layout jitter.
+            // Compact VS Code-style left gutter: sticky Play button at top, [n] brackets at the
+            // bottom of the left panel aligned with the bottom of the code cell. Entire left
+            // region (both beside code and beside output) is a continuous hold-and-drag handle.
             self.last_sticky_offsets
                 .borrow_mut()
                 .insert(index, sticky_top);
@@ -2761,11 +2763,15 @@ impl NotebookView {
                 preview_lines: cell_preview_lines,
                 width: drag_card_width,
             };
+            let drag_payload_for_output = drag_payload.clone();
+            let dragging_tracker_for_output = Rc::clone(&dragging_tracker);
+            let view_weak_for_output_drag = view_weak_for_drag.clone();
+
             let outside_left_column = div()
                 .id(("nb-drag-left", index))
                 .relative()
                 .w(px(CELL_LEFT_GUTTER_WIDTH))
-                .min_h(px(76.0))
+                .min_h(px(64.0))
                 .flex_shrink_0()
                 .self_stretch()
                 .rounded_l_md()
@@ -2788,45 +2794,29 @@ impl NotebookView {
                     })
                 })
                 .child(
-                    h_flex()
+                    div()
                         .absolute()
-                        .top(sticky_top + px(8.0))
-                        .left_0()
-                        .right(px(12.0))
-                        .gap_2()
-                        .items_start()
-                        .justify_end()
-                        .child(play_button)
-                        .child(
-                            v_flex()
-                                .w(px(76.0))
-                                .flex_shrink_0()
-                                .items_start()
-                                .gap_0p5()
-                                .pt(px(2.0))
-                                .font(font.clone())
-                                .text_size(gutter_font_size)
-                                .child(
-                                    div()
-                                        .whitespace_nowrap()
-                                        .text_color(if cell.last_ok == Some(false) {
-                                            err_color
-                                        } else {
-                                            muted_color
-                                        })
-                                        .child(exec_brackets),
-                                )
-                                .when_some(time_under_brackets, |this, (label, color)| {
-                                    this.child(
-                                        div()
-                                            .whitespace_nowrap()
-                                            .text_color(color)
-                                            .child(label),
-                                    )
-                                }),
-                        ),
+                        .top(sticky_top + px(6.0))
+                        .right(px(10.0))
+                        .child(play_button),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .bottom(px(6.0))
+                        .right(px(10.0))
+                        .font(font.clone())
+                        .text_size(gutter_font_size)
+                        .whitespace_nowrap()
+                        .text_color(if cell.last_ok == Some(false) {
+                            err_color
+                        } else {
+                            muted_color
+                        })
+                        .child(exec_brackets),
                 );
 
+            let has_time_overlay = time_under_brackets.is_some();
             let code_card = div()
                 .w_full()
                 .min_w_0()
@@ -2854,8 +2844,22 @@ impl NotebookView {
                             border_idle
                         })
                         .px_3()
-                        .py_2p5()
-                        .child(cell.editor.clone()),
+                        .pt_2p5()
+                        .pb(if has_time_overlay { px(24.0) } else { px(10.0) })
+                        .child(cell.editor.clone())
+                        .when_some(time_under_brackets, |this, (label, color)| {
+                            this.child(
+                                div()
+                                    .absolute()
+                                    .bottom(px(4.0))
+                                    .left(px(12.0))
+                                    .font(font.clone())
+                                    .text_size(gutter_font_size)
+                                    .whitespace_nowrap()
+                                    .text_color(color)
+                                    .child(label),
+                            )
+                        }),
                 );
 
             let zoom_cell_id = cell_id.clone();
@@ -2975,11 +2979,44 @@ impl NotebookView {
                 None
             };
 
-            return h_flex()
+            let output_row = attached_output.map(|output_el| {
+                let output_left_drag = div()
+                    .id(("nb-drag-left-out", index))
+                    .w(px(CELL_LEFT_GUTTER_WIDTH))
+                    .flex_shrink_0()
+                    .self_stretch()
+                    .rounded_l_md()
+                    .cursor_grab()
+                    .hover(move |style| style.bg(border_idle.alpha(0.14)))
+                    .tooltip(Tooltip::text("Hold and drag anywhere here to reorder cell"))
+                    .on_drag(drag_payload_for_output, move |drag, _, _, cx| {
+                        dragging_tracker_for_output.set(Some(drag.index));
+                        if view_weak_for_output_drag
+                            .update(cx, |_, cx| cx.notify())
+                            .is_err()
+                        {
+                            log::debug!("notebooks: view dropped during drag");
+                        }
+                        cx.new(|_| DraggedCellGhost {
+                            is_code: drag.is_code,
+                            badge: drag.badge.clone(),
+                            preview_lines: drag.preview_lines.clone(),
+                            width: drag.width,
+                        })
+                    });
+
+                h_flex()
+                    .w_full()
+                    .min_w_0()
+                    .items_stretch()
+                    .child(output_left_drag)
+                    .child(div().flex_1().min_w_0().child(output_el))
+            });
+
+            return v_flex()
                 .id(("nb-cell-row", index))
                 .w_full()
                 .min_w_0()
-                .items_stretch()
                 .when(is_being_dragged, |this| this.opacity(0.22))
                 .drag_over::<DraggedNotebookCell>(move |style, _, _, _| {
                     style.border_t_2().border_color(teal)
@@ -2993,24 +3030,30 @@ impl NotebookView {
                         this.select_cell(index, cx);
                     }),
                 )
-                .child(outside_left_column)
                 .child(
-                    v_flex()
-                        .relative()
-                        .flex_1()
+                    h_flex()
+                        .w_full()
                         .min_w_0()
-                        .child(code_card)
-                        .children(attached_output)
-                        .when(is_focused, |this| {
-                            this.child(
-                                div()
-                                    .absolute()
-                                    .top(px(-15.0))
-                                    .right(px(12.0))
-                                    .child(self.render_focused_cell_actions(index, cx)),
-                            )
-                        }),
+                        .items_stretch()
+                        .child(outside_left_column)
+                        .child(
+                            div()
+                                .relative()
+                                .flex_1()
+                                .min_w_0()
+                                .child(code_card)
+                                .when(is_focused, |this| {
+                                    this.child(
+                                        div()
+                                            .absolute()
+                                            .top(px(-15.0))
+                                            .right(px(12.0))
+                                            .child(self.render_focused_cell_actions(index, cx)),
+                                    )
+                                }),
+                        ),
                 )
+                .children(output_row)
                 .into_any_element();
         }
 
@@ -3557,7 +3600,7 @@ impl Render for NotebookView {
                         .overflow_x_hidden()
                         .track_scroll(&self.scroll_handle)
                         .on_scroll(cx.listener(|this, _, _, cx| {
-                            if this.sticky_offsets_changed() {
+                            if this.sticky_offsets_changed(cx) {
                                 cx.notify();
                             }
                         }))

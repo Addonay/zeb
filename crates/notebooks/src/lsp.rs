@@ -5,8 +5,8 @@ use futures::future::Shared;
 use gpui::{App, AppContext as _, Context, Entity, Task, Window};
 use language::lsp::{CompletionContext, LanguageServerId};
 use language::{
-    Buffer, BufferRow, CharScopeContext, CodeLabel, DiagnosticEntry, DiagnosticSet, DiskState,
-    Language, Point, PointUtf16, ToPoint as _, ToPointUtf16 as _,
+    Buffer, BufferRow, CharScopeContext, DiagnosticEntry, DiagnosticSet, DiskState, Language,
+    Point, PointUtf16, ToPoint as _, ToPointUtf16 as _,
 };
 use parking_lot::RwLock;
 use project::lsp_store::{
@@ -14,9 +14,9 @@ use project::lsp_store::{
     OpenLspBufferHandle,
 };
 use project::{
-    CodeAction, Completion, CompletionDisplayOptions, CompletionResponse, CompletionSource,
-    DocumentHighlight, File, Hover, InlayHint, InlayHintTextEdits, Location, LocationLink, Project,
-    ProjectPath, ProjectTransaction,
+    CodeAction, Completion, CompletionResponse, CompletionSource, DocumentHighlight, File, Hover,
+    InlayHint, InlayHintTextEdits, Location, LocationLink, Project, ProjectPath,
+    ProjectTransaction,
 };
 use settings::Settings as _;
 use std::cell::RefCell;
@@ -34,7 +34,6 @@ struct SyncedCellLayout {
     last_combined_source: String,
     cell_row_spans: HashMap<String, (u32, u32)>,
     cell_buffers: Vec<(String, Entity<Buffer>)>,
-    runtime_variables: Vec<(String, String)>,
     diagnostic_servers: HashSet<LanguageServerId>,
 }
 
@@ -95,7 +94,6 @@ impl NotebookLspSession {
                 last_combined_source: combined_source,
                 cell_row_spans,
                 cell_buffers: initial_cells,
-                runtime_variables: Vec::new(),
                 diagnostic_servers: HashSet::default(),
             }),
         }))
@@ -105,10 +103,6 @@ impl NotebookLspSession {
         self.lsp_buffer.update(cx, |buffer, cx| {
             buffer.set_language(Some(python_language), cx);
         });
-    }
-
-    pub fn update_runtime_variables(&self, variables: Vec<(String, String)>) {
-        self.layout.write().runtime_variables = variables;
     }
 
     pub fn update_cell_list(&self, cells: Vec<(String, Entity<Buffer>)>, cx: &mut App) {
@@ -269,14 +263,6 @@ impl NotebookLspSession {
         None
     }
 
-    pub fn combined_source_and_runtime_vars(&self) -> (String, Vec<(String, String)>) {
-        let layout = self.layout.read();
-        (
-            layout.last_combined_source.clone(),
-            layout.runtime_variables.clone(),
-        )
-    }
-
     pub fn lsp_buffer(&self) -> &Entity<Buffer> {
         &self.lsp_buffer
     }
@@ -350,153 +336,6 @@ fn parse_combined_python(combined: &str) -> HashMap<String, String> {
     }
 
     result
-}
-
-/// Extracts Python functions, classes, imports, and top-level variable definitions across all cells
-/// so cross-cell autocomplete works immediately even before `ty` finishes indexing or if LSP is offline.
-fn extract_cross_cell_python_symbols(
-    combined_source: &str,
-    runtime_variables: &[(String, String)],
-    replace_range: Range<text::Anchor>,
-) -> Vec<Completion> {
-    let mut seen = HashSet::default();
-    let mut symbols: Vec<(String, String)> = Vec::new();
-
-    for (name, type_name) in runtime_variables {
-        if is_valid_py_ident(name) && seen.insert(name.clone()) {
-            symbols.push((name.clone(), type_name.clone()));
-        }
-    }
-
-    for raw_line in combined_source.lines() {
-        let line = raw_line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-
-        if let Some(rest) = line
-            .strip_prefix("def ")
-            .or_else(|| line.strip_prefix("async def "))
-            && let Some(paren_ix) = rest.find('(')
-        {
-            let name = rest[..paren_ix].trim();
-            if is_valid_py_ident(name) && seen.insert(name.to_string()) {
-                let sig = rest.trim_end_matches(':').trim();
-                symbols.push((name.to_string(), format!("def {sig}")));
-            }
-            continue;
-        }
-
-        if let Some(rest) = line.strip_prefix("class ") {
-            let name = rest
-                .split(|c: char| c == '(' || c == ':' || c.is_whitespace())
-                .next()
-                .unwrap_or("");
-            if is_valid_py_ident(name) && seen.insert(name.to_string()) {
-                symbols.push((name.to_string(), format!("class {name}")));
-            }
-            continue;
-        }
-
-        if let Some(rest) = line.strip_prefix("import ") {
-            for part in rest.split(',') {
-                let part = part.trim();
-                let alias = if let Some((_, rhs)) = part.split_once(" as ") {
-                    rhs.trim()
-                } else {
-                    part.split('.').next().unwrap_or("")
-                };
-                if is_valid_py_ident(alias) && seen.insert(alias.to_string()) {
-                    symbols.push((alias.to_string(), format!("module {part}")));
-                }
-            }
-            continue;
-        }
-
-        if let Some(rest) = line.strip_prefix("from ")
-            && let Some((module, imported)) = rest.split_once(" import ")
-        {
-            for part in imported.trim_matches(|c| c == '(' || c == ')').split(',') {
-                let part = part.trim();
-                let name = if let Some((_, rhs)) = part.split_once(" as ") {
-                    rhs.trim()
-                } else {
-                    part
-                };
-                if is_valid_py_ident(name) && seen.insert(name.to_string()) {
-                    symbols.push((name.to_string(), format!("from {}", module.trim())));
-                }
-            }
-            continue;
-        }
-
-        if !raw_line.starts_with(' ') && !raw_line.starts_with('\t') {
-            if let Some(lhs) = line.split_once('=').and_then(|(l, r)| {
-                if r.starts_with('=') || l.ends_with(['!', '<', '>', '+', '-', '*', '/']) {
-                    None
-                } else {
-                    Some(l)
-                }
-            }) {
-                for target in lhs.split(',') {
-                    let clean = target.split(':').next().unwrap_or("").trim();
-                    if is_valid_py_ident(clean)
-                        && !clean.starts_with('_')
-                        && seen.insert(clean.to_string())
-                    {
-                        symbols.push((clean.to_string(), "variable".to_string()));
-                    }
-                }
-            }
-        }
-    }
-
-    symbols
-        .into_iter()
-        .map(|(name, detail)| {
-            let filter_len = name.len();
-            let text = format!("{name}  {detail}");
-            Completion {
-                replace_range: replace_range.clone(),
-                new_text: name,
-                label: CodeLabel::new(text, 0..filter_len, Vec::new()),
-                documentation: None,
-                source: CompletionSource::Custom,
-                icon_path: None,
-                icon_color: None,
-                match_start: None,
-                snippet_deduplication_key: None,
-                insert_text_mode: None,
-                confirm: None,
-                group: None,
-            }
-        })
-        .collect()
-}
-
-fn is_valid_py_ident(text: &str) -> bool {
-    let mut chars = text.chars();
-    let Some(first) = chars.next() else {
-        return false;
-    };
-    (first.is_ascii_alphabetic() || first == '_')
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
-}
-
-fn word_replace_range_at(
-    snapshot: &language::BufferSnapshot,
-    position: text::Anchor,
-) -> Range<text::Anchor> {
-    let point = position.to_point(snapshot);
-    let line_start = Point::new(point.row, 0);
-    let prefix: String = snapshot.text_for_range(line_start..point).collect();
-    let word_bytes = prefix
-        .bytes()
-        .rev()
-        .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
-        .count() as u32;
-    let start_col = point.column.saturating_sub(word_bytes);
-    snapshot.anchor_before(Point::new(point.row, start_col))..snapshot.anchor_after(point)
 }
 
 fn translate_cell_anchor_to_lsp(
@@ -595,8 +434,6 @@ impl CompletionProvider for NotebookCompletionProvider {
         };
 
         let cell_snapshot = cell_buffer.read(cx).snapshot();
-        let fallback_replace_range = word_replace_range_at(&cell_snapshot, buffer_position);
-
         let lsp_buffer = self.session.lsp_buffer().clone();
         let lsp_snapshot = lsp_buffer.read(cx).snapshot();
         let lsp_anchor = translate_cell_anchor_to_lsp(
@@ -607,19 +444,15 @@ impl CompletionProvider for NotebookCompletionProvider {
             true,
         );
 
-        let (combined_source, runtime_vars) = self.session.combined_source_and_runtime_vars();
         let lsp_task = self.session.project().update(cx, |project, cx| {
             project.completions(&lsp_buffer, lsp_anchor, trigger, cx)
         });
 
         cx.background_spawn(async move {
-            let mut responses = lsp_task.await.unwrap_or_default();
-            let mut lsp_labels = HashSet::default();
+            let mut responses = lsp_task.await?;
 
             for response in &mut responses {
                 for completion in &mut response.completions {
-                    lsp_labels.insert(completion.new_text.clone());
-
                     let start = translate_lsp_anchor_to_cell(
                         completion.replace_range.start,
                         &lsp_snapshot,
@@ -666,23 +499,6 @@ impl CompletionProvider for NotebookCompletionProvider {
                         *range = r_start..r_end;
                     }
                 }
-            }
-
-            let cross_cell_completions: Vec<Completion> = extract_cross_cell_python_symbols(
-                &combined_source,
-                &runtime_vars,
-                fallback_replace_range,
-            )
-            .into_iter()
-            .filter(|comp| !lsp_labels.contains(&comp.new_text))
-            .collect();
-
-            if !cross_cell_completions.is_empty() {
-                responses.push(CompletionResponse {
-                    completions: cross_cell_completions,
-                    display_options: CompletionDisplayOptions::default(),
-                    is_incomplete: false,
-                });
             }
 
             Ok(responses)
