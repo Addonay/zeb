@@ -64,3 +64,5 @@ crates/docs_preprocessor/actions.json
 .config
 .ref
 port
+*.tar.gz
+.parity*

@@ -1285,8 +1285,8 @@ impl ProtoClient for Client {
     }
 }
 
-/// prefix for the zed:// url scheme
-pub const ZED_URL_SCHEME: &str = "zed";
+/// prefix for the zeb:// url scheme
+pub const ZED_URL_SCHEME: &str = "zeb";
 
 #[cfg(test)]
 mod tests {

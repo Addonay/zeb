@@ -3697,13 +3697,9 @@ async fn test_markdown_inline_html_highlighting(cx: &mut TestAppContext) {
             },
             Some(tree_sitter_md::INLINE_LANGUAGE.into()),
         )
-        .with_highlights_query(include_str!(
-            "../../grammars/src/markdown-inline/highlights.scm"
-        ))
+        .with_highlights_query(include_str!("grammars/markdown-inline/highlights.scm"))
         .unwrap()
-        .with_injection_query(include_str!(
-            "../../grammars/src/markdown-inline/injections.scm"
-        ))
+        .with_injection_query(include_str!("grammars/markdown-inline/injections.scm"))
         .unwrap(),
     );
     let html_language = Arc::new(
@@ -5148,9 +5144,9 @@ fn c_lang() -> Arc<Language> {
             },
             Some(tree_sitter_c::LANGUAGE.into()),
         )
-        .with_outline_query(include_str!("../../grammars/src/c/outline.scm"))
+        .with_outline_query(include_str!("grammars/c/outline.scm"))
         .unwrap()
-        .with_brackets_query(include_str!("../../grammars/src/c/brackets.scm"))
+        .with_brackets_query(include_str!("grammars/c/brackets.scm"))
         .unwrap(),
     )
 }
@@ -5224,7 +5220,7 @@ fn typescript_lang_with_indents() -> Arc<Language> {
         )
         .with_brackets_query(r#"("{" @open "}" @close) ("(" @open ")" @close)"#)
         .unwrap()
-        .with_indents_query(include_str!("../../grammars/src/typescript/indents.scm"))
+        .with_indents_query(include_str!("grammars/typescript/indents.scm"))
         .unwrap(),
     )
 }
@@ -5240,7 +5236,7 @@ fn tsx_lang_with_indents() -> Arc<Language> {
         )
         .with_brackets_query(r#"("{" @open "}" @close) ("(" @open ")" @close)"#)
         .unwrap()
-        .with_indents_query(include_str!("../../grammars/src/tsx/indents.scm"))
+        .with_indents_query(include_str!("grammars/tsx/indents.scm"))
         .unwrap(),
     )
 }

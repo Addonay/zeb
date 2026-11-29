@@ -1,171 +1,91 @@
 #!/usr/bin/env sh
 set -eu
 
-# Downloads a tarball from https://zed.dev/releases and unpacks it
-# into ~/.local/. If you'd prefer to do this manually, instructions are at
-# https://zed.dev/docs/linux.
+if [ "$(uname -s)" != Linux ] || [ "$#" -gt 1 ]; then
+    echo "Usage on Linux: $0 [build-output-directory]" >&2
+    exit 1
+fi
 
-main() {
-    platform="$(uname -s)"
-    arch="$(uname -m)"
-    channel="${ZED_CHANNEL:-stable}"
-    ZED_VERSION="${ZED_VERSION:-latest}"
-    # Use TMPDIR if available (for environments with non-standard temp directories)
-    if [ -n "${TMPDIR:-}" ] && [ -d "${TMPDIR}" ]; then
-        temp="$(mktemp -d "$TMPDIR/zed-XXXXXX")"
-    else
-        temp="$(mktemp -d "/tmp/zed-XXXXXX")"
-    fi
+repo_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+build_dir=${1:-"${CARGO_TARGET_DIR:-"$repo_dir/target"}/release-fast"}
+channel=${ZEB_CHANNEL:-$(cat "$repo_dir/crates/zed/RELEASE_CHANNEL")}
+app_id=io.github.Addonay.Zeb
+case "$channel" in
+    stable) ;;
+    dev) app_id=$app_id-Dev ;;
+    nightly) app_id=$app_id-Nightly ;;
+    preview) app_id=$app_id-Preview ;;
+    *) echo "Unknown Zeb build channel: $channel" >&2; exit 1 ;;
+esac
 
-    if [ "$platform" = "Darwin" ]; then
-        platform="macos"
-    elif [ "$platform" = "Linux" ]; then
-        platform="linux"
-    else
-        echo "Unsupported platform $platform"
-        exit 1
-    fi
+if [ ! -x "$build_dir/zeb" ] || [ ! -x "$build_dir/zeb-cli" ]; then
+    echo "Expected zeb and zeb-cli in $build_dir." >&2
+    echo "Build them with: cargo build --profile release-fast -p zed -p cli" >&2
+    exit 1
+fi
 
-    case "$platform-$arch" in
-        macos-arm64* | linux-arm64* | linux-aarch64)
-            arch="aarch64"
-            ;;
-        macos-x86* | linux-x86*)
-            arch="x86_64"
-            ;;
-        *)
-            echo "Unsupported platform or architecture"
-            exit 1
-            ;;
-    esac
+if command -v llvm-strip >/dev/null 2>&1; then
+    strip_tool=llvm-strip
+else
+    strip_tool=strip
+fi
 
-    if command -v curl >/dev/null 2>&1; then
-        curl () {
-            command curl -fL "$@"
-        }
-    elif command -v wget >/dev/null 2>&1; then
-        curl () {
-            wget -O- "$@"
-        }
-    else
-        echo "Could not find 'curl' or 'wget' in your path"
-        exit 1
-    fi
+app_dir=$HOME/.local/zeb.app
+bin_dir=$HOME/.local/bin
+desktop_dir=${XDG_DATA_HOME:-"$HOME/.local/share"}/applications
 
-    "$platform" "$@"
+mkdir -p "$bin_dir" "$desktop_dir"
+staging_dir=$(mktemp -d "$HOME/.local/.zeb-install.XXXXXX")
+trap 'rm -rf -- "$staging_dir"' EXIT
+trap 'exit 1' HUP INT TERM
 
-    if [ "$(command -v zed)" = "$HOME/.local/bin/zed" ]; then
-        echo "Zed has been installed. Run with 'zed'"
-    else
-        echo "To run Zed from your terminal, you must add ~/.local/bin to your PATH"
-        echo "Run:"
+mkdir -p "$staging_dir/app/bin" "$staging_dir/app/libexec" "$staging_dir/app/share"
+install -m 755 "$build_dir/zeb" "$staging_dir/app/libexec/zeb-editor"
+install -m 755 "$build_dir/zeb-cli" "$staging_dir/app/bin/zeb"
+"$strip_tool" --strip-unneeded "$staging_dir/app/libexec/zeb-editor" "$staging_dir/app/bin/zeb"
+icon=$repo_dir/crates/zed/resources/app-icon.png
+if [ "$channel" != stable ]; then
+    icon=$repo_dir/crates/zed/resources/app-icon-$channel.png
+fi
+install -m 644 "$icon" "$staging_dir/app/share/zeb.png"
 
-        case "$SHELL" in
-            *zsh)
-                echo "   echo 'export PATH=\$HOME/.local/bin:\$PATH' >> ~/.zshrc"
-                echo "   source ~/.zshrc"
-                ;;
-            *fish)
-                echo "   fish_add_path -U $HOME/.local/bin"
-                ;;
-            *)
-                echo "   echo 'export PATH=\$HOME/.local/bin:\$PATH' >> ~/.bashrc"
-                echo "   source ~/.bashrc"
-                ;;
-        esac
-
-        echo "To run Zed now, '~/.local/bin/zed'"
-    fi
+desktop_path_from_stdin() {
+    sed 's/\\/\\\\/g'
 }
 
-linux() {
-    if [ -n "${ZED_BUNDLE_PATH:-}" ]; then
-        cp "$ZED_BUNDLE_PATH" "$temp/zed-linux-$arch.tar.gz"
-    else
-        echo "Downloading Zed version: $ZED_VERSION"
-        curl "https://cloud.zed.dev/releases/$channel/$ZED_VERSION/download?asset=zed&arch=$arch&os=linux&source=install.sh" > "$temp/zed-linux-$arch.tar.gz"
+ZEB_DESKTOP_EXEC=$(printf '%s' "$app_dir/bin/zeb" | sed 's/[%"\`$\\]/\\&/g; s/\\%/%%/g' | desktop_path_from_stdin)
+ZEB_DESKTOP_ICON=$(printf '%s' "$app_dir/share/zeb.png" | desktop_path_from_stdin)
+export ZEB_DESKTOP_EXEC ZEB_DESKTOP_ICON
+awk -v app_id="$app_id" '
+    { gsub(/\$APP_NAME/, "Zeb"); gsub(/\$DO_STARTUP_NOTIFY/, "true"); gsub(/\$APP_ARGS/, "%U") }
+    /^TryExec=/ { $0 = "StartupWMClass=" app_id }
+    /^Exec=/ {
+        sub(/^Exec=\$APP_CLI/, "")
+        $0 = "Exec=\"" ENVIRON["ZEB_DESKTOP_EXEC"] "\"" $0
+    }
+    /^Icon=/ { $0 = "Icon=" ENVIRON["ZEB_DESKTOP_ICON"] }
+    { print }
+' "$repo_dir/crates/zed/resources/zed.desktop.in" > "$staging_dir/$app_id.desktop"
+
+if [ -e "$app_dir" ]; then
+    mv -T -- "$app_dir" "$staging_dir/previous"
+fi
+if ! mv -T -- "$staging_dir/app" "$app_dir"; then
+    if [ -e "$staging_dir/previous" ]; then
+        mv -T -- "$staging_dir/previous" "$app_dir"
     fi
+    exit 1
+fi
 
-    suffix=""
-    if [ "$channel" != "stable" ]; then
-        suffix="-$channel"
+ln -sfnT -- "$app_dir/bin/zeb" "$bin_dir/zeb"
+install -m 644 "$staging_dir/$app_id.desktop" "$desktop_dir/$app_id.desktop"
+for id in io.github.Addonay.Zeb io.github.Addonay.Zeb-Dev io.github.Addonay.Zeb-Nightly io.github.Addonay.Zeb-Preview; do
+    if [ "$id" != "$app_id" ]; then
+        rm -f -- "$desktop_dir/$id.desktop"
     fi
+done
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database "$desktop_dir"
+fi
 
-    appid=""
-    case "$channel" in
-      stable)
-        appid="dev.zed.Zed"
-        ;;
-      nightly)
-        appid="dev.zed.Zed-Nightly"
-        ;;
-      preview)
-        appid="dev.zed.Zed-Preview"
-        ;;
-      dev)
-        appid="dev.zed.Zed-Dev"
-        ;;
-      *)
-        echo "Unknown release channel: ${channel}. Using stable app ID."
-        appid="dev.zed.Zed"
-        ;;
-    esac
-
-    # Unpack
-    rm -rf "$HOME/.local/zed$suffix.app"
-    mkdir -p "$HOME/.local/zed$suffix.app"
-    tar -xzf "$temp/zed-linux-$arch.tar.gz" -C "$HOME/.local/"
-
-    zed_editor="$HOME/.local/zed$suffix.app/libexec/zed-editor"
-    if [ -f "$zed_editor" ] && command -v ldd >/dev/null 2>&1; then
-        missing="$(ldd "$zed_editor" 2>/dev/null | sed -n 's/^[[:space:]]*\(.*\) => not found$/\1/p')"
-        if [ -n "$missing" ]; then
-            echo "Warning: your system is missing libraries that Zed needs:"
-            echo "$missing" | sed 's/^/    /'
-            echo "Install them with your package manager, or Zed will fail to start."
-        fi
-    fi
-
-    # Setup ~/.local directories
-    mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
-
-    # Link the binary
-    if [ -f "$HOME/.local/zed$suffix.app/bin/zed" ]; then
-        ln -sf "$HOME/.local/zed$suffix.app/bin/zed" "$HOME/.local/bin/zed"
-    else
-        # support for versions before 0.139.x.
-        ln -sf "$HOME/.local/zed$suffix.app/bin/cli" "$HOME/.local/bin/zed"
-    fi
-
-    # Copy .desktop file
-    desktop_file_path="$HOME/.local/share/applications/${appid}.desktop"
-    src_dir="$HOME/.local/zed$suffix.app/share/applications"
-    if [ -f "$src_dir/${appid}.desktop" ]; then
-        cp "$src_dir/${appid}.desktop" "${desktop_file_path}"
-    else
-        # Fallback for older tarballs
-        cp "$src_dir/zed$suffix.desktop" "${desktop_file_path}"
-    fi
-    sed -i "s|Icon=zed|Icon=$HOME/.local/zed$suffix.app/share/icons/hicolor/512x512/apps/zed.png|g" "${desktop_file_path}"
-    sed -i "s|Exec=zed|Exec=$HOME/.local/zed$suffix.app/bin/zed|g" "${desktop_file_path}"
-}
-
-macos() {
-    echo "Downloading Zed version: $ZED_VERSION"
-    curl "https://cloud.zed.dev/releases/$channel/$ZED_VERSION/download?asset=zed&os=macos&arch=$arch&source=install.sh" > "$temp/Zed-$arch.dmg"
-    hdiutil attach -quiet "$temp/Zed-$arch.dmg" -mountpoint "$temp/mount"
-    app="$(cd "$temp/mount/"; echo *.app)"
-    echo "Installing $app"
-    if [ -d "/Applications/$app" ]; then
-        echo "Removing existing $app"
-        rm -rf "/Applications/$app"
-    fi
-    ditto "$temp/mount/$app" "/Applications/$app"
-    hdiutil detach -quiet "$temp/mount"
-
-    mkdir -p "$HOME/.local/bin"
-    # Link the binary
-    ln -sf "/Applications/$app/Contents/MacOS/cli" "$HOME/.local/bin/zed"
-}
-
-main "$@"
+echo "Installed Zeb. Run $bin_dir/zeb"

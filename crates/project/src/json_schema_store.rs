@@ -12,7 +12,7 @@ use crate::{LspStore, lsp_store::LocalLspAdapterDelegate};
 use settings::{LSP_SETTINGS_SCHEMA_URL_PREFIX, Settings as _, SettingsLocation};
 use util::schemars::{AllowTrailingCommas, DefaultDenyUnknownFields};
 
-const SCHEMA_URI_PREFIX: &str = "zed://schemas/";
+const SCHEMA_URI_PREFIX: &str = "zeb://schemas/";
 
 const TSCONFIG_SCHEMA: &str = include_str!("json_schema_store/schemas/tsconfig.json");
 const PACKAGE_JSON_SCHEMA: &str = include_str!("json_schema_store/schemas/package.json");

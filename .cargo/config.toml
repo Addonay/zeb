@@ -15,4 +15,5 @@ rustflags = [
 ]
 
 [env]
+ZED_UPDATE_EXPLANATION = "Build and install a new version from the Zeb checkout to update."
 MACOSX_DEPLOYMENT_TARGET = "12.0"

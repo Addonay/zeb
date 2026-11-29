@@ -54,7 +54,7 @@ pub(crate) const SCROLL_LINES: f32 = 3.0;
 pub(crate) const DOUBLE_CLICK_INTERVAL: Duration = Duration::from_millis(400);
 #[cfg(any(feature = "wayland", feature = "x11"))]
 pub(crate) const DOUBLE_CLICK_DISTANCE: Pixels = px(5.0);
-pub(crate) const KEYRING_LABEL: &str = "zed-github-account";
+pub(crate) const KEYRING_LABEL: &str = "zeb-github-account";
 
 #[cfg(any(feature = "wayland", feature = "x11"))]
 const FILE_PICKER_PORTAL_MISSING: &str =
@@ -1093,7 +1093,7 @@ impl Platform for LinuxPlatform {
             keyring
                 .create_item(
                     KEYRING_LABEL,
-                    &vec![("url", &url), ("username", &username)],
+                    &[("application", "zeb"), ("url", &url), ("username", &username)],
                     password,
                     true,
                 )
@@ -1108,7 +1108,9 @@ impl Platform for LinuxPlatform {
             let keyring = oo7::Keyring::new().await?;
             keyring.unlock().await?;
 
-            let items = keyring.search_items(&vec![("url", &url)]).await?;
+            let items = keyring
+                .search_items(&[("application", "zeb"), ("url", &url)])
+                .await?;
 
             for item in items.into_iter() {
                 if item.label().await.is_ok_and(|label| label == KEYRING_LABEL) {
@@ -1136,7 +1138,9 @@ impl Platform for LinuxPlatform {
             let keyring = oo7::Keyring::new().await?;
             keyring.unlock().await?;
 
-            let items = keyring.search_items(&vec![("url", &url)]).await?;
+            let items = keyring
+                .search_items(&[("application", "zeb"), ("url", &url)])
+                .await?;
 
             for item in items.into_iter() {
                 if item.label().await.is_ok_and(|label| label == KEYRING_LABEL) {

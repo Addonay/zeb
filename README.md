@@ -1,7 +1,18 @@
 > [!IMPORTANT]
 > Remove this line to confirm you've reviewed this PR before submitting.
 
-# Zed
+# Zeb
+
+Zeb is a fork of Zed. On Linux, build and install it from this checkout:
+
+```sh
+cargo build --profile release-fast -p zed -p cli
+./script/install.sh target/release-fast
+```
+
+The installer copies and strips the build outputs, adds an application launcher,
+and installs the `zeb` command in `~/.local/bin`. Zeb reads user settings from
+`~/.config/zeb` by default. Project settings still use `.zed/settings.json`.
 
 [![Zed](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/zed-industries/zed/main/assets/badge/v0.json)](https://zed.dev)
 [![CI](https://github.com/zed-industries/zed/actions/workflows/run_tests.yml/badge.svg)](https://github.com/zed-industries/zed/actions/workflows/run_tests.yml)

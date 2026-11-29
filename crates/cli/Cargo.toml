@@ -13,7 +13,7 @@ path = "src/cli.rs"
 doctest = false
 
 [[bin]]
-name = "cli"
+name = "zeb-cli"
 path = "src/main.rs"
 required-features = ["cli"]
 
