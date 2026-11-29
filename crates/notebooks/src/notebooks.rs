@@ -3112,7 +3112,6 @@ impl NotebookView {
             let code_row_bounds = Rc::clone(&self.code_row_bounds);
             let scroll_handle = self.scroll_handle.clone();
             return v_flex()
-                .id(("nb-cell-row", index))
                 .on_children_prepainted(move |children, window, _| {
                     if let Some(bounds) = children.first().copied() {
                         code_row_bounds.borrow_mut().insert(index, bounds);
@@ -3128,6 +3127,7 @@ impl NotebookView {
                         }
                     }
                 })
+                .id(("nb-cell-row", index))
                 .w_full()
                 .min_w_0()
                 .when(is_being_dragged, |this| this.opacity(0.22))
