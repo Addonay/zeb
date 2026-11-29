@@ -2030,7 +2030,7 @@ impl NotebookView {
                     )
                     .child(div().w(px(1.0)).h(px(16.0)).mx_1().bg(border))
                     .child(
-                        ui::Button::new("nb-run-all", "Run all")
+                        ui::Button::new("nb-run-all", "Run All Cells")
                             .start_icon(Icon::new(IconName::PlayFilled).size(IconSize::Small))
                             .style(ButtonStyle::Subtle)
                             .label_size(LabelSize::Small)

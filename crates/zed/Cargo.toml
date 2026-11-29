@@ -2,7 +2,7 @@
 description = "A fast code editor."
 edition.workspace = true
 name = "zed"
-version = "1.32.0"
+version = "1.32.1"
 publish.workspace = true
 license = "GPL-3.0-or-later"
 default-run = "zeb"
