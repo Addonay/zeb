@@ -546,9 +546,12 @@ impl LanguageServer {
             .stderr(Stdio::piped())
             .kill_on_drop(true);
 
-        let mut server = command
-            .spawn()
-            .with_context(|| format!("failed to spawn command {command:?}",))?;
+        let mut server = command.spawn().with_context(|| {
+            format!(
+                "failed to spawn language server executable {:?} in {working_dir:?}",
+                binary.path
+            )
+        })?;
 
         let stdin = server.stdin.take().unwrap();
         let stdout = server.stdout.take().unwrap();

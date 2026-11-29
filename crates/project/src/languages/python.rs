@@ -358,6 +358,31 @@ impl TyLspAdapter {
         let asset_stem = format!("ty-{arch}-{os}");
         Ok((asset_stem, asset_name))
     }
+
+    fn server_binary(installation_dir: &Path) -> Result<LanguageServerBinary> {
+        let path = match Self::GITHUB_ASSET_KIND {
+            AssetKind::TarGz | AssetKind::TarBz2 | AssetKind::Gz => {
+                installation_dir.join(Self::build_asset_name()?.0).join("ty")
+            }
+            AssetKind::Zip => installation_dir.join("ty.exe"),
+        };
+        Ok(LanguageServerBinary {
+            path,
+            env: None,
+            arguments: vec!["server".into()],
+        })
+    }
+
+    async fn check_binary(path: &Path, delegate: &dyn LspAdapterDelegate) -> Result<()> {
+        delegate
+            .try_exec(LanguageServerBinary {
+                path: path.to_path_buf(),
+                arguments: vec!["--version".into()],
+                env: None,
+            })
+            .await
+            .with_context(|| format!("checking ty executable at {path:?}"))
+    }
 }
 
 #[async_trait(?Send)]
@@ -509,53 +534,33 @@ impl LspInstaller for TyLspAdapter {
             } = latest_version;
             let destination_path = container_dir.join(format!("ty-{name}"));
 
-            async_fs::create_dir_all(&destination_path).await?;
-
-            let server_path = match Self::GITHUB_ASSET_KIND {
-                AssetKind::TarGz | AssetKind::TarBz2 | AssetKind::Gz => destination_path
-                    .join(Self::build_asset_name()?.0)
-                    .join("ty"),
-                AssetKind::Zip => destination_path.clone().join("ty.exe"),
-            };
-
-            let binary = LanguageServerBinary {
-                path: server_path.clone(),
-                env: None,
-                arguments: vec!["server".into()],
-            };
-
-            let metadata_path = destination_path.with_extension("metadata");
-            let metadata = GithubBinaryMetadata::read_from_file(&metadata_path)
-                .await
-                .ok();
-            if let Some(metadata) = metadata {
-                let validity_check = async || {
-                    delegate
-                        .try_exec(LanguageServerBinary {
-                            path: server_path.clone(),
-                            arguments: vec!["--version".into()],
-                            env: None,
-                        })
+            async_fs::create_dir_all(&container_dir).await?;
+            let binary = Self::server_binary(&destination_path)?;
+            let metadata_path = container_dir.join(format!("ty-{name}.metadata"));
+            let metadata = match GithubBinaryMetadata::read_from_file(&metadata_path).await {
+                Ok(metadata) => Some(metadata),
+                Err(_) => {
+                    // The legacy filename could be shared by multiple versions.
+                    let legacy_path = destination_path.with_extension("metadata");
+                    GithubBinaryMetadata::read_from_file(&legacy_path)
                         .await
-                        .inspect_err(|err| {
-                            log::warn!(
-                                "Unable to run {server_path:?} asset, redownloading: {err:#}",
-                            )
+                        .ok()
+                        .filter(|metadata| {
+                            expected_digest.is_some() && metadata.digest == expected_digest
                         })
+                }
+            };
+            if let Some(metadata) = metadata {
+                let digest_matches = match (&metadata.digest, &expected_digest) {
+                    (Some(actual), Some(expected)) => actual == expected,
+                    _ => true,
                 };
-                if let (Some(actual_digest), Some(expected_digest)) =
-                    (&metadata.digest, &expected_digest)
+                if digest_matches
+                    && Self::check_binary(&binary.path, delegate.as_ref())
+                        .await
+                        .log_err()
+                        .is_some()
                 {
-                    if actual_digest == expected_digest {
-                        if validity_check().await.is_ok() {
-                            return Ok(binary);
-                        }
-                    } else {
-                        log::info!(
-                            "SHA-256 mismatch for {destination_path:?} asset, downloading new asset. Expected: {expected_digest}, Got: {actual_digest}"
-                        );
-                    }
-                } else if validity_check().await.is_ok() {
                     return Ok(binary);
                 }
             }
@@ -569,8 +574,8 @@ impl LspInstaller for TyLspAdapter {
                 Self::GITHUB_ASSET_KIND,
             )
             .await?;
-            make_file_executable(&server_path).await?;
-            remove_matching(&container_dir, |path| path != destination_path).await;
+            make_file_executable(&binary.path).await?;
+            Self::check_binary(&binary.path, delegate.as_ref()).await?;
             GithubBinaryMetadata::write_to_file(
                 &GithubBinaryMetadata {
                     metadata_version: 1,
@@ -580,46 +585,42 @@ impl LspInstaller for TyLspAdapter {
             )
             .await?;
 
-            Ok(LanguageServerBinary {
-                path: server_path,
-                env: None,
-                arguments: vec!["server".into()],
-            })
+            // Another worktree may still be launching the previously cached binary.
+            Ok(binary)
         }
     }
 
     async fn cached_server_binary(
         &self,
         container_dir: PathBuf,
-        _: &dyn LspAdapterDelegate,
+        delegate: &dyn LspAdapterDelegate,
     ) -> Option<LanguageServerBinary> {
-        maybe!(async {
-            let mut last = None;
-            let mut entries = self.fs.read_dir(&container_dir).await?;
-            while let Some(entry) = entries.next().await {
-                let path = entry?;
-                if path.extension().is_some_and(|ext| ext == "metadata") {
-                    continue;
-                }
-                last = Some(path);
-            }
-
-            let path = last.context("no cached binary")?;
-            let path = match TyLspAdapter::GITHUB_ASSET_KIND {
-                AssetKind::TarGz | AssetKind::TarBz2 | AssetKind::Gz => {
-                    path.join(Self::build_asset_name()?.0).join("ty")
-                }
-                AssetKind::Zip => path.join("ty.exe"),
+        let mut entries = self.fs.read_dir(&container_dir).await.log_err()?;
+        let mut candidates = Vec::new();
+        while let Some(entry) = entries.next().await {
+            let Some(path) = entry.log_err() else {
+                continue;
             };
+            if let Some(version) = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .and_then(|name| name.strip_prefix("ty-"))
+                .and_then(|version| Version::parse(version).ok())
+            {
+                candidates.push((version, path));
+            }
+        }
+        candidates.sort_unstable_by(|left, right| right.0.cmp(&left.0));
 
-            anyhow::Ok(LanguageServerBinary {
-                path,
-                env: None,
-                arguments: vec!["server".into()],
-            })
-        })
-        .await
-        .log_err()
+        for (_, installation_dir) in candidates {
+            let binary = Self::server_binary(&installation_dir).log_err()?;
+            if self.fs.is_file(&binary.path).await
+                && Self::check_binary(&binary.path, delegate).await.log_err().is_some()
+            {
+                return Some(binary);
+            }
+        }
+        None
     }
 }
 

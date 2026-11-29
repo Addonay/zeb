@@ -52,7 +52,9 @@ use workspace::item::{
 use workspace::multi_buffer::MultiBuffer;
 use workspace::{ItemSettings, OpenOptions, Pane, Workspace, WorkspaceSettings};
 
-const CELL_LEFT_GUTTER_WIDTH: f32 = 54.0;
+const CELL_LEFT_GUTTER_WIDTH: f32 = 96.0;
+const CELL_RUN_BUTTON_SIZE: f32 = 30.0;
+const CELL_GUTTER_PADDING: f32 = 6.0;
 
 fn teal_ring_color() -> Hsla {
     hsla(174.0 / 360.0, 0.72, 0.45, 1.0)
@@ -411,6 +413,17 @@ struct NotebookCellState {
     _editor_sub: Subscription,
 }
 
+impl NotebookCellState {
+    fn has_code(&self, cx: &App) -> bool {
+        self.cell_type == CellType::Code
+            && self
+                .buffer
+                .read(cx)
+                .chars()
+                .any(|character| !character.is_whitespace())
+    }
+}
+
 struct TocHeading {
     cell_index: usize,
     level: usize,
@@ -433,7 +446,7 @@ pub struct NotebookView {
     zoom_scroll_handle: ScrollHandle,
     runtime_menu_handle: PopoverMenuHandle<ContextMenu>,
     cell_row_bounds: Rc<RefCell<HashMap<usize, Bounds<Pixels>>>>,
-    last_sticky_offsets: Rc<RefCell<HashMap<usize, Pixels>>>,
+    code_row_bounds: Rc<RefCell<HashMap<usize, Bounds<Pixels>>>>,
     pending_scroll_anchor: Rc<Cell<Option<(usize, Pixels)>>>,
     dragging_cell_index: Rc<Cell<Option<usize>>>,
     cells: Vec<NotebookCellState>,
@@ -483,7 +496,7 @@ impl NotebookView {
         let zoom_scroll_handle = ScrollHandle::new();
         let runtime_menu_handle = PopoverMenuHandle::default();
         let cell_row_bounds = Rc::new(RefCell::new(HashMap::new()));
-        let last_sticky_offsets = Rc::new(RefCell::new(HashMap::new()));
+        let code_row_bounds = Rc::new(RefCell::new(HashMap::new()));
         let pending_scroll_anchor = Rc::new(Cell::new(None));
         let dragging_cell_index = Rc::new(Cell::new(None));
 
@@ -538,7 +551,7 @@ impl NotebookView {
             zoom_scroll_handle,
             runtime_menu_handle,
             cell_row_bounds,
-            last_sticky_offsets,
+            code_row_bounds,
             pending_scroll_anchor,
             dragging_cell_index,
             cells: Vec::new(),
@@ -576,11 +589,6 @@ impl NotebookView {
             let state = view.build_cell_state(cell, false, window, cx);
             view.cells.push(state);
         }
-        if view.cells.is_empty() {
-            let state = view.build_cell_state(NotebookCell::new_code(""), false, window, cx);
-            view.cells.push(state);
-        }
-
         view._language_load_task = view.spawn_load_languages(cx);
         view._runtime_discovery_task = view.spawn_auto_runtime_detection(cx);
         view
@@ -649,9 +657,13 @@ impl NotebookView {
         }
     }
 
-    fn sync_lsp_cells(&self, cx: &mut Context<Self>) {
+    fn sync_lsp_cells(&mut self, cx: &mut Context<Self>) {
         if let Some(session) = &self.lsp_session {
             session.update_cell_list(self.code_cell_buffers(), cx);
+        } else if let Some(language) = self.python_language.clone()
+            && self.cells.iter().any(|cell| cell.has_code(cx))
+        {
+            self.init_lsp_session(language, cx);
         }
     }
 
@@ -763,8 +775,11 @@ impl NotebookView {
                 this.refresh_markdown_preview_by_id(&cell_id, cx);
             } else if let Some(session) = &this.lsp_session {
                 session.sync_now(cx);
+            } else {
+                this.sync_lsp_cells(cx);
             }
             this.mark_dirty(cx);
+            cx.notify();
         });
 
         NotebookCellState {
@@ -815,9 +830,6 @@ impl NotebookView {
                 .update(cx, |this, cx| {
                     this.python_language = py_lang.clone();
                     this.markdown_language = md_lang.clone();
-                    if let Some(lang) = &py_lang {
-                        this.init_lsp_session(lang.clone(), cx);
-                    }
                     for cell in &this.cells {
                         match cell.cell_type {
                             CellType::Code => {
@@ -837,6 +849,7 @@ impl NotebookView {
                             CellType::Raw => {}
                         }
                     }
+                    this.sync_lsp_cells(cx);
                     cx.notify();
                 })
                 .is_err()
@@ -1077,17 +1090,19 @@ impl NotebookView {
         if self.active_exec.is_some() || self.kernel_status != KernelStatus::Idle {
             return;
         }
-        let Some(next_cell_id) = self.run_queue.pop_front() else {
-            return;
+        let (next_cell_id, cell_ix) = loop {
+            let Some(next_cell_id) = self.run_queue.pop_front() else {
+                return;
+            };
+            let Some(cell_ix) = self.cells.iter().position(|cell| cell.id == next_cell_id) else {
+                continue;
+            };
+            let cell = &mut self.cells[cell_ix];
+            cell.queued = false;
+            if cell.has_code(cx) {
+                break (next_cell_id, cell_ix);
+            }
         };
-        let Some(cell_ix) = self.cells.iter().position(|c| c.id == next_cell_id) else {
-            self.dispatch_next_queued_cell(cx);
-            return;
-        };
-        if self.cells[cell_ix].cell_type != CellType::Code {
-            self.dispatch_next_queued_cell(cx);
-            return;
-        }
 
         let code = self.cells[cell_ix].editor.read(cx).text(cx);
         let Some(kernel) = self.kernel.clone() else {
@@ -1099,7 +1114,6 @@ impl NotebookView {
 
         self.capture_scroll_anchor_if_cell_above_viewport(cell_ix);
         let cell = &mut self.cells[cell_ix];
-        cell.queued = false;
         cell.running = true;
         cell.started_at = Some(Instant::now());
         cell.outputs.clear();
@@ -1134,7 +1148,7 @@ impl NotebookView {
             self.finish_editing_markdown(cell_ix, cx);
             return;
         }
-        if cell.cell_type != CellType::Code {
+        if !cell.has_code(cx) {
             return;
         }
 
@@ -1158,15 +1172,22 @@ impl NotebookView {
 
     fn run_range_of_cells(&mut self, range: std::ops::Range<usize>, cx: &mut Context<Self>) {
         self.run_queue.clear();
+        for cell in &mut self.cells {
+            cell.queued = false;
+        }
         let end = range.end.min(self.cells.len());
         for ix in range.start..end {
             if self.cells[ix].cell_type == CellType::Markdown && self.cells[ix].editing_markdown {
                 self.finish_editing_markdown(ix, cx);
-            } else if self.cells[ix].cell_type == CellType::Code {
+            } else if self.cells[ix].has_code(cx) {
                 let id = self.cells[ix].id.clone();
                 self.cells[ix].queued = true;
                 self.run_queue.push_back(id);
             }
+        }
+        if self.run_queue.is_empty() {
+            cx.notify();
+            return;
         }
         if self.kernel.is_none()
             && let Some(runtime) = self
@@ -1306,7 +1327,7 @@ impl NotebookView {
     }
 
     fn delete_cell(&mut self, index: usize, cx: &mut Context<Self>) {
-        if self.cells.len() <= 1 || index >= self.cells.len() {
+        if index >= self.cells.len() {
             return;
         }
         let removed = self.cells.remove(index);
@@ -1315,7 +1336,7 @@ impl NotebookView {
             self.zoomed_output_cell_id = None;
         }
         if self.selected_cell >= self.cells.len() {
-            self.selected_cell = self.cells.len() - 1;
+            self.selected_cell = self.cells.len().saturating_sub(1);
         }
         self.sync_lsp_cells(cx);
         self.mark_dirty(cx);
@@ -1742,51 +1763,16 @@ impl NotebookView {
         }
     }
 
-    fn sticky_offset_for_cell(&self, cell_index: usize, cx: &App) -> Pixels {
-        let viewport_bounds = self.scroll_handle.bounds();
-        if viewport_bounds.size.height <= px(0.0) {
+    fn sticky_run_offset(
+        code_bounds: Bounds<Pixels>,
+        viewport: Bounds<Pixels>,
+        controls_height: Pixels,
+    ) -> Pixels {
+        if viewport.size.height <= px(0.0) {
             return px(0.0);
         }
-        let bounds_map = self.cell_row_bounds.borrow();
-        let Some(row_bounds) = bounds_map.get(&cell_index) else {
-            return px(0.0);
-        };
-        let viewport_top = viewport_bounds.origin.y + px(8.0);
-        let row_top = row_bounds.origin.y;
-        let row_height = row_bounds.size.height;
-        // Estimate the code block height so the sticky play button stops cleanly above `[n]`
-        // at the bottom of the code block rather than drifting down into cell outputs.
-        let code_height = if let Some(cell) = self.cells.get(cell_index)
-            && !cell.outputs.is_empty()
-            && !cell.outputs_collapsed
-        {
-            let lines = (cell.buffer.read(cx).max_point().row + 1) as f32;
-            px(lines * 22.0 + 36.0).min(row_height)
-        } else {
-            row_height
-        };
-        let gutter_clearance = px(64.0);
-        if row_top < viewport_top && code_height > gutter_clearance {
-            let max_sticky = (code_height - gutter_clearance).max(px(0.0));
-            (viewport_top - row_top).clamp(px(0.0), max_sticky)
-        } else {
-            px(0.0)
-        }
-    }
-
-    fn sticky_offsets_changed(&self, cx: &App) -> bool {
-        let last = self.last_sticky_offsets.borrow();
-        for (ix, cell) in self.cells.iter().enumerate() {
-            if cell.cell_type != CellType::Code {
-                continue;
-            }
-            let current = self.sticky_offset_for_cell(ix, cx);
-            let prev = last.get(&ix).copied().unwrap_or(px(0.0));
-            if (current - prev).abs() >= px(1.0) {
-                return true;
-            }
-        }
-        false
+        let max_offset = (code_bounds.size.height - controls_height).max(px(0.0));
+        (viewport.origin.y + px(8.0) - code_bounds.origin.y).clamp(px(0.0), max_offset)
     }
 
     fn handle_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -2339,6 +2325,7 @@ impl NotebookView {
     fn render_focused_cell_actions(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
         let cell = &self.cells[index];
         let is_code = cell.cell_type == CellType::Code;
+        let show_run_actions = !is_code || cell.has_code(cx);
         let has_outputs = !cell.outputs.is_empty();
         let cell_count = self.cells.len();
         let view_weak = cx.weak_entity();
@@ -2484,10 +2471,12 @@ impl NotebookView {
                                 }
                             });
                     }
-                    if cell_count > 1 {
+                    {
                         let v = view_weak.clone();
                         menu = menu.separator().entry("Delete Cell", None, move |_, cx| {
-                            if v.update(cx, |this, cx| this.delete_cell(index, cx)).is_err() {
+                            if v.update(cx, |this, cx| this.delete_cell(index, cx))
+                                .is_err()
+                            {
                                 log::debug!("notebooks: view dropped");
                             }
                         });
@@ -2507,54 +2496,45 @@ impl NotebookView {
             .bg(pill_bg)
             .border_1()
             .border_color(border)
-            .child(
-                ui::ButtonLike::new(("nb-act-run-above", index))
-                    .style(ButtonStyle::Subtle)
-                    .tooltip(Tooltip::text("Execute cell and above"))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.run_range_of_cells(0..index + 1, cx);
-                    }))
-                    .child(
-                        div()
-                            .p_0p5()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(
+            .when(show_run_actions, |this| {
+                this.child(
+                    ui::ButtonLike::new(("nb-act-run-above", index))
+                        .style(ButtonStyle::Subtle)
+                        .tooltip(Tooltip::text("Execute cell and above"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.run_range_of_cells(0..index + 1, cx);
+                        }))
+                        .child(
+                            div().p_0p5().flex().items_center().justify_center().child(
                                 svg()
                                     .path("icons/nb_run_above.svg")
                                     .size(px(15.0))
                                     .text_color(icon_color),
                             ),
-                    ),
-            )
-            .child(
-                ui::ButtonLike::new(("nb-act-run-below", index))
-                    .style(ButtonStyle::Subtle)
-                    .tooltip(Tooltip::text("Execute cell and below"))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let len = this.cells.len();
-                        this.run_range_of_cells(index..len, cx);
-                    }))
-                    .child(
-                        div()
-                            .p_0p5()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(
+                        ),
+                )
+                .child(
+                    ui::ButtonLike::new(("nb-act-run-below", index))
+                        .style(ButtonStyle::Subtle)
+                        .tooltip(Tooltip::text("Execute cell and below"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let len = this.cells.len();
+                            this.run_range_of_cells(index..len, cx);
+                        }))
+                        .child(
+                            div().p_0p5().flex().items_center().justify_center().child(
                                 svg()
                                     .path("icons/nb_run_below.svg")
                                     .size(px(15.0))
                                     .text_color(icon_color),
                             ),
-                    ),
-            )
+                        ),
+                )
+            })
             .child(
                 IconButton::new(("nb-act-del", index), IconName::Trash)
                     .icon_size(IconSize::Small)
                     .shape(IconButtonShape::Square)
-                    .disabled(cell_count <= 1)
                     .tooltip(Tooltip::text("Delete cell"))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.delete_cell(index, cx);
@@ -2735,8 +2715,24 @@ impl NotebookView {
         let view_weak_for_drag = cx.entity().downgrade();
 
         if is_code {
-            let sticky_top = self.sticky_offset_for_cell(index, cx);
+            let single_line = cell.buffer.read(cx).max_point().row == 0;
+            let brackets_height = gutter_font_size + px(4.0);
+            let stacked_controls_height = px(CELL_RUN_BUTTON_SIZE + CELL_GUTTER_PADDING * 3.0)
+                + brackets_height;
+            let sticky_top = self
+                .code_row_bounds
+                .borrow()
+                .get(&index)
+                .filter(|_| !single_line)
+                .map_or(px(0.0), |bounds| {
+                    Self::sticky_run_offset(
+                        *bounds,
+                        self.scroll_handle.bounds(),
+                        stacked_controls_height,
+                    )
+                });
             let is_running = cell.running;
+            let has_code = cell.has_code(cx);
             let is_queued = cell.queued;
             let has_outputs = !cell.outputs.is_empty();
             let outputs_collapsed = cell.outputs_collapsed;
@@ -2769,66 +2765,64 @@ impl NotebookView {
                 None
             };
 
-            let play_button: AnyElement = if is_running {
-                div()
-                    .id(("nb-stop-btn", index))
-                    .size(px(30.0))
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .cursor_pointer()
-                    .tooltip(Tooltip::text("Stop execution"))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.selected_cell = index;
-                        this.interrupt_kernel(cx);
-                    }))
-                    .child(running_cell_indicator(
-                        cell.started_at.unwrap_or_else(Instant::now),
-                        text_color.opacity(if is_focused { 1.0 } else { 0.5 }),
-                    ))
-                    .into_any_element()
-            } else {
-                div()
-                    .id(("nb-play-btn", index))
-                    .size(px(30.0))
-                    .flex_shrink_0()
-                    .rounded_full()
-                    .border_1()
-                    .border_color(if cell.last_ok == Some(false) {
-                        err_color
-                    } else if is_focused {
-                        teal
-                    } else {
-                        border_idle
-                    })
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .cursor_pointer()
-                    .tooltip(Tooltip::text("Run cell (Ctrl+Enter)"))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.selected_cell = index;
-                        this.enqueue_cell_run(index, cx);
-                    }))
-                    .child(
-                        Icon::new(IconName::PlayFilled)
-                            .size(IconSize::Small)
-                            .color(if cell.last_ok == Some(false) {
+            let play_button = if is_running {
+                Some(
+                    div()
+                        .id(("nb-stop-btn", index))
+                        .size(px(CELL_RUN_BUTTON_SIZE))
+                        .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .cursor_pointer()
+                        .tooltip(Tooltip::text("Stop execution"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.selected_cell = index;
+                            this.interrupt_kernel(cx);
+                        }))
+                        .child(running_cell_indicator(
+                            cell.started_at.unwrap_or_else(Instant::now),
+                            text_color.opacity(if is_focused { 1.0 } else { 0.5 }),
+                        ))
+                        .into_any_element(),
+                )
+            } else if has_code {
+                Some(
+                    div()
+                        .id(("nb-play-btn", index))
+                        .size(px(CELL_RUN_BUTTON_SIZE))
+                        .flex_shrink_0()
+                        .rounded_full()
+                        .border_1()
+                        .border_color(if cell.last_ok == Some(false) {
+                            err_color
+                        } else if is_focused {
+                            teal
+                        } else {
+                            border_idle
+                        })
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .cursor_pointer()
+                        .tooltip(Tooltip::text("Run cell (Ctrl+Enter)"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.selected_cell = index;
+                            this.enqueue_cell_run(index, cx);
+                        }))
+                        .child(Icon::new(IconName::PlayFilled).size(IconSize::Small).color(
+                            if cell.last_ok == Some(false) {
                                 Color::Error
                             } else {
                                 Color::Default
-                            }),
-                    )
-                    .into_any_element()
+                            },
+                        ))
+                        .into_any_element(),
+                )
+            } else {
+                None
             };
 
-            // Compact VS Code-style left gutter: sticky Play button at top, [n] brackets at the
-            // bottom of the left panel aligned with the bottom of the code cell. Entire left
-            // region (both beside code and beside output) is a continuous hold-and-drag handle.
-            self.last_sticky_offsets
-                .borrow_mut()
-                .insert(index, sticky_top);
             let drag_payload = DraggedNotebookCell {
                 index,
                 is_code: true,
@@ -2840,11 +2834,61 @@ impl NotebookView {
             let dragging_tracker_for_output = Rc::clone(&dragging_tracker);
             let view_weak_for_output_drag = view_weak_for_drag.clone();
 
+            let brackets = div()
+                .min_w_0()
+                .truncate()
+                .font(font.clone())
+                .text_size(gutter_font_size)
+                .line_height(brackets_height)
+                .text_color(if cell.last_ok == Some(false) {
+                    err_color
+                } else {
+                    muted_color
+                })
+                .child(exec_brackets);
+            let gutter_controls = if single_line {
+                h_flex()
+                    .absolute()
+                    .top(px(CELL_GUTTER_PADDING))
+                    .left_1()
+                    .right_2()
+                    .h(px(CELL_RUN_BUTTON_SIZE))
+                    .justify_end()
+                    .gap_1()
+                    .children(play_button)
+                    .child(brackets)
+                    .into_any_element()
+            } else {
+                div()
+                    .absolute()
+                    .inset_0()
+                    .child(
+                        div()
+                            .absolute()
+                            .top(sticky_top + px(CELL_GUTTER_PADDING))
+                            .right_2()
+                            .children(play_button),
+                    )
+                    .child(
+                        brackets
+                            .absolute()
+                            .bottom(px(CELL_GUTTER_PADDING))
+                            .left_1()
+                            .right_2()
+                            .text_right(),
+                    )
+                    .into_any_element()
+            };
+
             let outside_left_column = div()
                 .id(("nb-drag-left", index))
                 .relative()
                 .w(px(CELL_LEFT_GUTTER_WIDTH))
-                .min_h(px(64.0))
+                .min_h(if single_line {
+                    px(CELL_RUN_BUTTON_SIZE + 2.0 * CELL_GUTTER_PADDING)
+                } else {
+                    stacked_controls_height
+                })
                 .flex_shrink_0()
                 .self_stretch()
                 .rounded_l_md()
@@ -2866,28 +2910,7 @@ impl NotebookView {
                         width: drag.width,
                     })
                 })
-                .child(
-                    div()
-                        .absolute()
-                        .top(sticky_top + px(6.0))
-                        .right(px(10.0))
-                        .child(play_button),
-                )
-                .child(
-                    div()
-                        .absolute()
-                        .bottom(px(6.0))
-                        .right(px(10.0))
-                        .font(font.clone())
-                        .text_size(gutter_font_size)
-                        .whitespace_nowrap()
-                        .text_color(if cell.last_ok == Some(false) {
-                            err_color
-                        } else {
-                            muted_color
-                        })
-                        .child(exec_brackets),
-                );
+                .child(gutter_controls);
 
             let has_time_overlay = time_under_brackets.is_some();
             let code_card = div()
@@ -3086,8 +3109,25 @@ impl NotebookView {
                     .child(div().flex_1().min_w_0().child(output_el))
             });
 
+            let code_row_bounds = Rc::clone(&self.code_row_bounds);
+            let scroll_handle = self.scroll_handle.clone();
             return v_flex()
                 .id(("nb-cell-row", index))
+                .on_children_prepainted(move |children, window, _| {
+                    if let Some(bounds) = children.first().copied() {
+                        code_row_bounds.borrow_mut().insert(index, bounds);
+                        if !single_line
+                            && (Self::sticky_run_offset(
+                                bounds,
+                                scroll_handle.bounds(),
+                                stacked_controls_height,
+                            ) - sticky_top)
+                                .abs() >= px(0.5)
+                        {
+                            window.request_animation_frame();
+                        }
+                    }
+                })
                 .w_full()
                 .min_w_0()
                 .when(is_being_dragged, |this| this.opacity(0.22))
@@ -3672,11 +3712,6 @@ impl Render for NotebookView {
                         .overflow_y_scroll()
                         .overflow_x_hidden()
                         .track_scroll(&self.scroll_handle)
-                        .on_scroll(cx.listener(|this, _, _, cx| {
-                            if this.sticky_offsets_changed(cx) {
-                                cx.notify();
-                            }
-                        }))
                         .child(notebook_column),
                 )
                 .children(self.render_variables_sidebar(cx))

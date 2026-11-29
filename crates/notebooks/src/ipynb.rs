@@ -244,7 +244,7 @@ impl NotebookFile {
         );
 
         Self {
-            cells: vec![NotebookCell::new_code("")],
+            cells: Vec::new(),
             metadata,
             nbformat: 4,
             nbformat_minor: 5,
@@ -265,9 +265,6 @@ impl NotebookFile {
             if cell.cell_type == CellType::Code && cell.outputs.is_none() {
                 cell.outputs = Some(Vec::new());
             }
-        }
-        if notebook.cells.is_empty() {
-            notebook.cells.push(NotebookCell::new_code(""));
         }
         Ok(notebook)
     }
@@ -315,6 +312,17 @@ impl NotebookFile {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_notebook_roundtrips_without_cells() -> Result<()> {
+        let notebook = NotebookFile::empty_python();
+        assert!(notebook.cells.is_empty());
+        assert_eq!(notebook.kernelspec_name(), Some("python3"));
+        let empty_file = tempfile::NamedTempFile::new()?;
+        notebook.save_atomic(empty_file.path())?;
+        assert_eq!(NotebookFile::load_from_path(empty_file.path())?, notebook);
+        Ok(())
+    }
 
     #[test]
     fn test_ipynb_roundtrip_and_outputs() -> Result<()> {
