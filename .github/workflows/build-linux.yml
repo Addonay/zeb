@@ -1,0 +1,62 @@
+name: Build Zeb for Linux
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zeb-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: clang
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential clang cmake libasound2-dev libfontconfig-dev \
+            libgit2-dev libglib2.0-dev libssl-dev libsqlite3-dev libva-dev \
+            libvulkan1 libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev \
+            libzstd-dev lld llvm pkg-config
+          rustup show
+          df -h .
+
+      - name: Build stripped executables
+        run: |
+          cargo --config 'target.x86_64-unknown-linux-gnu.rustflags=["-C","link-arg=-fuse-ld=lld"]' \
+            build --locked --profile release-fast -p zed -p cli
+
+      - name: Test installer and package build outputs
+        shell: bash
+        run: |
+          build_dir="$PWD/target/release-fast"
+          expected_commit=$(git rev-parse HEAD)
+          install_home=$(mktemp -d)
+          HOME="$install_home" XDG_DATA_HOME="$install_home/.local/share" ./script/install.sh "$build_dir"
+          "$install_home/.local/bin/zeb" --version | grep -F "$expected_commit"
+          "$install_home/.local/zeb.app/libexec/zeb-editor" --help > /dev/null
+          tar -czf zeb-linux-x86_64.tar.gz -C "$build_dir" zeb zeb-cli
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: zeb-linux-x86_64
+          path: zeb-linux-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 7
