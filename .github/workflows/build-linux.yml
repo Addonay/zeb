@@ -19,7 +19,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
+      CARGO_BUILD_JOBS: "2"
       CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_RELEASE_FAST_OPT_LEVEL: "2"
       CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: clang
 
     steps:
@@ -36,6 +38,7 @@ jobs:
             libvulkan1 libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev \
             libzstd-dev lld llvm pkg-config
           rustup show
+          free -h
           df -h .
 
       - name: Build stripped executables
