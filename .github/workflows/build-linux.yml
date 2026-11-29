@@ -43,6 +43,7 @@ jobs:
 
       - name: Build stripped executables
         run: |
+          export RELEASE_VERSION=$(sed -n 's/^version = "\([^"]*\)"$/\1/p' crates/zed/Cargo.toml)
           cargo --config 'target.x86_64-unknown-linux-gnu.rustflags=["-C","link-arg=-fuse-ld=lld"]' \
             build --locked --profile release-fast -p zed -p cli
 
@@ -52,10 +53,13 @@ jobs:
           build_dir="$PWD/target/release-fast"
           expected_commit=$(git rev-parse HEAD)
           install_home=$(mktemp -d)
-          HOME="$install_home" XDG_DATA_HOME="$install_home/.local/share" ./script/install.sh "$build_dir"
+          ./script/package-linux.sh "$build_dir" zeb-linux-x86_64.tar.gz
+          package_dir=$(mktemp -d)
+          tar -xzf zeb-linux-x86_64.tar.gz -C "$package_dir"
+          HOME="$install_home" XDG_DATA_HOME="$install_home/.local/share" "$package_dir/script/install.sh" "$package_dir/build"
+          test "$(cat "$install_home/.local/zeb.app/share/zeb-version")" = "$(cat "$package_dir/VERSION")"
           "$install_home/.local/bin/zeb" --version | grep -F "$expected_commit"
           "$install_home/.local/zeb.app/libexec/zeb-editor" --help > /dev/null
-          tar -czf zeb-linux-x86_64.tar.gz -C "$build_dir" zeb zeb-cli
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

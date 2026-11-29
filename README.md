@@ -3,7 +3,12 @@
 
 # Zeb
 
-Zeb is a fork of Zed. On Linux, build and install it from this checkout:
+Zeb is a fork of Zed. On x86-64 Linux, download the archive from
+[GitHub Releases](https://github.com/Addonay/zeb/releases/latest), extract
+it, and run `./script/install.sh build` from the extracted directory.
+Zeb will offer newer releases through **Check for Updates**.
+
+To build and install from this checkout:
 
 ```sh
 cargo build --profile release-fast -p zed -p cli

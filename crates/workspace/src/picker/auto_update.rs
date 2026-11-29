@@ -32,6 +32,9 @@ use std::{
 use util::command::new_command;
 use crate::Workspace;
 
+#[cfg(target_os = "linux")]
+mod zeb_update;
+
 const SHOULD_SHOW_UPDATE_NOTIFICATION_KEY: &str = "auto-updater-should-show-updated-notification";
 
 #[derive(Debug)]
@@ -281,11 +284,7 @@ pub fn init(client: Arc<Client>, cx: &mut App) {
         let poll_for_updates = ReleaseChannel::try_global(cx)
             .map(|channel| channel.poll_for_updates())
             .unwrap_or(false);
-
-        if option_env!("ZED_UPDATE_EXPLANATION").is_none()
-            && env::var("ZED_UPDATE_EXPLANATION").is_err()
-            && poll_for_updates
-        {
+        if zeb_updates_enabled() || (poll_for_updates && update_explanation().is_none()) {
             let mut update_subscription = AutoUpdateSetting::get_global(cx)
                 .0
                 .then(|| updater.start_polling(cx));
@@ -308,9 +307,9 @@ pub fn init(client: Arc<Client>, cx: &mut App) {
 }
 
 pub fn check(_: &Check, window: &mut Window, cx: &mut App) {
-    if let Some(message) = option_env!("ZED_UPDATE_EXPLANATION")
-        .map(ToOwned::to_owned)
-        .or_else(|| env::var("ZED_UPDATE_EXPLANATION").ok())
+    let zeb_updates = zeb_updates_enabled();
+    if !zeb_updates
+        && let Some(message) = update_explanation()
     {
         drop(window.prompt(
             gpui::PromptLevel::Info,
@@ -322,9 +321,10 @@ pub fn check(_: &Check, window: &mut Window, cx: &mut App) {
         return;
     }
 
-    if !ReleaseChannel::try_global(cx)
-        .map(|channel| channel.poll_for_updates())
-        .unwrap_or(false)
+    if !zeb_updates
+        && !ReleaseChannel::try_global(cx)
+            .map(|channel| channel.poll_for_updates())
+            .unwrap_or(false)
     {
         return;
     }
@@ -342,7 +342,23 @@ pub fn check(_: &Check, window: &mut Window, cx: &mut App) {
     }
 }
 
+fn update_explanation() -> Option<String> {
+    option_env!("ZED_UPDATE_EXPLANATION")
+        .map(ToOwned::to_owned)
+        .or_else(|| env::var("ZED_UPDATE_EXPLANATION").ok())
+}
+
+fn zeb_updates_enabled() -> bool {
+    #[cfg(target_os = "linux")]
+    return zeb_update::installed_executable().is_some();
+    #[cfg(not(target_os = "linux"))]
+    return false;
+}
+
 pub fn release_notes_url(cx: &mut App) -> Option<String> {
+    if zeb_updates_enabled() {
+        return Some("https://github.com/Addonay/zeb/releases".to_string());
+    }
     let release_channel = ReleaseChannel::try_global(cx)?;
     let url = match release_channel {
         ReleaseChannel::Stable | ReleaseChannel::Preview => {
@@ -708,6 +724,11 @@ impl AutoUpdater {
     }
 
     async fn update(this: Entity<Self>, cx: &mut AsyncApp) -> Result<()> {
+        #[cfg(target_os = "linux")]
+        if let Some(executable) = zeb_update::installed_executable() {
+            return zeb_update::check(&this, executable, cx).await;
+        }
+
         let (client, installed_version, previous_status, release_channel) =
             this.read_with(cx, |this, cx| {
                 (

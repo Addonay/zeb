@@ -35,6 +35,15 @@ bin_dir=$HOME/.local/bin
 desktop_dir=${XDG_DATA_HOME:-"$HOME/.local/share"}/applications
 
 mkdir -p "$bin_dir" "$desktop_dir"
+exec 9>"$HOME/.local/.zeb-install.lock"
+flock 9
+if [ -n "${ZEB_UPDATE_FROM:-}" ]; then
+    if [ ! -f "$app_dir/share/zeb-version" ] ||
+        [ "$(cat "$app_dir/share/zeb-version")" != "$ZEB_UPDATE_FROM" ]; then
+        echo "Zeb changed since this update was offered. Restart and check again." >&2
+        exit 1
+    fi
+fi
 staging_dir=$(mktemp -d "$HOME/.local/.zeb-install.XXXXXX")
 trap 'rm -rf -- "$staging_dir"' EXIT
 trap 'exit 1' HUP INT TERM
@@ -48,6 +57,9 @@ if [ "$channel" != stable ]; then
     icon=$repo_dir/crates/zed/resources/app-icon-$channel.png
 fi
 install -m 644 "$icon" "$staging_dir/app/share/zeb.png"
+if [ -f "$repo_dir/VERSION" ]; then
+    install -m 644 "$repo_dir/VERSION" "$staging_dir/app/share/zeb-version"
+fi
 
 desktop_path_from_stdin() {
     sed 's/\\/\\\\/g'

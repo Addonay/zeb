@@ -7,6 +7,9 @@ if [ "$(uname -s)" != Linux ]; then
 fi
 
 desktop_dir=${XDG_DATA_HOME:-"$HOME/.local/share"}/applications
+mkdir -p "$HOME/.local"
+exec 9>"$HOME/.local/.zeb-install.lock"
+flock 9
 rm -rf -- "$HOME/.local/zeb.app"
 rm -f -- "$HOME/.local/bin/zeb"
 for id in io.github.Addonay.Zeb io.github.Addonay.Zeb-Dev io.github.Addonay.Zeb-Nightly io.github.Addonay.Zeb-Preview; do
