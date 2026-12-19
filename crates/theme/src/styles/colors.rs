@@ -1,7 +1,7 @@
 #![allow(missing_docs)]
 
 use gpui::{App, Hsla, SharedString, WindowBackgroundAppearance};
-use gpui::refineable::Refineable;
+use refineable::Refineable;
 use std::sync::Arc;
 use strum::{AsRefStr, EnumIter, IntoEnumIterator};
 

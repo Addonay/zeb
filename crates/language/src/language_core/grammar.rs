@@ -4,7 +4,7 @@ use crate::language_core::{
 };
 use anyhow::{Context as _, Result};
 use collections::HashMap;
-use gpui::gpui_shared_string::SharedString;
+use gpui::SharedString;
 use parking_lot::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use tree_sitter::Query;

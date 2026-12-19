@@ -4,13 +4,10 @@ version = "0.1.0"
 edition.workspace = true
 publish = false
 license = "Apache-2.0"
-description = "Procedural macros for Zed and GPUI"
+description = "Procedural macros for Zed"
 
 [lints]
 workspace = true
-
-[features]
-inspector = []
 
 [lib]
 path = "src/zed_macros.rs"
@@ -24,3 +21,7 @@ proc-macro2.workspace = true
 quote.workspace = true
 sqlformat.workspace = true
 syn = { workspace = true, default-features = true, features = ["derive", "full", "extra-traits", "clone-impls", "parsing", "printing", "visit-mut"] }
+
+[dev-dependencies]
+gpui.workspace = true
+gpui_macros.workspace = true

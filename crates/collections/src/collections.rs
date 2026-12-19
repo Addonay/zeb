@@ -1,14 +1,12 @@
-pub mod gpui_util;
-pub mod sum_tree;
+pub use gpui_util;
+pub use sum_tree;
 pub mod zlog;
 pub mod ztracing;
 pub type HashMap<K, V> = FxHashMap<K, V>;
 pub type HashSet<T> = FxHashSet<T>;
 pub type IndexMap<K, V> = indexmap::IndexMap<K, V, rustc_hash::FxBuildHasher>;
 pub type IndexSet<T> = indexmap::IndexSet<T, rustc_hash::FxBuildHasher>;
-pub type TypeIdHashMap<V> =
-    std::collections::HashMap<std::any::TypeId, V, crate::gpui_util::TypeIdHashBuilder>;
-pub type TypeIdHashSet = std::collections::HashSet<std::any::TypeId, crate::gpui_util::TypeIdHashBuilder>;
+pub use gpui_util::collections::{TypeIdHashMap, TypeIdHashSet};
 
 pub use indexmap::Equivalent;
 pub use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet, FxHasher};

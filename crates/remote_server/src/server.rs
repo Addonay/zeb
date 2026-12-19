@@ -18,7 +18,7 @@ use futures::{
 };
 use git::GitHostingProviderRegistry;
 use gpui::{App, AppContext as _, Context, Entity, UpdateGlobal as _};
-use gpui::gpui_tokio::Tokio;
+use gpui_tokio::Tokio;
 use http_client::{Url, read_proxy_from_env};
 use language::LanguageRegistry;
 use util::net::async_net::{UnixListener, UnixStream};
@@ -644,7 +644,7 @@ pub fn execute_run(
     init_paths()?;
 
     let startup_time = Instant::now();
-    let app = gpui::gpui_platform::headless();
+    let app = gpui_platform::headless();
     let pid = std::process::id();
     let log_rx = init_logging_server(&log_file)?;
     log::info!(
@@ -693,7 +693,7 @@ pub fn execute_run(
             app_commit_sha,
         );
         paths::release_channel::init(app_version, cx);
-        gpui::gpui_tokio::init(cx);
+        gpui_tokio::init(cx);
 
         HeadlessProject::init(cx);
 

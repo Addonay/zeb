@@ -841,7 +841,7 @@ fn open_settings_editor_with(
                 display_id,
                 ..Default::default()
             },
-            |window, cx| {
+            move |window, cx| {
                 let settings_window =
                     cx.new(|cx| SettingsWindow::new(workspace_handle, window, cx));
                 settings_window.update(cx, |settings_window, cx| {
@@ -851,7 +851,7 @@ fn open_settings_editor_with(
                 settings_window
             },
         )
-        .log_err();
+        .detach_and_log_err(cx);
     });
 }
 

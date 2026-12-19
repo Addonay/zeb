@@ -1389,7 +1389,7 @@ fn open_about_window(cx: &mut App) {
             about_window
         },
     )
-    .log_err();
+    .detach_and_log_err(cx);
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -5994,7 +5994,7 @@ mod tests {
             state.build_window_options = build_window_options;
             app_state.languages.add(markdown_lang());
 
-            gpui::gpui_tokio::init(cx);
+            gpui_tokio::init(cx);
             AppState::set_global(app_state.clone(), cx);
             theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
             workspace::picker::notifications::init(app_state.client.clone(), app_state.user_store.clone(), cx);

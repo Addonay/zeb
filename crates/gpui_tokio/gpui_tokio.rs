@@ -1,7 +1,7 @@
 use std::future::Future;
 
-use crate::{App, AppContext, Global, ReadGlobal, Task};
-use collections::gpui_util::defer;
+use gpui::{App, AppContext, Global, ReadGlobal, Task};
+use gpui_util::defer;
 
 pub use tokio::task::JoinError;
 

@@ -53,7 +53,7 @@ use gpui::{
     WindowHandle,
 };
 
-use gpui::gpui_tokio::Tokio;
+use gpui_tokio::Tokio;
 use language::LanguageRegistry;
 use workspace::project_panel::ProjectPanel;
 use project::remote::RemoteConnectionOptions;
@@ -101,7 +101,7 @@ use crate::zed::{OpenRequestKind, eager_load_active_theme_and_icon_theme};
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn build_application() -> Application {
-    let platform = gpui::gpui_platform::current_platform(false);
+    let platform = gpui_platform::current_platform(false);
     if std::env::var("ZED_EXPERIMENTAL_A11Y").as_deref() == Ok("1") {
         Application::with_platform(platform)
     } else {
@@ -140,29 +140,34 @@ fn files_not_created_on_launch(errors: HashMap<io::ErrorKind, Vec<&Path>>) {
     build_application()
         .with_quit_mode(QuitMode::Explicit)
         .run(move |cx| {
-            if let Ok(window) = cx.open_window(gpui::WindowOptions::default(), |_, cx| {
-                cx.new(|_| gpui::Empty)
-            }) {
-                window
-                    .update(cx, |_, window, cx| {
-                        let response = window.prompt(
-                            gpui::PromptLevel::Critical,
-                            message,
-                            Some(&error_details),
-                            &["Exit"],
+            cx.spawn(async move |cx| {
+                let window = match cx
+                    .open_window(gpui::WindowOptions::default(), |_, cx| cx.new(|_| gpui::Empty))
+                    .await
+                {
+                    Ok(window) => window,
+                    Err(error) => {
+                        fail_to_open_window_async(
+                            error.context(format!("{message}: {error_details}")),
                             cx,
                         );
-
-                        cx.spawn_in(window, async move |_, cx| {
-                            response.await?;
-                            cx.update(|_, cx| cx.quit())
-                        })
-                        .detach_and_log_err(cx);
-                    })
-                    .log_err();
-            } else {
-                fail_to_open_window(anyhow::anyhow!("{message}: {error_details}"), cx)
-            }
+                        return Ok(());
+                    }
+                };
+                let response = window.update(cx, |_, window, cx| {
+                    window.prompt(
+                        gpui::PromptLevel::Critical,
+                        message,
+                        Some(&error_details),
+                        &["Exit"],
+                        cx,
+                    )
+                })?;
+                response.await?;
+                cx.update(|cx| cx.quit());
+                anyhow::Ok(())
+            })
+            .detach_and_log_err(cx);
         })
 }
 
@@ -420,7 +425,7 @@ fn main() {
         language::zed_actions::init();
 
         paths::release_channel::init(app_version, cx);
-        gpui::gpui_tokio::init(cx);
+        gpui_tokio::init(cx);
         if let Some(app_commit_sha) = app_commit_sha {
             AppCommitSha::set_global(app_commit_sha, cx);
         }

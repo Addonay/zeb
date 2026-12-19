@@ -6,7 +6,7 @@
 
 use std::{path::Path, sync::Arc};
 
-use gpui::gpui_shared_string::SharedString;
+use gpui::SharedString;
 use util::path::rel_path::RelPath;
 
 use crate::language_core::{LanguageName, ManifestName};

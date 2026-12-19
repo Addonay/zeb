@@ -11000,8 +11000,8 @@ mod tests {
                 "zed": {
                     ".git": {},
                     "crates": {
-                        "gpui": {
-                            "gpui.rs": "fn main() {}"
+                        "ui": {
+                            "ui.rs": "fn main() {}"
                         },
                         "util": {
                             "util.rs": "fn do_it() {}"
@@ -11015,12 +11015,12 @@ mod tests {
         fs.set_status_for_repo(
             Path::new(path!("/root/zed/.git")),
             &[
-                ("crates/gpui/gpui.rs", StatusCode::Modified.worktree()),
+                ("crates/ui/ui.rs", StatusCode::Modified.worktree()),
                 ("crates/util/util.rs", StatusCode::Modified.worktree()),
             ],
         );
         let project =
-            Project::test(fs.clone(), [path!("/root/zed/crates/gpui").as_ref()], cx).await;
+            Project::test(fs.clone(), [path!("/root/zed/crates/ui").as_ref()], cx).await;
         let window_handle =
             cx.add_window(|window, cx| MultiWorkspace::test_new(project.clone(), window, cx));
         let workspace = window_handle
@@ -11059,7 +11059,7 @@ mod tests {
                     header: Section::Tracked
                 }),
                 GitListEntry::Status(GitStatusEntry {
-                    repo_path: repo_path("crates/gpui/gpui.rs"),
+                    repo_path: repo_path("crates/ui/ui.rs"),
                     status: StatusCode::Modified.worktree(),
                     staging: StageStatus::Unstaged,
                     diff_stat: Some(DiffStat {
@@ -11092,7 +11092,7 @@ mod tests {
                     header: Section::Tracked
                 }),
                 GitListEntry::Status(GitStatusEntry {
-                    repo_path: repo_path("crates/gpui/gpui.rs"),
+                    repo_path: repo_path("crates/ui/ui.rs"),
                     status: StatusCode::Modified.worktree(),
                     staging: StageStatus::Unstaged,
                     diff_stat: Some(DiffStat {

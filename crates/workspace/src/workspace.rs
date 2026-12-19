@@ -2413,7 +2413,8 @@ impl Workspace {
                             });
                             cx.new(|cx| MultiWorkspace::new(workspace, window, cx))
                         }
-                    })?;
+                    })
+                    .await?;
                     let workspace =
                         window.update(cx, |multi_workspace: &mut MultiWorkspace, _, _cx| {
                             multi_workspace.workspace().clone()
@@ -11410,7 +11411,8 @@ pub fn open_workspace_by_id(
                     });
                     cx.new(|cx| MultiWorkspace::new(workspace, window, cx))
                 }
-            })?;
+            })
+            .await?;
 
             let workspace = window.update(cx, |multi_workspace: &mut MultiWorkspace, _, _cx| {
                 multi_workspace.workspace().clone()
@@ -11977,16 +11979,18 @@ pub fn join_in_room_project(
                 .await?;
 
             let window_bounds_override = window_bounds_env_override();
+            let app_state = app_state.clone();
             cx.update(|cx| {
                 let mut options = (app_state.build_window_options)(None, cx);
                 options.window_bounds = window_bounds_override.map(WindowBounds::Windowed);
-                cx.open_window(options, |window, cx| {
+                cx.open_window(options, move |window, cx| {
                     let workspace = cx.new(|cx| {
-                        Workspace::new(Default::default(), project, app_state.clone(), window, cx)
+                        Workspace::new(Default::default(), project, app_state, window, cx)
                     });
                     cx.new(|cx| MultiWorkspace::new(workspace, window, cx))
                 })
-            })?
+            })
+            .await?
         };
 
         multi_workspace_window.update(cx, |multi_workspace, window, cx| {

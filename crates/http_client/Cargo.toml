@@ -16,24 +16,18 @@ doctest = false
 
 
 [features]
-test-support = []
+test-support = ["gpui_http_client/test-support"]
 
 [dependencies]
+gpui_http_client.workspace = true
 anyhow.workspace = true
 bytes.workspace = true
 collections.workspace = true
 futures.workspace = true
-http.workspace = true
-http-body.workspace = true
 log = { workspace = true, features = ["serde"] }
-parking_lot.workspace = true
 regex.workspace = true
 reqwest.workspace = true
 rustls.workspace = true
 rustls-platform-verifier.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-serde_urlencoded.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread"] }
-url.workspace = true
 webpki-roots.workspace = true

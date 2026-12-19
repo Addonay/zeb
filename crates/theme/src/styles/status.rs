@@ -1,7 +1,7 @@
 #![allow(missing_docs)]
 
 use gpui::Hsla;
-use gpui::refineable::Refineable;
+use refineable::Refineable;
 
 use crate::{blue, grass, neutral, red, yellow};
 

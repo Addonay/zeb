@@ -1288,7 +1288,7 @@ fn init_test(cx: &mut TestAppContext) {
         paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
         crate::extension::init(cx);
         theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
-        gpui::gpui_tokio::init(cx);
+        gpui_tokio::init(cx);
     });
 }
 

@@ -23,7 +23,7 @@ use futures::{
 };
 use gpui::{
     BackgroundExecutor, DismissEvent, Task, TaskExt, TestAppContext, UpdateGlobal,
-    VisualTestContext, WindowBounds, WindowOptions, div,
+    VisualTestContext, div,
 };
 use indoc::{formatdoc, indoc};
 use language::{
@@ -1066,7 +1066,7 @@ fn test_extend_selection_from_empty_line_selection(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn test_clone(cx: &mut TestAppContext) {
+async fn test_clone(cx: &mut TestAppContext) {
     init_test(cx, |_| {});
 
     let (text, selection_ranges) = marked_text_ranges(
@@ -1104,14 +1104,15 @@ fn test_clone(cx: &mut TestAppContext) {
         );
     });
 
-    let cloned_editor = editor
-        .update(cx, |editor, _, cx| {
-            cx.open_window(Default::default(), |window, cx| {
-                cx.new(|cx| editor.clone(window, cx))
+    let original = editor.root(cx).expect("original editor");
+    let cloned_editor = cx
+        .update(|cx| {
+            cx.open_window(Default::default(), move |window, cx| {
+                original.update(cx, |editor, cx| cx.new(|cx| editor.clone(window, cx)))
             })
         })
-        .unwrap()
-        .unwrap();
+        .await
+        .expect("open cloned editor");
 
     let snapshot = editor
         .update(cx, |e, window, cx| e.snapshot(window, cx))
@@ -27874,18 +27875,8 @@ async fn test_following(cx: &mut TestAppContext) {
         cx.new(|cx| MultiBuffer::singleton(buffer, cx))
     });
     let leader = cx.add_window(|window, cx| build_editor(buffer.clone(), window, cx));
-    let follower = cx.update(|cx| {
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::from_corners(
-                    gpui::Point::new(px(0.), px(0.)),
-                    gpui::Point::new(px(10.), px(80.)),
-                ))),
-                ..Default::default()
-            },
-            |window, cx| cx.new(|cx| build_editor(buffer.clone(), window, cx)),
-        )
-        .unwrap()
+    let follower = cx.open_window(gpui::size(px(10.), px(80.)), |window, cx| {
+        build_editor(buffer.clone(), window, cx)
     });
 
     let is_still_following = Rc::new(RefCell::new(true));

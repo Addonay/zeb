@@ -2056,7 +2056,7 @@ mod resolve_worktree_tests {
             (
                 "/storage/clones/olivetti/zed.git",
                 false,
-                "/storage/worktrees/olivetti/zed/crates/gpui",
+                "/storage/worktrees/olivetti/zed/crates/ui",
                 "olivetti",
             ),
             (

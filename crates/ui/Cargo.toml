@@ -25,6 +25,7 @@ chrono.workspace = true
 collections.workspace = true
 documented.workspace = true
 gpui.workspace = true
+gpui_macros.workspace = true
 zed_macros.workspace = true
 icons.workspace = true
 inventory.workspace = true

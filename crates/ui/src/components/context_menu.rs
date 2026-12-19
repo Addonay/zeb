@@ -3496,7 +3496,7 @@ mod tests {
         cx.run_until_parked();
     }
 
-    fn assert_focus_selection(cx: &mut TestAppContext, persistent: bool, a11y_enabled: bool) {
+    async fn assert_focus_selection(cx: &mut TestAppContext, persistent: bool, a11y_enabled: bool) {
         if !a11y_enabled {
             cx.disable_accessibility();
         }
@@ -3508,7 +3508,7 @@ mod tests {
 
         let window = cx
             .update(|cx| {
-                cx.open_window(Default::default(), |window, cx| {
+                cx.open_window(Default::default(), move |window, cx| {
                     let build_menu =
                         |menu: ContextMenu, _: &mut Window, _: &mut Context<ContextMenu>| {
                             menu.header("Options")
@@ -3526,6 +3526,7 @@ mod tests {
                     }
                 })
             })
+            .await
             .expect("open menu window");
         let menu = window.root(cx).expect("menu root");
         let mut cx = VisualTestContext::from_window(window.into(), cx);
@@ -3592,23 +3593,23 @@ mod tests {
     }
 
     #[gpui::test]
-    fn focus_selection_with_accessibility(cx: &mut TestAppContext) {
-        assert_focus_selection(cx, false, true);
+    async fn focus_selection_with_accessibility(cx: &mut TestAppContext) {
+        assert_focus_selection(cx, false, true).await;
     }
 
     #[gpui::test]
-    fn focus_selection_without_accessibility(cx: &mut TestAppContext) {
-        assert_focus_selection(cx, false, false);
+    async fn focus_selection_without_accessibility(cx: &mut TestAppContext) {
+        assert_focus_selection(cx, false, false).await;
     }
 
     #[gpui::test]
-    fn persistent_focus_selection_with_accessibility(cx: &mut TestAppContext) {
-        assert_focus_selection(cx, true, true);
+    async fn persistent_focus_selection_with_accessibility(cx: &mut TestAppContext) {
+        assert_focus_selection(cx, true, true).await;
     }
 
     #[gpui::test]
-    fn persistent_focus_selection_without_accessibility(cx: &mut TestAppContext) {
-        assert_focus_selection(cx, true, false);
+    async fn persistent_focus_selection_without_accessibility(cx: &mut TestAppContext) {
+        assert_focus_selection(cx, true, false).await;
     }
 
     #[gpui::test]

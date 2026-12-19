@@ -27,6 +27,8 @@ debug-embed = ["dep:rust-embed", "util/debug-embed"]
 test-support = ["fs/test-support"]
 
 [dependencies]
+gpui_platform.workspace = true
+gpui_tokio.workspace = true
 anyhow.workspace = true
 async-channel.workspace = true
 clap.workspace = true

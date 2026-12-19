@@ -19,6 +19,7 @@ test-support = ["gpui/test-support", "settings/test-support"]
 bundled-themes = []
 
 [dependencies]
+refineable.workspace = true
 anyhow.workspace = true
 collections.workspace = true
 gpui.workspace = true

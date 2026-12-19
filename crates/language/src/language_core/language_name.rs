@@ -1,4 +1,4 @@
-use gpui::gpui_shared_string::SharedString;
+use gpui::SharedString;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::{

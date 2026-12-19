@@ -1,6 +1,6 @@
 use crate::language_core::LanguageName;
 use collections::{HashMap, HashSet, IndexSet};
-use gpui::gpui_shared_string::SharedString;
+use gpui::SharedString;
 use regex::Regex;
 use schemars::{JsonSchema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};

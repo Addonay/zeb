@@ -27,6 +27,7 @@ load-grammars = ["language/load-grammars", "tree-sitter"]
 build-remote-server-binary = []
 
 [dependencies]
+gpui_tokio.workspace = true
 aho-corasick.workspace = true
 anyhow.workspace = true
 async-channel.workspace = true

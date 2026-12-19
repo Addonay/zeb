@@ -247,12 +247,17 @@ impl ProjectPicker {
                         let options = cx
                             .update(|_, cx| (app_state.build_window_options)(None, cx))
                             .log_err()?;
-                        cx.open_window(options, |window, cx| {
-                            let workspace = cx.new(|cx| {
-                                Workspace::new(None, project.clone(), app_state.clone(), window, cx)
-                            });
-                            cx.new(|cx| MultiWorkspace::new(workspace, window, cx))
+                        cx.open_window(options, {
+                            let project = project.clone();
+                            let app_state = app_state.clone();
+                            move |window, cx| {
+                                let workspace = cx.new(|cx| {
+                                    Workspace::new(None, project, app_state, window, cx)
+                                });
+                                cx.new(|cx| MultiWorkspace::new(workspace, window, cx))
+                            }
                         })
+                        .await
                         .log_err()
                     } else {
                         cx.window_handle().downcast::<MultiWorkspace>()
