@@ -23,6 +23,7 @@ jobs:
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_RELEASE_FAST_OPT_LEVEL: "2"
       CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: clang
+      ZED_RELEASE_CHANNEL: stable
 
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
