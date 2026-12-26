@@ -75,10 +75,11 @@ futures.workspace = true
 fuzzy.workspace = true
 git.workspace = true
 gpui = { workspace = true, features = ["profiler", "stacker", "wayland", "x11"] }
+hayro.workspace = true
 http_client.workspace = true
 human_bytes.workspace = true
 icons.workspace = true
-image = { workspace = true, optional = true }
+image.workspace = true
 itertools.workspace = true
 language.workspace = true
 large_file.workspace = true

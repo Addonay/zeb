@@ -1208,6 +1208,28 @@
     },
   },
   {
+    "context": "PdfViewer",
+    "use_key_equivalents": true,
+    "bindings": {
+      "ctrl-=": "pdf_viewer::ZoomIn",
+      "ctrl-+": "pdf_viewer::ZoomIn",
+      "ctrl--": "pdf_viewer::ZoomOut",
+      "ctrl-0": "pdf_viewer::ResetZoom",
+      "ctrl-shift-0": "pdf_viewer::FitToWidth",
+      "up": "pdf_viewer::ScrollUp",
+      "down": "pdf_viewer::ScrollDown",
+      "pageup": "pdf_viewer::ScrollPageUp",
+      "pagedown": "pdf_viewer::ScrollPageDown",
+      "shift-space": "pdf_viewer::ScrollPageUp",
+      "space": "pdf_viewer::ScrollPageDown",
+      "left": "pdf_viewer::PreviousPage",
+      "right": "pdf_viewer::NextPage",
+      "home": "pdf_viewer::FirstPage",
+      "end": "pdf_viewer::LastPage",
+      "ctrl-k r": "editor::RevealInFileManager",
+    },
+  },
+  {
     "context": "ImageViewer",
     "bindings": {
       "ctrl-=": "image_viewer::ZoomIn",

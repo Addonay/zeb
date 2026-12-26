@@ -1103,6 +1103,8 @@ fn initialize_pane(
             toolbar.add_item(commit_view_toolbar, window, cx);
             let image_view_toolbar = cx.new(|_| crate::image_viewer::ImageViewToolbarControls::new());
             toolbar.add_item(image_view_toolbar, window, cx);
+            let pdf_view_toolbar = cx.new(|_| crate::pdf_viewer::PdfViewToolbarControls::new());
+            toolbar.add_item(pdf_view_toolbar, window, cx);
         })
     });
 }
@@ -5517,6 +5519,7 @@ mod tests {
                 "outline",
                 "outline_panel",
                 "pane",
+                "pdf_viewer",
                 "picker",
                 "project_bookmarks",
                 "project_panel",
@@ -5738,6 +5741,7 @@ mod tests {
             workspace::project_panel::outline_panel::init(cx);
             workspace::project_panel::terminal_view::init(cx);
             crate::image_viewer::init(cx);
+            crate::pdf_viewer::init(cx);
             workspace::project_panel::tasks_ui::init(cx);
             initialize_workspace(app_state.clone(), cx);
             workspace::picker::search::init(cx);

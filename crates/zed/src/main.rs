@@ -10,6 +10,7 @@ pub mod language_selector;
 pub mod line_ending_selector;
 pub mod lsp_command_selector;
 pub mod lsp_locations;
+pub mod pdf_viewer;
 pub mod project_bookmarks;
 pub mod project_symbols;
 pub mod settings_profile_selector;
@@ -585,6 +586,7 @@ fn main() {
         large_file::init(cx);
         notebooks::init(cx);
         crate::image_viewer::init(cx);
+        crate::pdf_viewer::init(cx);
         workspace::project_panel::diagnostics::init(cx);
 
         workspace::init(app_state.clone(), cx);
