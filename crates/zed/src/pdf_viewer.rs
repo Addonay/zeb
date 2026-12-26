@@ -298,7 +298,8 @@ impl PdfView {
             pdf_item,
             project,
             focus_handle: cx.focus_handle(),
-            list_state: ListState::new(page_count, ListAlignment::Top, px(200.0)),
+            // Scrolling by a distance needs the height of the pages that were jumped over.
+            list_state: ListState::new(page_count, ListAlignment::Top, px(200.0)).measure_all(),
             horizontal_scroll_handle: ScrollHandle::new(),
             viewport_size: Size::default(),
             zoom: Zoom::FitToWidth,
@@ -1134,6 +1135,15 @@ mod tests {
             assert_eq!(view.current_page(cx), 2);
             view.previous_page(&PreviousPage, window, cx);
             assert_eq!(view.current_page(cx), 1);
+        });
+
+        view.update_in(cx, |view, window, cx| view.last_page(&LastPage, window, cx));
+        cx.run_until_parked();
+        view.update_in(cx, |view, window, cx| {
+            let page = view.current_page(cx);
+            view.scroll_page_up(&ScrollPageUp, window, cx);
+            assert!(view.current_page(cx) < page);
+            assert!(view.current_page(cx) > 0);
         });
     }
 
