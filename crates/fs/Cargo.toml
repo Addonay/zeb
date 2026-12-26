@@ -17,9 +17,6 @@ name = "integration"
 required-features = ["test-support"]
 path = "tests/integration/fs_tests.rs"
 
-[package.metadata.cargo-shear]
-ignored = ["async-std"]
-
 
 [features]
 test-support = ["gpui/test-support", "git/test-support", "util/test-support"]

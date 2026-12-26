@@ -377,7 +377,6 @@ impl KeystrokeInput {
                 Some(Color::Default),
                 Some(rems(0.875).into()),
                 ui::PlatformStyle::platform(),
-                false,
             ))
         })
     }
@@ -589,7 +588,8 @@ impl Render for KeystrokeInput {
                             style
                         })
                     })
-                    .size_full()
+                    .w_full()
+                    .self_stretch()
                     .min_w_0()
                     .justify_center()
                     .flex_wrap()

@@ -2,6 +2,7 @@ use std::borrow::Cow;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use strum::IntoEnumIterator;
+use tree_sitter::{Query, QueryError};
 
 #[derive(
     Clone, Copy, Debug, Eq, PartialEq, strum::EnumIter, strum::EnumString, strum::IntoStaticStr,
@@ -23,8 +24,6 @@ pub enum QueryFile {
     Redactions,
     #[strum(serialize = "runnables.scm")]
     Runnables,
-    #[strum(serialize = "debugger.scm")]
-    Debugger,
     #[strum(serialize = "textobjects.scm")]
     TextObjects,
 }
@@ -46,7 +45,6 @@ bitflags::bitflags! {
         const OVERRIDES = 1 << 5;
         const REDACTIONS = 1 << 6;
         const RUNNABLES = 1 << 7;
-        const DEBUGGER = 1 << 8;
         const TEXT_OBJECTS = 1 << 9;
     }
 }
@@ -68,7 +66,6 @@ impl From<QueryFile> for QueryFiles {
             QueryFile::Overrides => Self::OVERRIDES,
             QueryFile::Redactions => Self::REDACTIONS,
             QueryFile::Runnables => Self::RUNNABLES,
-            QueryFile::Debugger => Self::DEBUGGER,
             QueryFile::TextObjects => Self::TEXT_OBJECTS,
         }
     }
@@ -127,10 +124,44 @@ pub struct LanguageQueries {
     pub redactions: Option<Cow<'static, str>>,
     pub runnables: Option<Cow<'static, str>>,
     pub text_objects: Option<Cow<'static, str>>,
-    pub debugger: Option<Cow<'static, str>>,
+}
+
+pub struct PendingQuery<'a> {
+    pub(crate) query_file: QueryFile,
+    pub(crate) source: &'a str,
+    pub(crate) query: Option<Result<Query, QueryError>>,
+}
+
+impl PendingQuery<'_> {
+    pub fn compile(&mut self, language: &tree_sitter::Language) {
+        self.query = Some(Query::new(language, self.source));
+    }
 }
 
 impl LanguageQueries {
+    pub fn pending(&self) -> Vec<PendingQuery<'_>> {
+        [
+            (QueryFile::Highlights, &self.highlights),
+            (QueryFile::Brackets, &self.brackets),
+            (QueryFile::Indents, &self.indents),
+            (QueryFile::Outline, &self.outline),
+            (QueryFile::Injections, &self.injections),
+            (QueryFile::Overrides, &self.overrides),
+            (QueryFile::Redactions, &self.redactions),
+            (QueryFile::Runnables, &self.runnables),
+            (QueryFile::TextObjects, &self.text_objects),
+        ]
+        .into_iter()
+        .filter_map(|(query_file, source)| {
+            Some(PendingQuery {
+                query_file,
+                source: source.as_deref()?,
+                query: None,
+            })
+        })
+        .collect()
+    }
+
     pub fn from_files(files: impl IntoIterator<Item = QueryFileContents>) -> Self {
         let mut queries = Self::default();
         for QueryFileContents {
@@ -147,7 +178,6 @@ impl LanguageQueries {
                 QueryFile::Overrides => &mut queries.overrides,
                 QueryFile::Redactions => &mut queries.redactions,
                 QueryFile::Runnables => &mut queries.runnables,
-                QueryFile::Debugger => &mut queries.debugger,
                 QueryFile::TextObjects => &mut queries.text_objects,
             };
             *field = Some(contents);
@@ -174,7 +204,6 @@ mod tests {
         assert_eq!(queries.overrides.as_deref(), Some("overrides.scm"));
         assert_eq!(queries.redactions.as_deref(), Some("redactions.scm"));
         assert_eq!(queries.runnables.as_deref(), Some("runnables.scm"));
-        assert_eq!(queries.debugger.as_deref(), Some("debugger.scm"));
         assert_eq!(queries.text_objects.as_deref(), Some("textobjects.scm"));
 
         for query_file in QueryFile::iter() {

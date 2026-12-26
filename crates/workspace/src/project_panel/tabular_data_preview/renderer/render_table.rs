@@ -5,7 +5,6 @@ use ui::{ColumnWidthConfig, ResizableColumnsState, Table, UncheckedTableRow, div
 
 use crate::project_panel::tabular_data_preview::{
     TableView,
-    settings::RowRenderMechanism,
     types::{AnyColumn, DataCellId, DisplayCellId, DisplayRow},
 };
 
@@ -45,11 +44,8 @@ impl TableView {
             .pin_cols(1)
             .map(|table| {
                 let row_identifier_text_color = cx.theme().colors().editor_line_number;
-                match self.settings.rendering_with {
-                    RowRenderMechanism::VariableList => {
                         table.variable_row_height_list(row_count, self.list_state.clone(), {
                             cx.processor(move |this, display_row: usize, _window, cx| {
-                                this.performance_metrics.rendered_indices.push(display_row);
                                 // The mapping may be transiently stale while a filter/sort task is in-flight. Return an empty row rather than panicking
                                 Self::render_single_table_row(
                                     this,
@@ -62,38 +58,10 @@ impl TableView {
                                 .unwrap_or_default()
                             })
                         })
-                    }
-                    RowRenderMechanism::UniformList => {
-                        table.uniform_list("tabular-data-table", row_count, {
-                            cx.processor(move |this, range: Range<usize>, _window, cx| {
-                                this.performance_metrics
-                                    .rendered_indices
-                                    .extend(range.clone());
-
-                                let row_height = this.row_height;
-                                range
-                                    .filter_map(|display_index| {
-                                        Self::render_single_table_row(
-                                            this,
-                                            cols,
-                                            DisplayRow(display_index),
-                                            row_identifier_text_color,
-                                            row_height,
-                                            cx,
-                                        )
-                                    })
-                                    .collect()
-                            })
-                        })
-                    }
-                }
             })
             .into_any_element()
     }
 
-    /// Render a single table row
-    ///
-    /// Used both by UniformList and VariableRowHeightList
     fn render_single_table_row(
         this: &TableView,
         cols: usize,
@@ -157,6 +125,7 @@ impl TableView {
                 )
                 .child(TableView::create_selectable_cell(
                     display_cell_id,
+                    data_cell_id,
                     cell_content,
                     this.settings.vertical_alignment,
                     cx,
@@ -166,21 +135,6 @@ impl TableView {
                 div()
                     .size_full()
                     .when_some(cell_bg, |div, color| div.bg(color))
-                    .when(this.settings.show_debug_info, |parent| {
-                        parent.child(div().text_color(row_identifier_text_color).child(
-                            match table_cell {
-                                TableCell::Real { position: pos, .. } => {
-                                    let slv = pos.start.timestamp().value;
-                                    let so = pos.start.offset;
-                                    let elv = pos.end.timestamp().value;
-                                    let eo = pos.end.offset;
-                                    format!("Pos {so}(L{slv})-{eo}(L{elv})")
-                                }
-                                TableCell::Virtual => "Virtual cell".into(),
-                                TableCell::Generated(_) => "Generated cell".into(),
-                            },
-                        ))
-                    })
                     .child(cell)
                     .into_any_element(),
             );

@@ -114,8 +114,6 @@ pub struct ThemeColors {
     /// This might be used to show when a toggleable icon button is selected.
     pub icon_accent: Hsla,
     /// Color used to accent some debugger elements
-    /// Is used by breakpoints
-    pub debugger_accent: Hsla,
 
     // ===
     // UI Elements
@@ -163,42 +161,6 @@ pub struct ThemeColors {
     /// The border color of the minimap thumb.
     pub minimap_thumb_border: Hsla,
 
-    /// Background color for Vim Normal mode indicator.
-    pub vim_normal_background: Hsla,
-    /// Background color for Vim Insert mode indicator.
-    pub vim_insert_background: Hsla,
-    /// Background color for Vim Replace mode indicator.
-    pub vim_replace_background: Hsla,
-    /// Background color for Vim Visual mode indicator.
-    pub vim_visual_background: Hsla,
-    /// Background color for Vim Visual Line mode indicator.
-    pub vim_visual_line_background: Hsla,
-    /// Background color for Vim Visual Block mode indicator.
-    pub vim_visual_block_background: Hsla,
-    /// Background color for Vim yank highlight.
-    pub vim_yank_background: Hsla,
-    /// Foreground color for Helix jump labels.
-    pub vim_helix_jump_label_foreground: Hsla,
-    /// Background color for Vim Helix Normal mode indicator.
-    pub vim_helix_normal_background: Hsla,
-    /// Background color for Vim Helix Select mode indicator.
-    pub vim_helix_select_background: Hsla,
-    /// Foreground color for Vim Normal mode indicator.
-    pub vim_normal_foreground: Hsla,
-    /// Foreground color for Vim Insert mode indicator.
-    pub vim_insert_foreground: Hsla,
-    /// Foreground color for Vim Replace mode indicator.
-    pub vim_replace_foreground: Hsla,
-    /// Foreground color for Vim Visual mode indicator.
-    pub vim_visual_foreground: Hsla,
-    /// Foreground color for Vim Visual Line mode indicator.
-    pub vim_visual_line_foreground: Hsla,
-    /// Foreground color for Vim Visual Block mode indicator.
-    pub vim_visual_block_foreground: Hsla,
-    /// Foreground color for Vim Helix Normal mode indicator.
-    pub vim_helix_normal_foreground: Hsla,
-    /// Foreground color for Vim Helix Select mode indicator.
-    pub vim_helix_select_foreground: Hsla,
 
     // ===
     // Editor
@@ -213,8 +175,6 @@ pub struct ThemeColors {
     pub editor_subheader_background: Hsla,
     pub editor_active_line_background: Hsla,
     pub editor_highlighted_line_background: Hsla,
-    /// Line color of the line a debugger is currently stopped at
-    pub editor_debugger_active_line_background: Hsla,
     /// Text Color. Used for the text of the line number in the editor gutter.
     pub editor_line_number: Hsla,
     /// Text Color. Used for the text of the line number in the editor gutter when the line is highlighted.

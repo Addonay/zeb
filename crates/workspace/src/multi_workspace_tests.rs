@@ -5,7 +5,6 @@ use crate::item::test::TestItem;
 use project::client::proto;
 use fs::{FakeFs, Fs};
 use gpui::{TestAppContext, VisualTestContext};
-use project::DisableAiSettings;
 use serde_json::json;
 use settings::{Settings, SettingsStore};
 use util::path;
@@ -15,7 +14,6 @@ fn init_test(cx: &mut TestAppContext) {
         let settings_store = SettingsStore::test(cx);
         cx.set_global(settings_store);
         theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
-        DisableAiSettings::register(cx);
     });
 }
 

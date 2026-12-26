@@ -18,6 +18,7 @@ pub enum SidebarSide {
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::time::Instant;
 use ui::prelude::*;
 use util::ResultExt;
 use util::path_list::PathList;
@@ -289,6 +290,7 @@ struct HeldWorkspace {
 
 pub struct MultiWorkspace {
     window_id: WindowId,
+    last_window_activation: Option<Instant>,
     held: Vec<HeldWorkspace>,
     project_groups: Vec<ProjectGroupState>,
     /// Source of truth for which workspace is presented in this window, shared
@@ -325,6 +327,11 @@ impl MultiWorkspace {
     }
 
     pub fn new(workspace: Entity<Workspace>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let activation_subscription = cx.observe_window_activation(window, |this, window, cx| {
+            if window.is_window_active() {
+                this.last_window_activation = Some(cx.background_executor().now());
+            }
+        });
         let release_subscription = cx.on_release(|this: &mut MultiWorkspace, _cx| {
             if let Some(task) = this._serialize_task.take() {
                 task.detach();
@@ -341,6 +348,9 @@ impl MultiWorkspace {
         });
         Self {
             window_id: window.window_handle().window_id(),
+            last_window_activation: window
+                .is_window_active()
+                .then(|| cx.background_executor().now()),
             held: vec![HeldWorkspace {
                 workspace,
                 pinned: false,
@@ -354,9 +364,13 @@ impl MultiWorkspace {
             pending_bindings_popup: None,
             pending_removal_tasks: Vec::new(),
             _serialize_task: None,
-            _subscriptions: vec![release_subscription],
+            _subscriptions: vec![release_subscription, activation_subscription],
             previous_focus_handle: None,
         }
+    }
+
+    pub(crate) fn last_window_activation(&self) -> Option<Instant> {
+        self.last_window_activation
     }
 
     pub fn register_sidebar<T: Sidebar>(&mut self, sidebar: Entity<T>, cx: &mut Context<Self>) {

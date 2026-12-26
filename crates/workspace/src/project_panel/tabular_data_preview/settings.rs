@@ -1,13 +1,3 @@
-#[derive(Default, Clone, Copy, PartialEq)]
-pub enum RowRenderMechanism {
-    /// More correct for multiline content, but slower.
-    #[default]
-    VariableList,
-    /// Default behaviour for now while resizable columns are being stabilized.
-    #[cfg_attr(not(feature = "dev-tools"), expect(dead_code))]
-    UniformList,
-}
-
 #[derive(Default, Clone, Copy)]
 pub enum VerticalAlignment {
     /// Align text to the top of cells
@@ -37,13 +27,9 @@ pub enum FilterSortOrder {
 
 #[derive(Clone, Default)]
 pub(crate) struct TableViewSettings {
-    pub(crate) rendering_with: RowRenderMechanism,
     pub(crate) vertical_alignment: VerticalAlignment,
     pub(crate) numbering_type: RowIdentifiers,
     pub(crate) filter_sort_order: FilterSortOrder,
-    pub(crate) show_debug_info: bool,
-    #[cfg(feature = "dev-tools")]
-    pub(crate) show_perf_metrics_overlay: bool,
     pub(crate) multiline_cells_enabled: bool,
 }
 
@@ -52,6 +38,6 @@ impl TableViewSettings {
     /// supports per-row heights; `UniformList` requires every row to share one
     /// height, so multiline is never honored there regardless of the setting.
     pub(crate) fn multiline_cells_effectively_enabled(&self) -> bool {
-        self.multiline_cells_enabled && self.rendering_with == RowRenderMechanism::VariableList
+        self.multiline_cells_enabled
     }
 }

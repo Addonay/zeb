@@ -2353,6 +2353,7 @@ mod filter_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::AppState;
     use gpui::TestAppContext;
     use util::path;
 

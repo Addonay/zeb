@@ -30,6 +30,7 @@ paths.workspace = true
 zed_macros.workspace = true
 sqlformat.workspace = true
 thread_local = "1.1.4"
+thiserror.workspace = true
 util.workspace = true
 uuid = { workspace = true, features = ["v5", "v7"] }
 

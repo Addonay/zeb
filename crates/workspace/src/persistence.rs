@@ -2877,7 +2877,6 @@ mod tests {
     use pretty_assertions::assert_eq;
     use project::{
         Project,
-        debugger::breakpoint_store::{self, BreakpointEditAction, BreakpointWithPosition},
     };
     use project::remote::SshConnectionOptions;
     use serde_json::json;
@@ -2955,296 +2954,6 @@ mod tests {
             "After removing a workspace, the serialized active_workspace_id should match \
              the remaining active workspace's database id"
         );
-    }
-
-    #[gpui::test]
-    async fn test_breakpoints() {
-        collections::zlog::init_test();
-
-        let db = WorkspaceDb::open_test_db("test_breakpoints").await;
-        let id = db.next_id().await.unwrap();
-
-        let path = Path::new("/tmp/test.rs");
-
-        let breakpoint = Breakpoint {
-            position: 123,
-            message: None,
-            state: BreakpointState::Enabled,
-            condition: None,
-            hit_condition: None,
-        };
-
-        let log_breakpoint = Breakpoint {
-            position: 456,
-            message: Some("Test log message".into()),
-            state: BreakpointState::Enabled,
-            condition: None,
-            hit_condition: None,
-        };
-
-        let disable_breakpoint = Breakpoint {
-            position: 578,
-            message: None,
-            state: BreakpointState::Disabled,
-            condition: None,
-            hit_condition: None,
-        };
-
-        let condition_breakpoint = Breakpoint {
-            position: 789,
-            message: None,
-            state: BreakpointState::Enabled,
-            condition: Some("x > 5".into()),
-            hit_condition: None,
-        };
-
-        let hit_condition_breakpoint = Breakpoint {
-            position: 999,
-            message: None,
-            state: BreakpointState::Enabled,
-            condition: None,
-            hit_condition: Some(">= 3".into()),
-        };
-
-        let workspace = SerializedWorkspace {
-            id,
-            paths: PathList::new(&["/tmp"]),
-            identity_paths: None,
-            location: SerializedWorkspaceLocation::Local,
-            center_group: Default::default(),
-            window_bounds: Default::default(),
-            display: Default::default(),
-            docks: Default::default(),
-            centered_layout: false,
-            bookmarks: Default::default(),
-            breakpoints: {
-                let mut map = collections::BTreeMap::default();
-                map.insert(
-                    Arc::from(path),
-                    vec![
-                        SourceBreakpoint {
-                            row: breakpoint.position,
-                            path: Arc::from(path),
-                            message: breakpoint.message.clone(),
-                            state: breakpoint.state,
-                            condition: breakpoint.condition.clone(),
-                            hit_condition: breakpoint.hit_condition.clone(),
-                        },
-                        SourceBreakpoint {
-                            row: log_breakpoint.position,
-                            path: Arc::from(path),
-                            message: log_breakpoint.message.clone(),
-                            state: log_breakpoint.state,
-                            condition: log_breakpoint.condition.clone(),
-                            hit_condition: log_breakpoint.hit_condition.clone(),
-                        },
-                        SourceBreakpoint {
-                            row: disable_breakpoint.position,
-                            path: Arc::from(path),
-                            message: disable_breakpoint.message.clone(),
-                            state: disable_breakpoint.state,
-                            condition: disable_breakpoint.condition.clone(),
-                            hit_condition: disable_breakpoint.hit_condition.clone(),
-                        },
-                        SourceBreakpoint {
-                            row: condition_breakpoint.position,
-                            path: Arc::from(path),
-                            message: condition_breakpoint.message.clone(),
-                            state: condition_breakpoint.state,
-                            condition: condition_breakpoint.condition.clone(),
-                            hit_condition: condition_breakpoint.hit_condition.clone(),
-                        },
-                        SourceBreakpoint {
-                            row: hit_condition_breakpoint.position,
-                            path: Arc::from(path),
-                            message: hit_condition_breakpoint.message.clone(),
-                            state: hit_condition_breakpoint.state,
-                            condition: hit_condition_breakpoint.condition.clone(),
-                            hit_condition: hit_condition_breakpoint.hit_condition.clone(),
-                        },
-                    ],
-                );
-                map
-            },
-            session_id: None,
-            window_id: None,
-            user_toolchains: Default::default(),
-            recent_navigation_history: Default::default(),
-            path_style: PathStyle::local(),
-        };
-
-        db.save_workspace(workspace.clone()).await;
-
-        let loaded = db.workspace_for_roots(&["/tmp"]).unwrap();
-        let loaded_breakpoints = loaded.breakpoints.get(&Arc::from(path)).unwrap();
-
-        assert_eq!(loaded_breakpoints.len(), 5);
-
-        // normal breakpoint
-        assert_eq!(loaded_breakpoints[0].row, breakpoint.position);
-        assert_eq!(loaded_breakpoints[0].message, breakpoint.message);
-        assert_eq!(loaded_breakpoints[0].condition, breakpoint.condition);
-        assert_eq!(
-            loaded_breakpoints[0].hit_condition,
-            breakpoint.hit_condition
-        );
-        assert_eq!(loaded_breakpoints[0].state, breakpoint.state);
-        assert_eq!(loaded_breakpoints[0].path, Arc::from(path));
-
-        // enabled breakpoint
-        assert_eq!(loaded_breakpoints[1].row, log_breakpoint.position);
-        assert_eq!(loaded_breakpoints[1].message, log_breakpoint.message);
-        assert_eq!(loaded_breakpoints[1].condition, log_breakpoint.condition);
-        assert_eq!(
-            loaded_breakpoints[1].hit_condition,
-            log_breakpoint.hit_condition
-        );
-        assert_eq!(loaded_breakpoints[1].state, log_breakpoint.state);
-        assert_eq!(loaded_breakpoints[1].path, Arc::from(path));
-
-        // disable breakpoint
-        assert_eq!(loaded_breakpoints[2].row, disable_breakpoint.position);
-        assert_eq!(loaded_breakpoints[2].message, disable_breakpoint.message);
-        assert_eq!(
-            loaded_breakpoints[2].condition,
-            disable_breakpoint.condition
-        );
-        assert_eq!(
-            loaded_breakpoints[2].hit_condition,
-            disable_breakpoint.hit_condition
-        );
-        assert_eq!(loaded_breakpoints[2].state, disable_breakpoint.state);
-        assert_eq!(loaded_breakpoints[2].path, Arc::from(path));
-
-        // condition breakpoint
-        assert_eq!(loaded_breakpoints[3].row, condition_breakpoint.position);
-        assert_eq!(loaded_breakpoints[3].message, condition_breakpoint.message);
-        assert_eq!(
-            loaded_breakpoints[3].condition,
-            condition_breakpoint.condition
-        );
-        assert_eq!(
-            loaded_breakpoints[3].hit_condition,
-            condition_breakpoint.hit_condition
-        );
-        assert_eq!(loaded_breakpoints[3].state, condition_breakpoint.state);
-        assert_eq!(loaded_breakpoints[3].path, Arc::from(path));
-
-        // hit condition breakpoint
-        assert_eq!(loaded_breakpoints[4].row, hit_condition_breakpoint.position);
-        assert_eq!(
-            loaded_breakpoints[4].message,
-            hit_condition_breakpoint.message
-        );
-        assert_eq!(
-            loaded_breakpoints[4].condition,
-            hit_condition_breakpoint.condition
-        );
-        assert_eq!(
-            loaded_breakpoints[4].hit_condition,
-            hit_condition_breakpoint.hit_condition
-        );
-        assert_eq!(loaded_breakpoints[4].state, hit_condition_breakpoint.state);
-        assert_eq!(loaded_breakpoints[4].path, Arc::from(path));
-    }
-
-    #[gpui::test]
-    async fn test_remove_last_breakpoint() {
-        collections::zlog::init_test();
-
-        let db = WorkspaceDb::open_test_db("test_remove_last_breakpoint").await;
-        let id = db.next_id().await.unwrap();
-
-        let singular_path = Path::new("/tmp/test_remove_last_breakpoint.rs");
-
-        let breakpoint_to_remove = Breakpoint {
-            position: 100,
-            message: None,
-            state: BreakpointState::Enabled,
-            condition: None,
-            hit_condition: None,
-        };
-
-        let workspace = SerializedWorkspace {
-            id,
-            paths: PathList::new(&["/tmp"]),
-            identity_paths: None,
-            location: SerializedWorkspaceLocation::Local,
-            center_group: Default::default(),
-            window_bounds: Default::default(),
-            display: Default::default(),
-            docks: Default::default(),
-            centered_layout: false,
-            bookmarks: Default::default(),
-            breakpoints: {
-                let mut map = collections::BTreeMap::default();
-                map.insert(
-                    Arc::from(singular_path),
-                    vec![SourceBreakpoint {
-                        row: breakpoint_to_remove.position,
-                        path: Arc::from(singular_path),
-                        message: None,
-                        state: BreakpointState::Enabled,
-                        condition: None,
-                        hit_condition: None,
-                    }],
-                );
-                map
-            },
-            session_id: None,
-            window_id: None,
-            user_toolchains: Default::default(),
-            recent_navigation_history: Default::default(),
-            path_style: PathStyle::local(),
-        };
-
-        db.save_workspace(workspace.clone()).await;
-
-        let loaded = db.workspace_for_roots(&["/tmp"]).unwrap();
-        let loaded_breakpoints = loaded.breakpoints.get(&Arc::from(singular_path)).unwrap();
-
-        assert_eq!(loaded_breakpoints.len(), 1);
-        assert_eq!(loaded_breakpoints[0].row, breakpoint_to_remove.position);
-        assert_eq!(loaded_breakpoints[0].message, breakpoint_to_remove.message);
-        assert_eq!(
-            loaded_breakpoints[0].condition,
-            breakpoint_to_remove.condition
-        );
-        assert_eq!(
-            loaded_breakpoints[0].hit_condition,
-            breakpoint_to_remove.hit_condition
-        );
-        assert_eq!(loaded_breakpoints[0].state, breakpoint_to_remove.state);
-        assert_eq!(loaded_breakpoints[0].path, Arc::from(singular_path));
-
-        let workspace_without_breakpoint = SerializedWorkspace {
-            id,
-            paths: PathList::new(&["/tmp"]),
-            identity_paths: None,
-            location: SerializedWorkspaceLocation::Local,
-            center_group: Default::default(),
-            window_bounds: Default::default(),
-            display: Default::default(),
-            docks: Default::default(),
-            centered_layout: false,
-            bookmarks: Default::default(),
-            breakpoints: collections::BTreeMap::default(),
-            session_id: None,
-            window_id: None,
-            user_toolchains: Default::default(),
-            recent_navigation_history: Default::default(),
-            path_style: PathStyle::local(),
-        };
-
-        db.save_workspace(workspace_without_breakpoint.clone())
-            .await;
-
-        let loaded_after_remove = db.workspace_for_roots(&["/tmp"]).unwrap();
-        let empty_breakpoints = loaded_after_remove
-            .breakpoints
-            .get(&Arc::from(singular_path));
-
-        assert!(empty_breakpoints.is_none());
     }
 
     #[gpui::test]
@@ -3589,7 +3298,6 @@ mod tests {
             display: None,
             docks: Default::default(),
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             centered_layout: false,
             session_id: None,
             window_id: None,
@@ -3673,7 +3381,6 @@ mod tests {
             docks: Default::default(),
             centered_layout: false,
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             session_id: None,
             window_id: None,
             user_toolchains: Default::default(),
@@ -3692,7 +3399,6 @@ mod tests {
             docks: Default::default(),
             centered_layout: false,
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             session_id: None,
             window_id: None,
             user_toolchains: Default::default(),
@@ -3800,7 +3506,6 @@ mod tests {
             center_group,
             window_bounds: Default::default(),
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             display: Default::default(),
             docks: Default::default(),
             centered_layout: false,
@@ -3979,7 +3684,6 @@ mod tests {
             center_group: Default::default(),
             window_bounds: Default::default(),
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             display: Default::default(),
             docks: Default::default(),
             centered_layout: false,
@@ -4001,7 +3705,6 @@ mod tests {
             docks: Default::default(),
             centered_layout: false,
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             session_id: None,
             window_id: Some(2),
             user_toolchains: Default::default(),
@@ -4044,7 +3747,6 @@ mod tests {
             center_group: Default::default(),
             window_bounds: Default::default(),
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             display: Default::default(),
             docks: Default::default(),
             centered_layout: false,
@@ -4089,7 +3791,6 @@ mod tests {
             docks: Default::default(),
             centered_layout: false,
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             session_id: Some("session-id-1".to_owned()),
             window_id: Some(10),
             user_toolchains: Default::default(),
@@ -4108,7 +3809,6 @@ mod tests {
             docks: Default::default(),
             centered_layout: false,
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             session_id: Some("session-id-1".to_owned()),
             window_id: Some(20),
             user_toolchains: Default::default(),
@@ -4127,7 +3827,6 @@ mod tests {
             docks: Default::default(),
             centered_layout: false,
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             session_id: Some("session-id-2".to_owned()),
             window_id: Some(30),
             user_toolchains: Default::default(),
@@ -4146,7 +3845,6 @@ mod tests {
             docks: Default::default(),
             centered_layout: false,
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             session_id: None,
             window_id: None,
             user_toolchains: Default::default(),
@@ -4176,7 +3874,6 @@ mod tests {
             docks: Default::default(),
             centered_layout: false,
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             session_id: Some("session-id-2".to_owned()),
             window_id: Some(50),
             user_toolchains: Default::default(),
@@ -4192,7 +3889,6 @@ mod tests {
             center_group: Default::default(),
             window_bounds: Default::default(),
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             display: Default::default(),
             docks: Default::default(),
             centered_layout: false,
@@ -4255,7 +3951,6 @@ mod tests {
             display: Default::default(),
             docks: Default::default(),
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             centered_layout: false,
             session_id: None,
             window_id: None,
@@ -4302,7 +3997,6 @@ mod tests {
             centered_layout: false,
             session_id: Some("one-session".to_owned()),
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             window_id: Some(window_id),
             user_toolchains: Default::default(),
             recent_navigation_history: Default::default(),
@@ -4401,7 +4095,6 @@ mod tests {
             display: Default::default(),
             docks: Default::default(),
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             centered_layout: false,
             session_id: session_id.map(|s| s.to_owned()),
             window_id: Some(id),
@@ -4427,7 +4120,6 @@ mod tests {
             display: Default::default(),
             docks: Default::default(),
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             centered_layout: false,
             session_id: None,
             window_id: Some(id),
@@ -4858,7 +4550,6 @@ mod tests {
             centered_layout: false,
             session_id: Some("one-session".to_owned()),
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             window_id: Some(window_id),
             user_toolchains: Default::default(),
             recent_navigation_history: Default::default(),
@@ -5221,7 +4912,6 @@ mod tests {
             display: None,
             docks: Default::default(),
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             centered_layout: false,
             session_id: None,
             window_id: None,
@@ -5303,7 +4993,6 @@ mod tests {
                 centered_layout: false,
                 session_id: Some("test-session".to_owned()),
                 bookmarks: Default::default(),
-                breakpoints: Default::default(),
                 window_id: Some(*window_id),
                 user_toolchains: Default::default(),
                 recent_navigation_history: Default::default(),
@@ -5531,19 +5220,6 @@ mod tests {
             project.bookmark_store().update(cx, |bookmark_store, cx| {
                 bookmark_store.toggle_bookmark(buffer.clone(), position, String::new(), cx);
             });
-            project
-                .breakpoint_store()
-                .update(cx, |breakpoint_store, cx| {
-                    breakpoint_store.toggle_breakpoint(
-                        buffer.clone(),
-                        BreakpointWithPosition {
-                            position,
-                            bp: breakpoint_store::Breakpoint::new_standard(),
-                        },
-                        BreakpointEditAction::Toggle,
-                        cx,
-                    );
-                });
         });
 
         let saved_path = Arc::<Path>::from(Path::new(path!("/project/saved.rs")));
@@ -5551,14 +5227,6 @@ mod tests {
         let bookmark = |row| SerializedBookmark {
             row,
             label: String::new(),
-        };
-        let breakpoint = |row, path: &Arc<Path>| SourceBreakpoint {
-            row,
-            path: path.clone(),
-            message: None,
-            condition: None,
-            hit_condition: None,
-            state: BreakpointState::Enabled,
         };
         let saved_docks = DockStructure {
             left: DockData {
@@ -5586,10 +5254,6 @@ mod tests {
             docks: saved_docks.clone(),
             centered_layout: false,
             bookmarks: BTreeMap::from_iter([(saved_path.clone(), vec![bookmark(0)])]),
-            breakpoints: BTreeMap::from_iter([(
-                saved_path.clone(),
-                vec![breakpoint(0, &saved_path)],
-            )]),
             session_id: None,
             window_id: None,
             user_toolchains: Default::default(),
@@ -5608,17 +5272,12 @@ mod tests {
             })
             .await;
 
-        let both_breakpoints = BTreeMap::from_iter([
-            (added_path.clone(), vec![breakpoint(1, &added_path)]),
-            (saved_path.clone(), vec![breakpoint(0, &saved_path)]),
-        ]);
         let saved = db.workspace_for_id(workspace_id).unwrap();
         assert_eq!(
             (
                 saved.center_group,
                 saved.docks,
                 saved.bookmarks,
-                saved.breakpoints
             ),
             (
                 SerializedPaneGroup::Group {
@@ -5647,7 +5306,6 @@ mod tests {
                     (added_path.clone(), vec![bookmark(1)]),
                     (saved_path.clone(), vec![bookmark(0)]),
                 ]),
-                both_breakpoints.clone(),
             )
         );
 
@@ -5666,7 +5324,6 @@ mod tests {
                 saved.center_group,
                 saved.docks,
                 saved.bookmarks,
-                saved.breakpoints
             ),
             (
                 SerializedPaneGroup::Pane(SerializedPane::new(
@@ -5676,7 +5333,6 @@ mod tests {
                 )),
                 DockStructure::default(),
                 BTreeMap::from_iter([(added_path.clone(), vec![bookmark(1)])]),
-                both_breakpoints,
             )
         );
     }
@@ -5695,111 +5351,6 @@ mod tests {
                 .clone()
                 .with_panes_opened_while_restoring(nothing_opened),
             saved
-        );
-    }
-
-    #[gpui::test]
-    async fn test_restoring_workspace_keeps_its_saved_breakpoints_until_they_are_loaded(
-        cx: &mut gpui::TestAppContext,
-    ) {
-        crate::tests::init_test(cx);
-
-        let fs = fs::FakeFs::new(cx.executor());
-        fs.insert_tree(path!("/project"), json!({ "saved.rs": "one\ntwo\n" }))
-            .await;
-        let project = Project::test(fs.clone(), [path!("/project").as_ref()], cx).await;
-        let (multi_workspace, cx) =
-            cx.add_window_view(|window, cx| MultiWorkspace::test_new(project.clone(), window, cx));
-        let workspace =
-            multi_workspace.read_with(cx, |multi_workspace, _| multi_workspace.workspace().clone());
-        let db = cx.update(|_, cx| WorkspaceDb::global(cx));
-        let workspace_id = db.next_id().await.unwrap();
-        workspace.update(cx, |workspace, _| workspace.set_database_id(workspace_id));
-
-        let saved_path = Arc::<Path>::from(Path::new(path!("/project/saved.rs")));
-        let saved_breakpoints = BTreeMap::from_iter([(
-            saved_path.clone(),
-            vec![SourceBreakpoint {
-                row: 1,
-                path: saved_path.clone(),
-                message: None,
-                condition: None,
-                hit_condition: None,
-                state: BreakpointState::Enabled,
-            }],
-        )]);
-        let restoring_from = SerializedWorkspace {
-            id: workspace_id,
-            paths: PathList::new(&[path!("/project")]),
-            identity_paths: None,
-            location: SerializedWorkspaceLocation::Local,
-            center_group: Default::default(),
-            window_bounds: Default::default(),
-            display: Default::default(),
-            docks: Default::default(),
-            centered_layout: false,
-            bookmarks: Default::default(),
-            breakpoints: saved_breakpoints.clone(),
-            session_id: None,
-            window_id: None,
-            user_toolchains: Default::default(),
-            recent_navigation_history: Default::default(),
-            path_style: PathStyle::local(),
-        };
-
-        let breakpoints_when_the_tabs_were_in_place = Rc::new(RefCell::new(None));
-        let _tabs_in_place = cx.update(|_, cx| {
-            cx.observe(&workspace, {
-                let breakpoints_when_the_tabs_were_in_place =
-                    breakpoints_when_the_tabs_were_in_place.clone();
-                move |workspace, cx| {
-                    let workspace = workspace.read(cx);
-                    if !workspace.is_restoring()
-                        && breakpoints_when_the_tabs_were_in_place.borrow().is_none()
-                    {
-                        let restoring_from = workspace.restoring_from.borrow();
-                        breakpoints_when_the_tabs_were_in_place.replace(Some(
-                            restoring_from
-                                .as_ref()
-                                .map(|restoring_from| restoring_from.breakpoints.clone()),
-                        ));
-                    }
-                }
-            })
-        });
-        workspace.update(cx, |workspace, _| {
-            workspace.restoring_workspace.set(true);
-            workspace
-                .restoring_from
-                .replace(Some(restoring_from.clone()));
-        });
-        workspace
-            .update_in(cx, |_, window, cx| {
-                crate::Workspace::load_workspace(restoring_from, Vec::new(), window, cx)
-            })
-            .await
-            .unwrap();
-
-        let loaded_breakpoints = project.read_with(cx, |project, cx| {
-            project
-                .breakpoint_store()
-                .read(cx)
-                .all_source_breakpoints(cx)
-        });
-        let still_restoring_from = workspace.read_with(cx, |workspace, _| {
-            workspace.restoring_from.borrow().is_some()
-        });
-        assert_eq!(
-            (
-                breakpoints_when_the_tabs_were_in_place.take(),
-                loaded_breakpoints,
-                still_restoring_from,
-            ),
-            (
-                Some(Some(saved_breakpoints.clone())),
-                saved_breakpoints,
-                false
-            )
         );
     }
 
@@ -5833,7 +5384,6 @@ mod tests {
             docks: Default::default(),
             centered_layout: false,
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             session_id: None,
             window_id: None,
             user_toolchains: Default::default(),
@@ -6011,7 +5561,6 @@ mod tests {
             centered_layout: false,
             session_id: Some(session_id.clone()),
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             window_id: Some(99),
             user_toolchains: Default::default(),
             recent_navigation_history: Default::default(),
@@ -6110,7 +5659,6 @@ mod tests {
             centered_layout: false,
             session_id: Some(session_id.to_owned()),
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             window_id: Some(window_id_val),
             user_toolchains: Default::default(),
             recent_navigation_history: Default::default(),
@@ -6130,7 +5678,6 @@ mod tests {
             centered_layout: false,
             session_id: Some(session_id.to_owned()),
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             window_id: Some(window_id_val),
             user_toolchains: Default::default(),
             recent_navigation_history: Default::default(),
@@ -6212,7 +5759,6 @@ mod tests {
             centered_layout: false,
             session_id: Some(session_id.clone()),
             bookmarks: Default::default(),
-            breakpoints: Default::default(),
             window_id: Some(88),
             user_toolchains: Default::default(),
             recent_navigation_history: Default::default(),

@@ -117,7 +117,6 @@ pub struct Toolbar {
     pub breadcrumbs: bool,
     pub quick_actions: bool,
     pub selections_menu: bool,
-    pub agent_review: bool,
     pub code_actions: bool,
 }
 
@@ -166,7 +165,6 @@ pub struct Gutter {
     pub min_line_number_digits: usize,
     pub line_numbers: bool,
     pub runnables: bool,
-    pub breakpoints: bool,
     pub bookmarks: bool,
     pub folds: bool,
     pub git_gutter_width: settings::GitGutterWidth,
@@ -217,6 +215,8 @@ pub struct SearchSettings {
     pub center_on_match: bool,
     /// Start searching as you type in project search, without pressing Enter.
     pub search_on_type: bool,
+    /// Whether to move focus to the results when confirming a project search with Enter.
+    pub focus_results_on_confirm: bool,
 }
 
 impl EditorSettings {
@@ -257,7 +257,6 @@ impl Settings for EditorSettings {
                 breadcrumbs: toolbar.breadcrumbs.unwrap(),
                 quick_actions: toolbar.quick_actions.unwrap(),
                 selections_menu: toolbar.selections_menu.unwrap(),
-                agent_review: toolbar.agent_review.unwrap(),
                 code_actions: toolbar.code_actions.unwrap(),
             },
             scrollbar: Scrollbar {
@@ -293,7 +292,6 @@ impl Settings for EditorSettings {
                 line_numbers: gutter.line_numbers.unwrap(),
                 runnables: gutter.runnables.unwrap(),
                 bookmarks: gutter.bookmarks.unwrap(),
-                breakpoints: gutter.breakpoints.unwrap(),
                 folds: gutter.folds.unwrap(),
                 git_gutter_width: gutter.git_gutter_width.unwrap(),
             },
@@ -325,6 +323,7 @@ impl Settings for EditorSettings {
                 regex: search.regex.unwrap(),
                 center_on_match: search.center_on_match.unwrap(),
                 search_on_type: search.search_on_type.unwrap(),
+                focus_results_on_confirm: search.focus_results_on_confirm.unwrap(),
             },
             auto_signature_help: editor.auto_signature_help.unwrap(),
             language_detection: editor.language_detection.unwrap(),

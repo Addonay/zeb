@@ -16,7 +16,6 @@ impl Render for TableView {
             // item's prior size as a hint rather than dropping straight to a fresh guess.
             self.list_state.remeasure();
         }
-        let render_prep_start = std::time::Instant::now();
         let table_with_settings = v_flex()
             .key_context("TableView")
             .size_full()
@@ -63,32 +62,11 @@ impl Render for TableView {
                     self.create_table(&self.column_widths, cx)
                 }
             });
-        self.performance_metrics.timings.insert(
-            "render_prep",
-            (render_prep_start.elapsed(), std::time::Instant::now()),
-        );
-
         let div = div()
             .relative()
             .w_full()
             .h_full()
             .child(table_with_settings);
-
-        #[cfg(feature = "dev-tools")]
-        let show_perf_metrics_overlay = self.settings.show_perf_metrics_overlay;
-
-        #[cfg(feature = "dev-tools")]
-        let div = div.when(show_perf_metrics_overlay, |div| {
-            div.child(self.render_performance_metrics_overlay(cx))
-        });
-
-        #[cfg(feature = "dev-tools")]
-        if !show_perf_metrics_overlay {
-            self.performance_metrics.rendered_indices.clear();
-        }
-
-        #[cfg(not(feature = "dev-tools"))]
-        self.performance_metrics.rendered_indices.clear();
 
         div
     }

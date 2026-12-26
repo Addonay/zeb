@@ -301,6 +301,8 @@ async fn test_task_list_sorting(cx: &mut TestAppContext) {
     );
 }
 
+// Zeb removed debug scenarios along with the debugger.
+#[cfg(any())]
 #[gpui::test]
 async fn test_reloading_debug_scenarios(cx: &mut TestAppContext) {
     init_test(cx);

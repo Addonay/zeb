@@ -111,6 +111,16 @@ impl RemoteConnection for WslRemoteConnection {
         bail!("WSL is not supported on Linux")
     }
 
+    fn build_staged_command(
+        &self,
+        _working_dir: Option<String>,
+        _socket_path: &str,
+        _token: &str,
+        _interactive: Interactive,
+    ) -> Result<CommandTemplate> {
+        bail!("WSL is not supported on Linux")
+    }
+
     fn build_forward_ports_command(
         &self,
         _forwards: Vec<(u16, String, u16)>,

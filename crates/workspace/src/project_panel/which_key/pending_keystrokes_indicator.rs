@@ -319,7 +319,7 @@ impl Render for PendingKeystrokesIndicator {
                 })
             })
             .child(
-                KeyBinding::from_keystrokes(render_state.keystrokes.clone(), false)
+                KeyBinding::from_keystrokes(render_state.keystrokes.clone())
                     .size(rems_from_px(12_f32))
                     .style(KeyBindingStyle::Label),
             );

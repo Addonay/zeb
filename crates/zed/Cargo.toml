@@ -2,7 +2,7 @@
 description = "A fast code editor."
 edition.workspace = true
 name = "zed"
-version = "1.32.1"
+version = "1.33.0"
 publish.workspace = true
 license = "GPL-3.0-or-later"
 default-run = "zeb"
@@ -55,11 +55,8 @@ ignored = ["profiling", "tracing"]
 
 
 [features]
-tracy = []
 track-project-leak = ["gpui/leak-detection"]
 test-support = ["gpui/test-support", "workspace/test-support", "project/test-support"]
-visual-tests = ["gpui/test-support", "dep:tempfile", "dep:env_logger", "workspace/test-support", "project/test-support", "text/test-support", "db/test-support", "fs/test-support"]
-__end_to_end_harness = []
 
 [dependencies]
 gpui_platform.workspace = true
@@ -72,7 +69,6 @@ collections.workspace = true
 convert_case.workspace = true
 db.workspace = true
 encoding_rs.workspace = true
-env_logger = { workspace = true, optional = true }
 fs.workspace = true
 futures.workspace = true
 fuzzy.workspace = true
@@ -105,7 +101,6 @@ shellexpand.workspace = true
 smallvec.workspace = true
 smol.workspace = true
 sysinfo.workspace = true
-tempfile = { workspace = true, optional = true }
 text.workspace = true
 theme.workspace = true
 time.workspace = true

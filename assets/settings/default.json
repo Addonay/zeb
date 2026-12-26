@@ -69,17 +69,9 @@
   "ui_font_weight": 400,
   // The default font size for text in the UI
   "ui_font_size": 16,
-  // The font family for agent responses in the agent panel. Falls back to the UI font family if unset.
-  "agent_ui_font_family": null,
-  // The default font size for agent responses in the agent panel. Falls back to the UI font size if unset.
-  "agent_ui_font_size": null,
-  // The font family for user messages in the agent panel. Falls back to the buffer font family if unset.
-  "agent_buffer_font_family": null,
-  // The default font size for user messages in the agent panel.
-  "agent_buffer_font_size": 12,
   // The default font size for the commit editor in the git panel and commit modal.
   "git_commit_buffer_font_size": 12,
-  // The font family for Mermaid diagrams in the agent panel and markdown preview.
+  // The font family for Mermaid diagrams in the markdown preview.
   // Falls back to the UI font family if unset.
   "mermaid_font_family": null,
   // How much to fade out unused code.
@@ -140,11 +132,6 @@
   // 2. Maps `Control` on Linux and Windows and to `Command` on MacOS:
   //    "cmd_or_ctrl" (alias: "cmd", "ctrl")
   "multi_cursor_modifier": "alt",
-  // Whether to enable vim modes and key bindings.
-  "vim_mode": false,
-  // Whether to enable helix mode and key bindings.
-  // Enabling this mode will automatically enable vim mode.
-  "helix_mode": false,
   // Whether to show the informational hover box when moving the mouse
   // over symbols in the editor.
   "hover_popover_enabled": true,
@@ -545,7 +532,6 @@
   // that is syntactically invalid. Keep this in mind when selecting which behavior you would like
   // to use.
   //
-  // Note: This setting has no effect in Vim mode, as rewrap is already allowed everywhere.
   "allow_rewrap": "in_comments",
   // Whether to show tabs and spaces in the editor.
   // This setting can take four values:
@@ -579,8 +565,6 @@
     "quick_actions": true,
     // Whether to show the Selections menu in the editor toolbar.
     "selections_menu": true,
-    // Whether to show agent review buttons in the editor toolbar.
-    "agent_review": true,
     // Whether to show code action buttons in the editor toolbar.
     "code_actions": false,
   },
@@ -606,12 +590,9 @@
     "show_worktree_name": true,
     // Whether to show the project host and name in the titlebar.
     "show_project_items": true,
-    // Whether to show onboarding banners in the titlebar.
-    "show_onboarding_banner": true,
     // Whether to show user picture in the titlebar.
     // Whether to show the user menu in the titlebar.
     "show_user_menu": true,
-    // Whether to show the sign in button in the titlebar.
     // Whether to show the menus in the titlebar.
     "show_menus": false,
     // Whether to open the menus in the titlebar on hover.
@@ -725,8 +706,6 @@
     "runnables": true,
     // Whether to show bookmarks in the gutter.
     "bookmarks": true,
-    // Whether to show breakpoints in the gutter.
-    "breakpoints": true,
     // Whether to show fold buttons in the gutter.
     "folds": true,
     // Minimum number of characters to reserve space for in the gutter.
@@ -797,6 +776,8 @@
     "center_on_match": false,
     // Start searching as you type in project search, without pressing Enter.
     "search_on_type": true,
+    // Whether to move focus to the results when confirming a project search with Enter.
+    "focus_results_on_confirm": true,
   },
   // When to populate a new search's query based on the text under the cursor.
   // This setting can take the following three values:
@@ -1415,8 +1396,6 @@
   //
   // A value of 0 disables modelines support.
   "modeline_lines": 5,
-  // What debuggers are preferred by default for all languages.
-  "debuggers": [],
   // Whether to enable word diff highlighting in the editor.
   //
   // When enabled, changed words within modified lines are highlighted
@@ -2126,7 +2105,6 @@
       "code_actions_on_format": {
         "source.organizeImports": true,
       },
-      "debuggers": ["Delve"],
     },
     "GraphQL": {
       "format_on_save": "on",
@@ -2238,7 +2216,6 @@
     },
     "Rust": {
       "format_on_save": "on",
-      "debuggers": ["CodeLLDB"],
     },
     "SCSS": {
       "prettier": {
@@ -2305,7 +2282,6 @@
       "language_servers": ["zls", "..."],
     },
   },
-  // Settings shared by Copilot Chat and edit predictions.
   // Different settings for specific language models.
   "session": {
     // Whether or not to restore unsaved buffers on restart.
@@ -2453,26 +2429,6 @@
     // Set to 0 to disable output width limits.
     "output_max_width_columns": 0,
   },
-  // Vim settings
-  "vim": {
-    "default_mode": "normal",
-    "toggle_relative_line_numbers": false,
-    "use_system_clipboard": "always",
-    "use_smartcase_find": false,
-    "use_regex_search": true,
-    "gdefault": false,
-    "highlight_on_yank_duration": 200,
-    "custom_digraphs": {},
-    // Cursor shape for each mode.
-    // The shape can be one of the following: "block", "bar", "underline", "hollow".
-    "cursor_shape": {
-      "normal": "block",
-      "replace": "underline",
-      "visual": "block",
-      // Set to "inherit" to use the editor's cursor_shape.
-      "insert": "inherit",
-    },
-  },
   // Which-key popup settings
   "which_key": {
     // Whether to show the which-key popup when holding down key combinations.
@@ -2573,29 +2529,6 @@
   "ssh_connections": [],
   // Whether to read ~/.ssh/config for ssh connection sources.
   "read_ssh_config": true,
-  // Default timeout in seconds for all context server tool calls.
-  // Individual servers can override this in their configuration.
-  // Examples:
-  // "context_servers": {
-  //   "my-stdio-server": {
-  //     "command": "/path/to/server",
-  //     "timeout": 120  // Override: 2 minutes for this server
-  //   },
-  // }
-  // Default: 60
-  // Configures context servers for use by the agent.
-  // Configures agent servers available in the agent panel.
-  "debugger": {
-    "stepping_granularity": "line",
-    "save_breakpoints": true,
-    "timeout": 2000,
-    "dock": "bottom",
-    "default_width": 300,
-    "default_height": 300,
-    "log_dap_communications": true,
-    "format_dap_log_messages": true,
-    "button": true,
-  },
   // Configures any number of settings profiles that are temporarily applied
   // when selected from `settings profile selector: toggle`.
   //
@@ -2609,7 +2542,6 @@
   //   "Presenting": {
   //     "base": "default",
   //     "settings": {
-  //       "agent_ui_font_size": 20.0,
   //       "buffer_font_size": 20.0,
   //       "theme": "One Light",
   //       "ui_font_size": 20.0

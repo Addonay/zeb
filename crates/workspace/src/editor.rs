@@ -479,7 +479,7 @@ impl EditorMode {
     }
 }
 
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, PartialEq)]
 pub enum SoftWrap {
     /// Prefer not to wrap at all.
     ///
@@ -866,7 +866,7 @@ enum ColumnarSelectionState {
 }
 
 /// Represents a button that shows up when hovering over lines in the gutter that don't have
-/// any button on them already (like a bookmark, breakpoint or run indicator).
+/// any button on them already (like a bookmark or run indicator).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct GutterHoverButton {
     display_row: DisplayRow,
@@ -991,7 +991,6 @@ pub struct Editor {
     show_code_actions: Option<bool>,
     show_runnables: Option<bool>,
     show_bookmarks: Option<bool>,
-    show_breakpoints: Option<bool>,
     show_diff_review_button: bool,
     show_wrap_guides: Option<bool>,
     show_indent_guides: Option<bool>,
@@ -1208,7 +1207,6 @@ pub struct EditorSnapshot {
     show_git_diff_gutter: Option<bool>,
     show_code_actions: Option<bool>,
     show_runnables: Option<bool>,
-    show_breakpoints: Option<bool>,
     show_bookmarks: Option<bool>,
     git_blame_gutter_max_author_length: Option<usize>,
     pub display_snapshot: DisplaySnapshot,
@@ -1235,7 +1233,7 @@ pub struct NavigationOverlayLabel {
     pub scale_factor: f32,
 }
 
-#[derive(Default, Debug, Clone, Copy)]
+#[derive(Default, Debug, Clone, Copy, PartialEq)]
 pub struct GutterDimensions {
     pub left_padding: Pixels,
     pub right_padding: Pixels,
@@ -2338,7 +2336,6 @@ impl Editor {
             show_code_actions: None,
             show_runnables: None,
             show_bookmarks: None,
-            show_breakpoints: None,
             show_diff_review_button: false,
             show_wrap_guides: None,
             show_indent_guides,
@@ -2996,7 +2993,6 @@ impl Editor {
             show_code_actions: self.show_code_actions,
             show_runnables: self.show_runnables,
             show_bookmarks: self.show_bookmarks,
-            show_breakpoints: self.show_breakpoints,
             git_blame_gutter_max_author_length,
             scroll_anchor: self.scroll_manager.shared_scroll_anchor(cx),
             display_snapshot,
@@ -4071,24 +4067,25 @@ impl Editor {
     }
 
     fn active_run_indicators(
-        &mut self,
-        range: Range<DisplayRow>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
+        &self,
+        range: Range<Point>,
+        snapshot: &EditorSnapshot,
+        cx: &App,
     ) -> HashSet<DisplayRow> {
-        let snapshot = self.snapshot(window, cx);
-
-        let offset_range_start =
-            snapshot.display_point_to_point(DisplayPoint::new(range.start, 0), Bias::Left);
-
-        let offset_range_end =
-            snapshot.display_point_to_point(DisplayPoint::new(range.end, 0), Bias::Right);
-
-        self.runnables
-            .all_runnables()
+        let mut scanned_buffers = HashSet::default();
+        snapshot
+            .buffer_snapshot()
+            .range_to_buffer_ranges(range.start..range.end)
+            .into_iter()
+            .flat_map(|(buffer, buffer_range, _)| {
+                let rows = buffer.offset_to_point(buffer_range.start.0).row
+                    ..=buffer.offset_to_point(buffer_range.end.0).row;
+                self.runnables
+                    .runnables_in_rows(buffer, rows, &mut scanned_buffers)
+            })
             .filter_map(|tasks| {
                 let multibuffer_point = tasks.offset.to_point(&snapshot.buffer_snapshot());
-                if multibuffer_point < offset_range_start || multibuffer_point > offset_range_end {
+                if multibuffer_point < range.start || multibuffer_point > range.end {
                     return None;
                 }
                 let multibuffer_row = MultiBufferRow(multibuffer_point.row);
@@ -4123,8 +4120,8 @@ impl Editor {
 
     fn active_bookmarks(
         &self,
-        range: Range<DisplayRow>,
-        window: &mut Window,
+        range: Range<Point>,
+        snapshot: &EditorSnapshot,
         cx: &mut Context<Self>,
     ) -> HashSet<DisplayRow> {
         let mut bookmark_display_points = HashSet::default();
@@ -4133,15 +4130,10 @@ impl Editor {
             return bookmark_display_points;
         };
 
-        let snapshot = self.snapshot(window, cx);
-
         let multi_buffer_snapshot = snapshot.buffer_snapshot();
         let Some(project) = self.project() else {
             return bookmark_display_points;
         };
-
-        let range = snapshot.display_point_to_point(DisplayPoint::new(range.start, 0), Bias::Left)
-            ..snapshot.display_point_to_point(DisplayPoint::new(range.end, 0), Bias::Right);
 
         for (buffer_snapshot, range, _excerpt_range) in
             multi_buffer_snapshot.range_to_buffer_ranges(range.start..range.end)
@@ -4202,27 +4194,18 @@ impl Editor {
             })
     }
 
-    /// Get all display points of breakpoints that will be rendered within editor
-    ///
-    /// This function is used to handle overlaps between breakpoints and Code action/runner symbol.
-    /// It's also used to set the color of line numbers with breakpoints to the breakpoint color.
-    /// TODO debugger: Use this function to color toggle symbols that house nested breakpoints
     fn gutter_context_menu(
         &self,
         anchor: Anchor,
         display_row: DisplayRow,
+        snapshot: &EditorSnapshot,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<ContextMenu> {
         let weak_editor = cx.weak_entity();
         let focus_handle = self.focus_handle(cx);
 
-        let row = self
-            .buffer
-            .read(cx)
-            .snapshot(cx)
-            .summary_for_anchor::<Point>(&anchor)
-            .row;
+        let row = snapshot.buffer.summary_for_anchor::<Point>(&anchor).row;
 
         let git_blame_msg = if self.show_git_blame_gutter {
             "Close Git Blame"
@@ -4230,7 +4213,7 @@ impl Editor {
             "Open Git Blame"
         };
 
-        let bookmark = self.bookmark_at_row(row, window, cx);
+        let bookmark = self.bookmark_at_row(row, &snapshot, cx);
 
         let set_bookmark_msg = if bookmark.as_ref().is_some() {
             "Remove Bookmark"
@@ -4240,7 +4223,7 @@ impl Editor {
         let has_bookmark = bookmark.as_ref().is_some();
 
         let clear_runnable_task_status = self
-            .runnable_task_key_for_display_row(display_row, window, cx)
+            .runnable_task_key_for_display_row(display_row, &snapshot)
             .filter(|(buffer_id, buffer_row)| {
                 matches!(
                     self.runnable_task_status(*buffer_id, *buffer_row),
@@ -4317,7 +4300,7 @@ impl Editor {
 
         let focus_handle = self.focus_handle.clone();
         let has_context_menu = self.has_mouse_context_menu();
-        IconButton::new(("add_breakpoint_button", row.0 as usize), intent.icon())
+        IconButton::new(("add_bookmark_button", row.0 as usize), intent.icon())
             .icon_size(IconSize::XSmall)
             .size(ui::ButtonSize::None)
             .icon_color(intent.color())
@@ -4588,8 +4571,8 @@ impl Editor {
 
             // Check whether the just-entered snippet ends with an auto-closable bracket.
             if self.autoclose_regions.is_empty() {
-                let snapshot = self.buffer.read(cx).snapshot(cx);
-                for selection in &mut self.selections.all::<Point>(&self.display_snapshot(cx)) {
+                let snapshot = self.display_snapshot(cx);
+                for selection in &mut self.selections.all::<Point>(&snapshot) {
                     let selection_head = selection.head();
                     let Some(scope) = snapshot.language_scope_at(selection_head) else {
                         continue;
@@ -4608,6 +4591,7 @@ impl Editor {
                         .max();
                     if let Some(max_lookup_length) = max_lookup_length {
                         let next_text = snapshot
+                            .buffer
                             .chars_at(selection_head)
                             .take(max_lookup_length)
                             .collect::<String>();
@@ -4850,9 +4834,10 @@ impl Editor {
         if self.read_only(cx) {
             return;
         }
-        let mut selections = self.selections.all_adjusted(&self.display_snapshot(cx));
+        let snapshot = self.display_snapshot(cx);
+        let mut selections = self.selections.all_adjusted(&snapshot);
         let buffer = self.buffer.read(cx);
-        let snapshot = buffer.snapshot(cx);
+        let snapshot = &snapshot.buffer;
         let rows_iter = selections.iter().map(|s| s.head().row);
         let suggested_indents = snapshot.suggested_indents(rows_iter, cx);
 
@@ -4984,12 +4969,13 @@ impl Editor {
             return;
         }
 
-        let mut selections = self.selections.all::<Point>(&self.display_snapshot(cx));
+        let snapshot = self.display_snapshot(cx);
+        let mut selections = self.selections.all::<Point>(&snapshot);
         let mut prev_edited_row = 0;
         let mut row_delta = 0;
         let mut edits = Vec::new();
         let buffer = self.buffer.read(cx);
-        let snapshot = buffer.snapshot(cx);
+        let snapshot = &snapshot.buffer;
         for selection in &mut selections {
             if selection.start.row != prev_edited_row {
                 row_delta = 0;
@@ -5280,8 +5266,9 @@ impl Editor {
         if self.read_only(cx) {
             return;
         }
+        let snapshot = self.display_snapshot(cx);
         let mut row_ranges = Vec::<Range<MultiBufferRow>>::new();
-        for selection in self.selections.all::<Point>(&self.display_snapshot(cx)) {
+        for selection in self.selections.all::<Point>(&snapshot) {
             let start = MultiBufferRow(selection.start.row);
             // Treat single line selections as if they include the next line. Otherwise this action
             // would do nothing for single line selections individual cursors.
@@ -5309,17 +5296,17 @@ impl Editor {
             row_ranges.push(start..end);
         }
 
-        let snapshot = self.buffer.read(cx).snapshot(cx);
         let mut cursor_positions = Vec::new();
         for row_range in &row_ranges {
-            let anchor = snapshot.anchor_before(Point::new(
+            let anchor = snapshot.buffer.anchor_before(Point::new(
                 row_range.end.previous_row().0,
-                snapshot.line_len(row_range.end.previous_row()),
+                snapshot.buffer.line_len(row_range.end.previous_row()),
             ));
             cursor_positions.push(anchor..anchor);
         }
 
         self.transact(window, cx, |this, window, cx| {
+            let snapshot = this.buffer.read(cx).snapshot(cx);
             for row_range in row_ranges.into_iter().rev() {
                 for row in row_range.iter_rows().rev() {
                     let end_of_line = Point::new(row.0, snapshot.line_len(row));
@@ -5506,17 +5493,13 @@ impl Editor {
             return;
         }
 
-        let snapshot = self.buffer.read(cx).snapshot(cx);
-
         let mut edits = Vec::new();
         let mut boundaries = Vec::new();
 
-        for selection in self
-            .selections
-            .all_adjusted(&self.display_snapshot(cx))
-            .iter()
-        {
+        let snapshot = self.display_snapshot(cx);
+        for selection in self.selections.all_adjusted(&snapshot).iter() {
             let Some(wrap_config) = snapshot
+                .buffer
                 .language_at(selection.start)
                 .and_then(|lang| lang.config().wrap_characters.clone())
             else {
@@ -5635,13 +5618,13 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let display_snapshot = self.display_snapshot(cx);
+        let display_snapshot = self.snapshot(window, cx);
         let display_point = display_row.as_display_point();
         let source = display_snapshot.display_point_to_anchor(display_point, Bias::Left);
         let anchor = position.unwrap_or(source);
 
         // Every entry in this menu either requires a worktree-file-backed buffer
-        // (breakpoints, bookmarks, run to cursor) or is meaningless without one
+        // (bookmarks) or is meaningless without one
         // (git blame), so don't open it for e.g. untitled buffers.
         if !display_snapshot
             .buffer_snapshot()
@@ -5653,7 +5636,8 @@ impl Editor {
             return;
         }
 
-        let context_menu = self.gutter_context_menu(anchor, display_row, window, cx);
+        let context_menu =
+            self.gutter_context_menu(anchor, display_row, &display_snapshot, window, cx);
 
         self.mouse_context_menu = MouseContextMenu::pinned_to_editor(
             self,
@@ -5718,13 +5702,14 @@ impl Editor {
     pub(crate) fn bookmark_at_row(
         &self,
         row: u32,
-        window: &mut Window,
+        snapshot: &EditorSnapshot,
         cx: &mut Context<Self>,
     ) -> Option<Anchor> {
-        let snapshot = self.snapshot(window, cx);
-        let bookmark_position = snapshot.buffer_snapshot().anchor_before(Point::new(row, 0));
-
-        self.bookmark_at_anchor(bookmark_position, &snapshot, cx)
+        self.bookmark_at_anchor(
+            snapshot.buffer_snapshot().anchor_before(Point::new(row, 0)),
+            &snapshot,
+            cx,
+        )
     }
 
     pub(crate) fn bookmark_at_anchor(
@@ -6545,10 +6530,12 @@ impl Editor {
         if self.read_only(cx) {
             return;
         }
-        let buffer = self.buffer.read(cx).snapshot(cx);
+
+        let snapshot = self.display_snapshot(cx);
+        let buffer = &snapshot.buffer;
 
         let mut selections = Vec::new();
-        for selection in self.selections.all_adjusted(&self.display_snapshot(cx)) {
+        for selection in self.selections.all_adjusted(&snapshot) {
             let (start, end) = if selection.is_empty() {
                 let (word_range, _) = buffer.surrounding_word(selection.start, None);
                 (word_range.start, word_range.end)
@@ -8261,8 +8248,9 @@ impl Editor {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let selection = self.selections.newest::<Point>(&self.display_snapshot(cx));
-        let multi_buffer_snapshot = self.buffer.read(cx).snapshot(cx);
+        let snapshot = self.display_snapshot(cx);
+        let selection = self.selections.newest::<Point>(&snapshot);
+        let multi_buffer_snapshot = &snapshot.buffer;
 
         if let Some(file_location) = maybe!({
             let (buffer, range) = multi_buffer_snapshot
@@ -9673,11 +9661,10 @@ impl Editor {
                 }
             }
             None => {
-                let selections = self
-                    .selections
-                    .all::<MultiBufferOffset>(&self.display_snapshot(cx));
+                let snapshot = self.display_snapshot(cx);
+                let selections = self.selections.all::<MultiBufferOffset>(&snapshot);
                 let multi_buffer = self.buffer.read(cx);
-                let multi_buffer_snapshot = multi_buffer.snapshot(cx);
+                let multi_buffer_snapshot = &snapshot.buffer;
                 for selection in selections {
                     for (snapshot, range, anchor) in multi_buffer_snapshot
                         .range_to_buffer_ranges_with_deleted_hunks(selection.range())
@@ -9869,16 +9856,14 @@ impl Editor {
         range: Range<MultiBufferOffsetUtf16>,
         cx: &mut App,
     ) -> Vec<Range<MultiBufferOffsetUtf16>> {
-        let selections = self
-            .selections
-            .all::<MultiBufferOffsetUtf16>(&self.display_snapshot(cx));
+        let snapshot = self.display_snapshot(cx);
+        let selections = self.selections.all::<MultiBufferOffsetUtf16>(&snapshot);
         let newest_selection = selections
             .iter()
             .max_by_key(|selection| selection.id)
             .unwrap();
         let start_delta = range.start.0.0 as isize - newest_selection.start.0.0 as isize;
         let end_delta = range.end.0.0 as isize - newest_selection.end.0.0 as isize;
-        let snapshot = self.buffer.read(cx).read(cx);
         selections
             .into_iter()
             .map(|mut selection| {
@@ -9905,9 +9890,10 @@ impl Editor {
             highlight: Option<&'a str>,
         }
 
-        let snapshot = self.buffer.read(cx).snapshot(cx);
-        let mut selection = self.selections.newest::<Point>(&self.display_snapshot(cx));
-        let max_point = snapshot.max_point();
+        let snapshot = self.display_snapshot(cx);
+        let buffer_snapshot = &snapshot.buffer;
+        let mut selection = self.selections.newest::<Point>(&snapshot);
+        let max_point = buffer_snapshot.max_point();
 
         let range = if self.selections.line_mode() {
             selection.start = Point::new(selection.start.row, 0);
@@ -9920,7 +9906,7 @@ impl Editor {
             selection.range()
         };
 
-        let chunks = snapshot.chunks(
+        let chunks = buffer_snapshot.chunks(
             range,
             LanguageAwareStyling {
                 tree_sitter: true,
@@ -10239,8 +10225,13 @@ impl Editor {
         let font_id = window.text_system().resolve_font(&style.text.font());
         let font_size = style.text.font_size.to_pixels(window.rem_size());
         let line_height = style.text.line_height_in_pixels(window.rem_size());
-        let em_width = window.text_system().em_width(font_id, font_size).unwrap();
-        let em_advance = window.text_system().em_advance(font_id, font_size).unwrap();
+        let text_system = window.text_system();
+        let em_advance = text_system
+            .em_advance(font_id, font_size)
+            .unwrap_or_else(|_| text_system.em_layout_width(font_id, font_size));
+        let em_width = text_system
+            .em_width(font_id, font_size)
+            .unwrap_or(em_advance);
 
         CharacterDimensions {
             em_width,
@@ -11511,7 +11502,6 @@ impl EditorSnapshot {
             };
 
             let show_runnables = self.show_runnables.unwrap_or(gutter_settings.runnables);
-            let show_breakpoints = self.show_breakpoints.unwrap_or(gutter_settings.breakpoints);
             let show_bookmarks = self.show_bookmarks.unwrap_or(gutter_settings.bookmarks);
 
             let git_blame_entries_width =
@@ -11532,9 +11522,9 @@ impl EditorSnapshot {
             let left_padding = git_blame_entries_width.unwrap_or(Pixels::ZERO)
                 + if !is_singleton {
                     ch_width * 4.0
-                // runnables, breakpoints and bookmarks are shown in the same place
+                // runnables and bookmarks are shown in the same place
                 // if all three are there only the runnable is shown
-                } else if show_runnables || show_breakpoints || show_bookmarks {
+                } else if show_runnables || show_bookmarks {
                     ch_width * 3.0
                 } else if show_git_gutter && show_line_numbers {
                     ch_width * 2.0
@@ -11570,19 +11560,21 @@ impl EditorSnapshot {
         }
     }
 
-    /// Returns the line delta from `base` to `line` in the multibuffer, ignoring wrapped lines.
+    /// Returns the line delta from the caret to a display row, excluding folded buffers.
     ///
-    /// This is positive if `base` is before `line`.
+    /// This is positive if the caret is before the display row.
     fn relative_line_delta(
         &self,
         current_selection_head: DisplayRow,
         first_visible_row: DisplayRow,
         consider_wrapped_lines: bool,
     ) -> i64 {
+        let rows = current_selection_head.min(first_visible_row)
+            ..current_selection_head.max(first_visible_row);
         let current_selection_head = current_selection_head.as_display_point().to_point(self);
         let first_visible_row = first_visible_row.as_display_point().to_point(self);
 
-        if consider_wrapped_lines {
+        let delta = if consider_wrapped_lines {
             let wrap_snapshot = self.wrap_snapshot();
             let base_wrap_row = wrap_snapshot
                 .make_wrap_point(current_selection_head, Bias::Left)
@@ -11602,7 +11594,9 @@ impl EditorSnapshot {
                 .row();
 
             fold_row as i64 - base_fold_row as i64
-        }
+        };
+        let hidden_rows = self.folded_buffer_row_count(rows, consider_wrapped_lines);
+        delta - delta.signum() * i64::from(hidden_rows)
     }
 
     /// Returns the unsigned relative line number to display for each row in `rows`.
@@ -11619,9 +11613,10 @@ impl EditorSnapshot {
             .take(rows.len())
             .enumerate()
             .map(|(index, row_info)| (DisplayRow(rows.start.0 + index as u32), row_info))
-            .filter(|(_row, row_info)| {
+            .filter(|(row, row_info)| {
                 row_info.buffer_row.is_some()
                     || (count_wrapped_lines && row_info.wrapped_buffer_row.is_some())
+                    || (*row == current_selection_head && self.is_folded_buffer_header(*row))
             })
             .peekable();
 

@@ -104,6 +104,7 @@ url.workspace = true
 urlencoding.workspace = true
 usvg.workspace = true
 util.workspace = true
+uuid = { workspace = true, features = ["v4"] }
 wasm-encoder.workspace = true
 wasmparser.workspace = true
 wasmtime.workspace = true

@@ -8,7 +8,7 @@ pub use crate::{
     diagnostic_set::DiagnosticSet, proto,
 };
 use crate::{
-    DebuggerTextObject, LanguageScope, ModelineSettings, Outline, OutlineConfig, PLAIN_TEXT,
+    LanguageScope, ModelineSettings, Outline, OutlineConfig, PLAIN_TEXT,
     RunnableTag, TextObject, TreeSitterOptions,
     diagnostic_set::{DiagnosticEntry, DiagnosticEntryRef, DiagnosticGroup},
     language_settings::{AutoIndentMode, LanguageSettings},
@@ -2975,6 +2975,15 @@ impl Buffer {
                     } = &mode
                     {
                         original_indent_column = Some(if new_text.starts_with('\n') {
+                            // Keep the last blank line so the range stays within the edit.
+                            while let Some((line, rest)) =
+                                new_text[range_of_insertion_to_indent.clone()].split_once('\n')
+                                && !rest.is_empty()
+                                && line.chars().all(char::is_whitespace)
+                            {
+                                range_of_insertion_to_indent.start += line.len() + 1;
+                            }
+
                             indent_size_for_text(
                                 new_text[range_of_insertion_to_indent.clone()].chars(),
                             )
@@ -5020,73 +5029,6 @@ impl BufferSnapshot {
         self.syntax.matches(range, self, query)
     }
 
-    pub fn debug_variables_query<T: ToOffset>(
-        &self,
-        range: Range<T>,
-    ) -> impl Iterator<Item = (Range<usize>, DebuggerTextObject)> + '_ {
-        let range = range.start.to_previous_offset(self)..range.end.to_next_offset(self);
-
-        let mut matches = self.syntax.matches_with_options(
-            range.clone(),
-            &self.text,
-            TreeSitterOptions::default(),
-            |grammar| grammar.debug_variables_config.as_ref().map(|c| &c.query),
-        );
-
-        let configs = matches
-            .grammars()
-            .iter()
-            .map(|grammar| grammar.debug_variables_config.as_ref())
-            .collect::<Vec<_>>();
-
-        let mut captures = Vec::<(Range<usize>, DebuggerTextObject)>::new();
-
-        iter::from_fn(move || {
-            loop {
-                while let Some(capture) = captures.pop() {
-                    if capture.0.overlaps(&range) {
-                        return Some(capture);
-                    }
-                }
-
-                let mat = matches.peek()?;
-
-                let Some(config) = configs[mat.grammar_index].as_ref() else {
-                    matches.advance();
-                    continue;
-                };
-
-                for capture in mat.captures {
-                    let Some(ix) = config
-                        .objects_by_capture_ix
-                        .binary_search_by_key(&capture.index, |e| e.0)
-                        .ok()
-                    else {
-                        continue;
-                    };
-                    let text_object = config.objects_by_capture_ix[ix].1;
-                    let byte_range = capture.node.byte_range();
-
-                    let mut found = false;
-                    for (range, existing) in captures.iter_mut() {
-                        if existing == &text_object {
-                            range.start = range.start.min(byte_range.start);
-                            range.end = range.end.max(byte_range.end);
-                            found = true;
-                            break;
-                        }
-                    }
-
-                    if !found {
-                        captures.push((byte_range, text_object));
-                    }
-                }
-
-                matches.advance();
-            }
-        })
-    }
-
     pub fn text_object_ranges<T: ToOffset>(
         &self,
         range: Range<T>,
@@ -5249,12 +5191,7 @@ impl BufferSnapshot {
             impl Iterator<Item = &Selection<Anchor>> + '_,
         ),
     > + '_ {
-        self.remote_selections
-            .iter()
-            .filter(move |(replica_id, set)| {
-                (include_local || **replica_id != self.text.replica_id())
-                    && !set.selections.is_empty()
-            })
+        self.selection_sets(include_local)
             .map(move |(replica_id, set)| {
                 let start_ix = match set.selections.binary_search_by(|probe| {
                     probe.end.cmp(&range.start, self).then(Ordering::Greater)
@@ -5273,6 +5210,23 @@ impl BufferSnapshot {
                     set.cursor_shape,
                     set.selections[start_ix..end_ix].iter(),
                 )
+            })
+    }
+
+    /// Returns if another replica, such as a collaborator or the agent, has selections in this buffer.
+    pub fn has_remote_selections(&self) -> bool {
+        self.selection_sets(false).next().is_some()
+    }
+
+    fn selection_sets(
+        &self,
+        include_local: bool,
+    ) -> impl Iterator<Item = (&ReplicaId, &SelectionSet)> + '_ {
+        self.remote_selections
+            .iter()
+            .filter(move |(replica_id, set)| {
+                (include_local || **replica_id != self.text.replica_id())
+                    && !set.selections.is_empty()
             })
     }
 

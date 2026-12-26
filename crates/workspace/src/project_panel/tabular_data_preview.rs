@@ -8,7 +8,7 @@ use crate::{Item, Pane, Workspace};
 
 use crate::project_panel::tabular_data_preview::parser::EditorState;
 
-pub use crate::project_panel::tabular_data_preview::table_view::{CellSelection, PerformanceMetrics, TableView};
+pub use crate::project_panel::tabular_data_preview::table_view::{CellSelection, TableView};
 
 mod parser;
 mod renderer;

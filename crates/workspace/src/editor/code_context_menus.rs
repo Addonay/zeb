@@ -15,8 +15,6 @@ use ordered_float::OrderedFloat;
 use project::lsp_store::CompletionDocumentation;
 use project::{CodeAction, Completion, CompletionGroup, TaskSourceKind};
 use project::{CompletionDisplayOptions, CompletionSource};
-use language::task::DebugScenario;
-use language::task::TaskContext;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -42,7 +40,7 @@ use crate::editor::{
     split_words, styled_runs_for_code_label,
 };
 use crate::editor::{CodeActionSource, EditorSettings};
-use collections::{HashSet, VecDeque};
+use collections::{HashMap, HashSet, VecDeque};
 use settings::{CompletionDetailAlignment, CompletionMenuItemKind, Settings, SnippetSortOrder};
 
 pub const MENU_GAP: Pixels = px(4.);
@@ -67,6 +65,8 @@ const MARKDOWN_CACHE_AFTER_ITEMS: usize = 2;
 // Number of items beyond the visible items to resolve documentation.
 const RESOLVE_BEFORE_ITEMS: usize = 4;
 const RESOLVE_AFTER_ITEMS: usize = 4;
+
+const MAX_FILTER_MATCHES: usize = 1000;
 
 #[derive(Clone, Debug)]
 pub enum CompletionMenuEntry {
@@ -254,6 +254,7 @@ pub struct CompletionsMenu {
     pub completions: Rc<RefCell<Box<[Completion]>>>,
     /// String match candidate for each completion, grouped by `match_start`.
     match_candidates: Arc<[(Option<text::Anchor>, Vec<StringMatchCandidate>)]>,
+    preselected_candidates: Arc<HashSet<usize>>,
     label_match_state: LabelMatchState,
     /// Entries displayed in the menu, which is a filtered and sorted subset of `match_candidates`.
     pub entries: Rc<RefCell<Box<[CompletionMenuEntry]>>>,
@@ -306,6 +307,7 @@ pub struct CompletionMatchResults {
     filter_matches: Vec<StringMatch>,
     /// Fuzzy match result against the displayed label
     label_matches: Box<[Option<StringMatch>]>,
+    preselected_candidate: Option<usize>,
 }
 
 /// The state for a second fuzzy match against the displayed label, used to
@@ -373,6 +375,19 @@ impl CompletionsMenu {
             .into_group_map_by(|candidate| completions[candidate.id].match_start)
             .into_iter()
             .collect();
+        let preselected_candidates = Arc::new(
+            completions
+                .iter()
+                .enumerate()
+                .filter(|(_, completion)| {
+                    completion
+                        .source
+                        .lsp_completion(false)
+                        .is_some_and(|lsp_completion| lsp_completion.preselect == Some(true))
+                })
+                .map(|(candidate_id, _)| candidate_id)
+                .collect::<HashSet<_>>(),
+        );
         let label_match_state = LabelMatchState::new(&completions);
 
         let completions_menu = Self {
@@ -386,6 +401,7 @@ impl CompletionsMenu {
             show_completion_documentation,
             completions: RefCell::new(completions).into(),
             match_candidates,
+            preselected_candidates,
             label_match_state,
             entries: Rc::new(RefCell::new(Box::new([]))),
             selected_item: 0,
@@ -466,6 +482,7 @@ impl CompletionsMenu {
             buffer,
             completions: RefCell::new(completions).into(),
             match_candidates,
+            preselected_candidates: Arc::default(),
             label_match_state,
             entries: RefCell::new(entries).into(),
             selected_item: 0,
@@ -565,6 +582,8 @@ impl CompletionsMenu {
     ) {
         if self.selected_item != match_index {
             self.selected_item = match_index;
+            self.scroll_handle
+                .scroll_to_item(self.selected_item, ScrollStrategy::Nearest);
             self.handle_selection_changed(provider, window, cx);
         }
     }
@@ -643,8 +662,6 @@ impl CompletionsMenu {
         window: &mut Window,
         cx: &mut Context<Editor>,
     ) {
-        self.scroll_handle
-            .scroll_to_item(self.selected_item, ScrollStrategy::Nearest);
         if let Some(provider) = provider {
             let entries = self.entries.borrow();
             let entry = if self.selected_item < entries.len() {
@@ -700,9 +717,11 @@ impl CompletionsMenu {
         } else if self.selected_item == entries.len() - 1 {
             entries.len().saturating_sub(visible_count)..entries.len()
         } else {
-            last_rendered_range.map_or(0..0, |range| {
-                min(range.start, entries.len())..min(range.end, entries.len())
-            })
+            let range = last_rendered_range.unwrap_or_else(|| {
+                let start = self.selected_item.saturating_sub(visible_count / 2);
+                start..start + visible_count
+            });
+            min(range.start, entries.len())..min(range.end, entries.len())
         };
 
         // Expand the range to resolve more completions than are predicted to be visible, to reduce
@@ -1377,36 +1396,67 @@ impl CompletionsMenu {
         let label_match_candidates = self.label_match_state.candidates.clone();
         let cancel_filter = self.cancel_filter.clone();
         let default_query = query.clone();
+        let preselected_candidates = self.preselected_candidates.clone();
 
         let matches_task = cx.background_spawn(async move {
-            let queries_and_candidates = match_candidates
-                .iter()
-                .map(|(query_start, candidates)| {
-                    let query_for_batch = match query_start {
-                        Some(start) => {
-                            Arc::new(buffer_snapshot.text_for_range(*start..query_end).collect())
-                        }
-                        None => default_query.clone(),
-                    };
-                    (query_for_batch, candidates)
-                })
-                .collect_vec();
-
+            let mut query_at_anchor = HashMap::default();
+            let mut recovered_candidates = HashSet::default();
             let mut filter_match_results = vec![];
             let mut label_match_results =
                 std::iter::repeat_n(None, label_match_candidates.len()).collect::<Box<[_]>>();
-            for (query, match_candidates) in queries_and_candidates {
+            for (query_start, match_candidates) in match_candidates.iter() {
+                let query = match query_start {
+                    Some(start) => query_at_anchor
+                        .entry(*start)
+                        .or_insert_with(|| {
+                            buffer_snapshot
+                                .text_for_range(*start..query_end)
+                                .collect::<String>()
+                        })
+                        .as_str(),
+                    None => default_query.as_str(),
+                };
                 let smart_case = query.chars().any(|character| character.is_uppercase());
-                let filter_matches = fuzzy::match_strings(
-                    &match_candidates,
-                    &query,
+                let mut filter_matches = fuzzy::match_strings(
+                    match_candidates,
+                    query,
                     smart_case,
                     false,
-                    1000,
+                    MAX_FILTER_MATCHES,
                     &cancel_filter,
                     background_executor.clone(),
                 )
                 .await;
+                if filter_matches.len() == MAX_FILTER_MATCHES && !preselected_candidates.is_empty()
+                {
+                    let kept_candidates = filter_matches
+                        .iter()
+                        .map(|filter_match| filter_match.candidate_id)
+                        .collect::<HashSet<_>>();
+                    let dropped_preselected_candidates = match_candidates
+                        .iter()
+                        .filter(|candidate| {
+                            preselected_candidates.contains(&candidate.id)
+                                && !kept_candidates.contains(&candidate.id)
+                        })
+                        .collect_vec();
+                    let recovered_matches = fuzzy::match_strings(
+                        &dropped_preselected_candidates,
+                        query,
+                        smart_case,
+                        false,
+                        dropped_preselected_candidates.len(),
+                        &cancel_filter,
+                        background_executor.clone(),
+                    )
+                    .await;
+                    recovered_candidates.extend(
+                        recovered_matches
+                            .iter()
+                            .map(|recovered_match| recovered_match.candidate_id),
+                    );
+                    filter_matches.extend(recovered_matches);
+                }
                 if query.is_empty() {
                     filter_match_results.extend(filter_matches);
                     continue;
@@ -1431,7 +1481,7 @@ impl CompletionsMenu {
                 }
                 let label_matches = fuzzy::match_strings(
                     &matching_label_candidates,
-                    &query,
+                    query,
                     smart_case,
                     false,
                     matching_label_candidates.len(),
@@ -1445,24 +1495,35 @@ impl CompletionsMenu {
                 }
                 filter_match_results.extend(filter_matches);
             }
-            CompletionMatchResults {
-                filter_matches: filter_match_results,
-                label_matches: label_match_results,
-            }
+            (
+                CompletionMatchResults {
+                    filter_matches: filter_match_results,
+                    label_matches: label_match_results,
+                    preselected_candidate: None,
+                },
+                query_at_anchor,
+                recovered_candidates,
+            )
         });
 
         let completions = self.completions.clone();
+        let preselected_candidates = self.preselected_candidates.clone();
         let sort_completions = self.sort_completions;
         let snippet_sort_order = self.snippet_sort_order;
         cx.foreground_executor().spawn(async move {
-            let mut results = matches_task.await;
+            let (mut results, query_at_anchor, recovered_candidates) = matches_task.await;
 
             let completions_ref = completions.borrow();
+            let query_for_start = |match_start: Option<text::Anchor>| {
+                match_start
+                    .and_then(|start| query_at_anchor.get(&start))
+                    .map_or(query.as_str(), String::as_str)
+            };
 
             if sort_completions {
                 results.filter_matches = Self::sort_string_matches(
                     results.filter_matches,
-                    Some(&query), // used for non-snippets only
+                    &query_for_start,
                     snippet_sort_order,
                     &completions_ref,
                 );
@@ -1478,6 +1539,19 @@ impl CompletionsMenu {
                 }
             });
 
+            let preselected = preselected_candidate(
+                &results.filter_matches,
+                &preselected_candidates,
+                &query_for_start,
+                snippet_sort_order,
+                &completions_ref,
+            );
+            results.filter_matches.retain(|filter_match| {
+                !recovered_candidates.contains(&filter_match.candidate_id)
+                    || preselected == Some(filter_match.candidate_id)
+            });
+            results.preselected_candidate = preselected;
+
             results
         })
     }
@@ -1492,10 +1566,12 @@ impl CompletionsMenu {
         let CompletionMatchResults {
             filter_matches,
             label_matches,
+            preselected_candidate,
         } = match_results;
         let completions = self.completions.borrow();
         let mut entries: Vec<CompletionMenuEntry> = Vec::with_capacity(filter_matches.len());
         let mut last_group: Option<&CompletionGroup> = None;
+        let mut preselected_entry = None;
         for mat in filter_matches {
             let group = completions[mat.candidate_id].group.as_ref();
             if group != last_group {
@@ -1509,44 +1585,30 @@ impl CompletionsMenu {
                 }
                 last_group = group;
             }
+            if preselected_candidate == Some(mat.candidate_id) {
+                preselected_entry = Some(entries.len());
+            }
             entries.push(CompletionMenuEntry::Match(mat));
         }
         drop(completions);
         *self.label_match_state.label_matches.borrow_mut() = label_matches;
         *self.entries.borrow_mut() = entries.into_boxed_slice();
-        self.selected_item = self.find_selectable_entry(0, true).unwrap_or(0);
+        self.selected_item = preselected_entry
+            .or_else(|| self.find_selectable_entry(0, true))
+            .unwrap_or(0);
+        self.scroll_handle
+            .scroll_to_item_strict(self.selected_item, ScrollStrategy::Center);
+        *self.last_rendered_range.borrow_mut() = None;
         self.handle_selection_changed(provider.as_deref(), window, cx);
     }
 
-    pub fn sort_string_matches(
+    pub fn sort_string_matches<'query>(
         matches: Vec<StringMatch>,
-        query: Option<&str>,
+        query_for_start: impl Fn(Option<text::Anchor>) -> &'query str,
         snippet_sort_order: SnippetSortOrder,
         completions: &[Completion],
     ) -> Vec<StringMatch> {
         let mut matches = matches;
-
-        #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
-        enum MatchTier<'a> {
-            WordStartMatch {
-                sort_exact: Reverse<i32>,
-                sort_snippet: Reverse<i32>,
-                sort_score: Reverse<OrderedFloat<f64>>,
-                sort_positions: Vec<usize>,
-                sort_exact_case_matches: Reverse<usize>,
-                sort_text: Option<&'a str>,
-                sort_kind: usize,
-                sort_label: &'a str,
-            },
-            OtherMatch {
-                sort_score: Reverse<OrderedFloat<f64>>,
-            },
-        }
-
-        let query_start_lower = query
-            .as_ref()
-            .and_then(|q| q.chars().next())
-            .and_then(|c| c.to_lowercase().next());
 
         if snippet_sort_order == SnippetSortOrder::None {
             matches
@@ -1555,63 +1617,12 @@ impl CompletionsMenu {
 
         // The key allocates, so build it once per match.
         matches.sort_by_cached_key(|string_match| {
-            let completion = &completions[string_match.candidate_id];
-
-            let sort_text = match &completion.source {
-                CompletionSource::Lsp { lsp_completion, .. } => lsp_completion.sort_text.as_deref(),
-                CompletionSource::Dap { sort_text } => Some(sort_text.as_str()),
-                _ => None,
-            };
-
-            let (sort_kind, sort_label) = completion.sort_key();
-
-            let score = string_match.score;
-            let sort_score = Reverse(OrderedFloat(score));
-
-            // Snippets do their own first-letter matching logic elsewhere.
-            let is_snippet = completion.is_snippet_kind();
-            let query_start_doesnt_match_split_words = !is_snippet
-                && query_start_lower
-                    .map(|query_char| {
-                        !split_words(&string_match.string).any(|word| {
-                            word.chars().next().and_then(|c| c.to_lowercase().next())
-                                == Some(query_char)
-                        })
-                    })
-                    .unwrap_or(false);
-
-            if query_start_doesnt_match_split_words {
-                MatchTier::OtherMatch { sort_score }
-            } else {
-                let sort_snippet = match snippet_sort_order {
-                    SnippetSortOrder::Top => Reverse(if is_snippet { 1 } else { 0 }),
-                    SnippetSortOrder::Bottom => Reverse(if is_snippet { 0 } else { 1 }),
-                    SnippetSortOrder::Inline => Reverse(0),
-                    SnippetSortOrder::None => Reverse(0),
-                };
-                let sort_positions = string_match.positions.clone();
-                let sort_exact_case_matches = Reverse(exact_case_match_count(
-                    query.unwrap_or_default(),
-                    string_match,
-                ));
-                // This exact matching won't work for multi-word snippets, but it's fine
-                let sort_exact = Reverse(if Some(completion.filter_text()) == query {
-                    1
-                } else {
-                    0
-                });
-
-                MatchTier::WordStartMatch {
-                    sort_exact,
-                    sort_snippet,
-                    sort_score,
-                    sort_positions,
-                    sort_exact_case_matches,
-                    sort_text,
-                    sort_kind,
-                    sort_label,
-                }
-            }
+            match_tier(
+                string_match,
+                completions,
+                &query_for_start,
+                snippet_sort_order,
+            )
         });
 
         matches
@@ -1848,6 +1859,149 @@ fn exact_case_match_count(query: &str, string_match: &StringMatch) -> usize {
     exact_matches
 }
 
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum MatchTier<'a> {
+    WordStartMatch {
+        sort_exact: Reverse<i32>,
+        sort_snippet: Reverse<i32>,
+        sort_score: Reverse<OrderedFloat<f64>>,
+        sort_positions: Vec<usize>,
+        sort_exact_case_matches: Reverse<usize>,
+        sort_text: Option<&'a str>,
+        sort_kind: usize,
+        sort_label: &'a str,
+    },
+    OtherMatch {
+        sort_score: Reverse<OrderedFloat<f64>>,
+    },
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum MatchQuality {
+    WordStartMatch {
+        sort_exact: Reverse<i32>,
+        sort_score: Reverse<OrderedFloat<f64>>,
+        sort_positions: Vec<usize>,
+        sort_exact_case_matches: Reverse<usize>,
+    },
+    OtherMatch {
+        sort_score: Reverse<OrderedFloat<f64>>,
+    },
+}
+
+impl From<MatchTier<'_>> for MatchQuality {
+    fn from(match_tier: MatchTier<'_>) -> Self {
+        match match_tier {
+            MatchTier::WordStartMatch {
+                sort_exact,
+                sort_score,
+                sort_positions,
+                sort_exact_case_matches,
+                ..
+            } => Self::WordStartMatch {
+                sort_exact,
+                sort_score,
+                sort_positions,
+                sort_exact_case_matches,
+            },
+            MatchTier::OtherMatch { sort_score } => Self::OtherMatch { sort_score },
+        }
+    }
+}
+
+fn match_tier<'a, 'query>(
+    string_match: &StringMatch,
+    completions: &'a [Completion],
+    query_for_start: impl Fn(Option<text::Anchor>) -> &'query str,
+    snippet_sort_order: SnippetSortOrder,
+) -> MatchTier<'a> {
+    let completion = &completions[string_match.candidate_id];
+
+    let sort_text = match &completion.source {
+        CompletionSource::Lsp { lsp_completion, .. } => lsp_completion.sort_text.as_deref(),
+        CompletionSource::Dap { sort_text } => Some(sort_text.as_str()),
+        _ => None,
+    };
+
+    let (sort_kind, sort_label) = completion.sort_key();
+
+    let score = string_match.score;
+    let sort_score = Reverse(OrderedFloat(score));
+
+    // Snippets do their own first-letter matching logic elsewhere.
+    let is_snippet = completion.is_snippet_kind();
+    let query = query_for_start(completion.match_start);
+    let query_start_lower = query
+        .chars()
+        .next()
+        .and_then(|character| character.to_lowercase().next());
+    let query_start_doesnt_match_split_words = !is_snippet
+        && query_start_lower
+            .map(|query_char| {
+                !split_words(&string_match.string).any(|word| {
+                    word.chars().next().and_then(|c| c.to_lowercase().next()) == Some(query_char)
+                })
+            })
+            .unwrap_or(false);
+
+    if query_start_doesnt_match_split_words {
+        MatchTier::OtherMatch { sort_score }
+    } else {
+        let sort_snippet = match snippet_sort_order {
+            SnippetSortOrder::Top => Reverse(if is_snippet { 1 } else { 0 }),
+            SnippetSortOrder::Bottom => Reverse(if is_snippet { 0 } else { 1 }),
+            SnippetSortOrder::Inline => Reverse(0),
+            SnippetSortOrder::None => Reverse(0),
+        };
+        let sort_positions = string_match.positions.clone();
+        let sort_exact_case_matches = Reverse(exact_case_match_count(query, string_match));
+        let sort_exact = Reverse(if completion.filter_text() == query {
+            1
+        } else {
+            0
+        });
+
+        MatchTier::WordStartMatch {
+            sort_exact,
+            sort_snippet,
+            sort_score,
+            sort_positions,
+            sort_exact_case_matches,
+            sort_text,
+            sort_kind,
+            sort_label,
+        }
+    }
+}
+
+fn preselected_candidate<'query>(
+    matches: &[StringMatch],
+    preselected_candidates: &HashSet<usize>,
+    query_for_start: impl Fn(Option<text::Anchor>) -> &'query str,
+    snippet_sort_order: SnippetSortOrder,
+    completions: &[Completion],
+) -> Option<usize> {
+    let match_quality = |string_match: &StringMatch| {
+        MatchQuality::from(match_tier(
+            string_match,
+            completions,
+            &query_for_start,
+            snippet_sort_order,
+        ))
+    };
+    let first_preselected = matches
+        .iter()
+        .position(|string_match| preselected_candidates.contains(&string_match.candidate_id))?;
+    let best_quality = matches.iter().map(match_quality).min()?;
+    matches[first_preselected..]
+        .iter()
+        .find(|string_match| {
+            preselected_candidates.contains(&string_match.candidate_id)
+                && match_quality(string_match) == best_quality
+        })
+        .map(|string_match| string_match.candidate_id)
+}
+
 #[derive(Clone)]
 pub struct AvailableCodeAction {
     pub action: CodeAction,
@@ -1858,22 +2012,16 @@ pub struct AvailableCodeAction {
 pub struct CodeActionContents {
     tasks: Option<Rc<ResolvedTasks>>,
     actions: Option<Rc<[AvailableCodeAction]>>,
-    debug_scenarios: Vec<DebugScenario>,
-    pub(crate) context: TaskContext,
 }
 
 impl CodeActionContents {
     pub(crate) fn new(
         tasks: Option<ResolvedTasks>,
         actions: Option<Rc<[AvailableCodeAction]>>,
-        debug_scenarios: Vec<DebugScenario>,
-        context: TaskContext,
     ) -> Self {
         Self {
             tasks: tasks.map(Rc::new),
             actions,
-            debug_scenarios,
-            context,
         }
     }
 
@@ -1884,7 +2032,7 @@ impl CodeActionContents {
     fn len(&self) -> usize {
         let tasks_len = self.tasks.as_ref().map_or(0, |tasks| tasks.templates.len());
         let code_actions_len = self.actions.as_ref().map_or(0, |actions| actions.len());
-        tasks_len + code_actions_len + self.debug_scenarios.len()
+        tasks_len + code_actions_len
     }
 
     pub fn is_empty(&self) -> bool {
@@ -1906,12 +2054,6 @@ impl CodeActionContents {
                     provider: available.provider.clone(),
                 })
             }))
-            .chain(
-                self.debug_scenarios
-                    .iter()
-                    .cloned()
-                    .map(CodeActionsItem::DebugScenario),
-            )
     }
 
     pub fn get(&self, mut index: usize) -> Option<CodeActionsItem> {
@@ -1928,15 +2070,10 @@ impl CodeActionContents {
                     action: available.action.clone(),
                     provider: available.provider.clone(),
                 });
-            } else {
-                index -= actions.len();
             }
         }
 
-        self.debug_scenarios
-            .get(index)
-            .cloned()
-            .map(CodeActionsItem::DebugScenario)
+        None
     }
 }
 
@@ -1947,7 +2084,6 @@ pub enum CodeActionsItem {
         action: CodeAction,
         provider: Rc<dyn CodeActionProvider>,
     },
-    DebugScenario(DebugScenario),
 }
 
 impl CodeActionsItem {
@@ -1955,7 +2091,6 @@ impl CodeActionsItem {
         match self {
             Self::CodeAction { action, .. } => action.lsp_action.title().to_owned(),
             Self::Task(_, task) => task.resolved_label.clone(),
-            Self::DebugScenario(scenario) => scenario.label.to_string(),
         }
     }
 
@@ -1963,7 +2098,6 @@ impl CodeActionsItem {
         match self {
             Self::CodeAction { action, .. } => action.lsp_action.title().replace("\n", ""),
             Self::Task(_, task) => task.resolved_label.replace("\n", ""),
-            Self::DebugScenario(scenario) => format!("debug: {}", scenario.label),
         }
     }
 }
@@ -2117,9 +2251,6 @@ impl CodeActionsMenu {
                     CodeActionsItem::Task(_, task) => task.resolved_label.chars().count(),
                     CodeActionsItem::CodeAction { action, .. } => {
                         action.lsp_action.title().chars().count()
-                    }
-                    CodeActionsItem::DebugScenario(scenario) => {
-                        format!("debug: {}", scenario.label).chars().count()
                     }
                 })
                 .map(|(ix, _)| ix),

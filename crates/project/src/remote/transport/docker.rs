@@ -29,7 +29,7 @@ use rpc::proto::Envelope;
 use crate::remote::{
     RemoteArch, RemoteClientDelegate, RemoteConnection, RemoteConnectionOptions, RemoteOs,
     RemotePlatform,
-    command::RemoteCommand,
+    command::{RemoteCommand, staged_launcher_args},
     remote_client::{CommandTemplate, Interactive},
     transport::parse_platform,
 };
@@ -67,6 +67,18 @@ pub(crate) struct DockerExecConnection {
 }
 
 impl DockerExecConnection {
+    fn remote_binary_path(&self) -> Result<String> {
+        let relative_path = self
+            .remote_binary_relpath
+            .as_ref()
+            .context("Remote binary path not set")?;
+        Ok(format!(
+            "{}/{}",
+            self.remote_dir_for_server.trim_end_matches('/'),
+            relative_path.display(PathStyle::Unix),
+        ))
+    }
+
     pub async fn new(
         connection_options: DockerConnectionOptions,
         delegate: Arc<dyn RemoteClientDelegate>,
@@ -845,39 +857,9 @@ impl RemoteConnection for DockerExecConnection {
         })
     }
 
-    fn build_stdio_command(
-        &self,
-        mut command: RemoteCommand,
-    ) -> Result<(CommandTemplate, Vec<u8>)> {
-        let remote_binary_relpath = self
-            .remote_binary_relpath
-            .as_ref()
-            .context("Remote binary path not set")?;
-        let mut env = self
-            .connection_options
-            .remote_env
-            .iter()
-            .map(|(name, value)| (name.clone(), value.clone()))
-            .collect::<HashMap<_, _>>();
-        env.extend(command.env);
-        command.env = env;
+    fn build_stdio_command(&self, command: RemoteCommand) -> Result<(CommandTemplate, Vec<u8>)> {
+        let mut command = self.prepare_remote_command(command);
         command.retain_valid_env();
-        if let Some(working_dir) = command.working_dir.take() {
-            let working_dir = RemotePathBuf::new(working_dir, self.path_style()).to_string();
-            command.working_dir = Some(match working_dir.strip_prefix("~/") {
-                Some(remainder) => format!(
-                    "{}/{}",
-                    self.remote_dir_for_server.trim_end_matches('/'),
-                    remainder.trim_start_matches('/')
-                ),
-                None => working_dir,
-            });
-        }
-        let remote_binary_path = format!(
-            "{}/{}",
-            self.remote_dir_for_server.trim_end_matches('/'),
-            remote_binary_relpath.display(PathStyle::Unix),
-        );
         let mut args = vec![
             String::from("exec"),
             String::from("-u"),
@@ -890,7 +872,7 @@ impl RemoteConnection for DockerExecConnection {
         args.extend([
             String::from("-i"),
             self.connection_options.container_id.clone(),
-            remote_binary_path,
+            self.remote_binary_path()?,
             String::from("exec"),
         ]);
         Ok((
@@ -901,6 +883,61 @@ impl RemoteConnection for DockerExecConnection {
             },
             command.encode()?,
         ))
+    }
+
+    fn prepare_remote_command(&self, mut command: RemoteCommand) -> RemoteCommand {
+        let mut env = self
+            .connection_options
+            .remote_env
+            .iter()
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect::<HashMap<_, _>>();
+        env.extend(command.env);
+        command.env = env;
+        if let Some(working_dir) = command.working_dir.take() {
+            let working_dir = RemotePathBuf::new(working_dir, self.path_style()).to_string();
+            command.working_dir = Some(match working_dir.strip_prefix("~/") {
+                Some(remainder) => format!(
+                    "{}/{}",
+                    self.remote_dir_for_server.trim_end_matches('/'),
+                    remainder.trim_start_matches('/')
+                ),
+                None => working_dir,
+            });
+        }
+        command
+    }
+
+    fn build_staged_command(
+        &self,
+        working_dir: Option<String>,
+        socket_path: &str,
+        token: &str,
+        interactive: Interactive,
+    ) -> Result<CommandTemplate> {
+        let mut args = vec![
+            String::from("exec"),
+            String::from("-u"),
+            self.connection_options.remote_user.clone(),
+        ];
+        if let Some(working_dir) = working_dir {
+            args.extend([String::from("-w"), working_dir]);
+        }
+        args.extend([
+            String::from(match interactive {
+                Interactive::Yes => "-it",
+                Interactive::No => "-i",
+            }),
+            self.connection_options.container_id.clone(),
+            self.remote_binary_path()?,
+            String::from("exec"),
+        ]);
+        args.extend(staged_launcher_args(socket_path, token));
+        Ok(CommandTemplate {
+            program: self.docker_cli().to_string(),
+            args,
+            env: HashMap::default(),
+        })
     }
 
     fn build_forward_ports_command(
@@ -1174,6 +1211,50 @@ mod tests {
             assert_eq!(template.args, expected_args);
             assert_eq!(template.env, HashMap::default());
             assert_eq!(payload, expected_payload);
+        }
+
+        let prepared =
+            connection.prepare_remote_command(command(HashMap::default(), Some("~/work")));
+        assert_eq!(
+            prepared.env,
+            HashMap::from_iter([
+                (String::from("API_KEY"), String::from("remote-secret")),
+                (String::from("NAME\0NUL"), String::from("dropped")),
+            ])
+        );
+        assert_eq!(prepared.working_dir.as_deref(), Some("/tmp/zed/work"));
+
+        for (use_podman, expected_program, interactive, expected_tty_flag) in [
+            (false, "docker", Interactive::No, "-i"),
+            (true, "podman", Interactive::Yes, "-it"),
+        ] {
+            connection.connection_options.use_podman = use_podman;
+            let template = connection.build_staged_command(
+                Some(String::from("/tmp/zed/work dir")),
+                "/tmp/zed/state/exec.sock",
+                "0123abcd",
+                interactive,
+            )?;
+            assert_eq!(template.program, expected_program);
+            assert_eq!(
+                template.args,
+                [
+                    "exec",
+                    "-u",
+                    "user",
+                    "-w",
+                    "/tmp/zed/work dir",
+                    expected_tty_flag,
+                    "container_id",
+                    "/tmp/zed/.local/share/zed/remote server",
+                    "exec",
+                    "--socket",
+                    "/tmp/zed/state/exec.sock",
+                    "--token",
+                    "0123abcd",
+                ]
+            );
+            assert_eq!(template.env, HashMap::default());
         }
         Ok(())
     }

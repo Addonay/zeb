@@ -75,7 +75,7 @@ use debounced_delay::DebouncedDelay;
 pub use environment::ProjectEnvironment;
 
 use futures::{
-    StreamExt,
+    FutureExt as _, StreamExt,
     channel::mpsc::{self, UnboundedReceiver},
     future::try_join_all,
 };
@@ -155,7 +155,7 @@ pub use crate::prettier::FORMAT_SUFFIX as TEST_PRETTIER_FORMAT_SUFFIX;
 #[cfg(any(test, feature = "test-support"))]
 pub use crate::prettier::RANGE_FORMAT_SUFFIX as TEST_PRETTIER_RANGE_FORMAT_SUFFIX;
 pub use task_inventory::{
-    BasicContextProvider, ContextProviderWithTasks, DebugScenarioContext, GIT_COMMAND_TASK_TAG,
+    BasicContextProvider, ContextProviderWithTasks, GIT_COMMAND_TASK_TAG,
     Inventory, TaskContexts, TaskSourceKind,
 };
 
@@ -1154,40 +1154,6 @@ pub enum PulledDiagnostics {
     },
 }
 
-/// Whether to disable all AI features in Zed.
-///
-/// Default: false
-#[derive(Copy, Clone, Debug, RegisterSetting)]
-pub struct DisableAiSettings {
-    pub disable_ai: bool,
-}
-
-impl settings::Settings for DisableAiSettings {
-    fn from_settings(content: &settings::SettingsContent) -> Self {
-        Self {
-            disable_ai: content.project.disable_ai.is_some_and(|value| value.0),
-        }
-    }
-}
-
-impl DisableAiSettings {
-    /// Returns whether AI is disabled for the given file.
-    ///
-    /// This checks the project-level settings for the file's worktree,
-    /// allowing `disable_ai` to be configured per-project in `.zed/settings.json`.
-    pub fn is_ai_disabled_for_buffer(buffer: Option<&Entity<Buffer>>, cx: &App) -> bool {
-        Self::is_ai_disabled_for_file(buffer.and_then(|buffer| buffer.read(cx).file()), cx)
-    }
-
-    pub fn is_ai_disabled_for_file(file: Option<&Arc<dyn language::File>>, cx: &App) -> bool {
-        let location = file.map(|f| settings::SettingsLocation {
-            worktree_id: f.worktree_id(cx),
-            path: f.path().as_ref(),
-        });
-        Self::get(location, cx).disable_ai
-    }
-}
-
 impl Project {
     pub fn init(client: &Arc<Client>, _cx: &mut App) {
         let client: AnyProtoClient = client.clone().into();
@@ -1907,12 +1873,20 @@ impl Project {
                 )
             });
 
-            cx.background_spawn(async move {
-                if let Some(shutdown) = shutdown {
+            if let Some(shutdown) = shutdown {
+                // Closing the last window releases the project and then quits the app. The
+                // project's own quit handler is gone by then, so make the app wait for this.
+                let shutdown = cx.background_spawn(shutdown).shared();
+                let quit_subscription = cx.on_app_quit({
+                    let shutdown = shutdown.clone();
+                    move |_| shutdown.clone()
+                });
+                cx.spawn(async move |_| {
                     shutdown.await;
-                }
-            })
-            .detach()
+                    drop(quit_subscription);
+                })
+                .detach();
+            }
         }
 
         match &self.client_state {
@@ -3794,23 +3768,7 @@ impl Project {
                 }),
                 Err(_) => {}
             },
-            SettingsObserverEvent::LocalDebugScenariosUpdated(result) => match result {
-                Err(InvalidSettingsError::Debug { message, path }) => {
-                    let message =
-                        format!("Failed to set local debug scenarios in {path:?}:\n{message}");
-                    cx.emit(Event::Toast {
-                        notification_id: format!("local-debug-scenarios-{path:?}").into(),
-                        link: None,
-                        message,
-                    });
-                }
-                Ok(path) => cx.emit(Event::HideToast {
-                    notification_id: format!("local-debug-scenarios-{path:?}").into(),
-                }),
-                Err(_) => {}
-            },
-            SettingsObserverEvent::GlobalTasksUpdated(_)
-            | SettingsObserverEvent::GlobalDebugScenariosUpdated(_) => {}
+            SettingsObserverEvent::GlobalTasksUpdated(_) => {}
         }
     }
 

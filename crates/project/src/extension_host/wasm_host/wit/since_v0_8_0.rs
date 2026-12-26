@@ -42,7 +42,7 @@ wasmtime::component::bindgen!({
     exports: {
         default: async,
     },
-    path: "../extension_api/wit/since_v0.8.0",
+    path: "wit/since_v0.8.0",
     with: {
          "worktree": ExtensionWorktree,
          "project": ExtensionProject,

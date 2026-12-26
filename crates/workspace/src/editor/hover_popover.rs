@@ -55,10 +55,6 @@ pub fn hover_at(
 ) {
     editor.hover_state.hint_hover_task = None;
     if EditorSettings::get_global(cx).hover_popover_enabled {
-        if editor.hover_state.debugger_menu_open(cx) {
-            editor.hover_state.hiding_delay_task = None;
-            return;
-        }
         if show_keyboard_hover(editor, window, cx) {
             return;
         }
@@ -91,9 +87,7 @@ pub fn hover_at(
             let task = cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(delay).await;
                 this.update(cx, |editor, cx| {
-                    if !editor.hover_state.debugger_menu_open(cx) {
                         hide_popovers(editor, cx);
-                    }
                 })
                 .ok();
             });
@@ -1124,9 +1118,6 @@ pub struct HoverState {
 }
 
 impl HoverState {
-    fn debugger_menu_open(&self, _cx: &App) -> bool {
-        false
-    }
     pub fn visible(&self) -> bool {
         !self.info_popovers.is_empty() || self.diagnostic_popover.is_some()
     }
@@ -1573,7 +1564,6 @@ fn hide_popovers(editor: &mut Editor, cx: &mut Context<Editor>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::editor::debugger_hover::{debugger_hover_type_suffix, debugger_hover_variable_colors};
     use crate::editor::{
         RenameTarget,
         actions::{Cancel, ConfirmCompletion},
@@ -1584,7 +1574,6 @@ mod tests {
         },
     };
     use collections::{BTreeSet, HashMap, HashSet};
-    use dap::client::SessionId;
     use futures::channel::oneshot;
     use futures::future::Shared;
     use futures::stream::StreamExt;
@@ -1595,7 +1584,7 @@ mod tests {
     use crate::multi_buffer::MultiBuffer;
     use parking_lot::Mutex;
     use project::{
-        DebuggerHoverData, DebuggerHoverVariable, DocumentHighlight, Hover as ProjectHover,
+
         InlayHint, InlayId, InvalidationStrategy, LocationLink, ProjectTransaction,
         lsp_store::{BufferSemanticTokens, CacheInlayHints},
     };
@@ -1659,150 +1648,6 @@ mod tests {
         );
         let lines: Vec<&str> = rendered.split('\n').collect();
         assert_eq!(lines, ["first line", "second line", "third line"]);
-    }
-
-    #[derive(Clone)]
-    struct TestHoverSemanticsProvider {
-        hover_response: Vec<ProjectHover>,
-        debugger_response: Option<project::DebuggerHover>,
-        lsp_gate: Option<Rc<RefCell<Option<oneshot::Receiver<()>>>>>,
-    }
-
-    fn test_debugger_hover(editor: &Editor, cx: &App) -> project::DebuggerHover {
-        let buffer = editor.buffer.read(cx).as_singleton().unwrap();
-        let snapshot = buffer.read(cx).snapshot();
-        project::DebuggerHover {
-            range: snapshot.anchor_before(12)..snapshot.anchor_after(17),
-            data: DebuggerHoverData {
-                session_id: SessionId(1),
-                session_name: "Debug application".into(),
-                root: DebuggerHoverVariable {
-                    name: "point".to_string(),
-                    evaluate_name: Some("point".to_string()),
-                    value: "Point { x: 42 }".to_string(),
-                    type_name: Some("Point".to_string()),
-                    variables_reference: 0,
-                },
-            },
-        }
-    }
-
-    impl crate::editor::SemanticsProvider for TestHoverSemanticsProvider {
-        fn hover(
-            &self,
-            _buffer: &Entity<Buffer>,
-            _position: text::Anchor,
-            cx: &mut App,
-        ) -> Option<Task<Option<Vec<ProjectHover>>>> {
-            if let Some(gate) = &self.lsp_gate {
-                let receiver = gate.borrow_mut().take()?;
-                let response = self.hover_response.clone();
-                Some(cx.background_spawn(async move {
-                    receiver.await.ok()?;
-                    Some(response)
-                }))
-            } else {
-                Some(Task::ready(Some(self.hover_response.clone())))
-            }
-        }
-
-        fn debugger_hover(
-            &self,
-            _buffer: &Entity<Buffer>,
-            _position: text::Anchor,
-            _cx: &mut App,
-        ) -> Option<Task<Option<project::DebuggerHover>>> {
-            self.debugger_response
-                .clone()
-                .map(|response| Task::ready(Some(response)))
-        }
-
-        fn inline_values(
-            &self,
-            _buffer_handle: Entity<Buffer>,
-            _range: Range<text::Anchor>,
-            _cx: &mut App,
-        ) -> Option<Task<anyhow::Result<Vec<InlayHint>>>> {
-            None
-        }
-
-        fn applicable_inlay_chunks(
-            &self,
-            _buffer: &Entity<Buffer>,
-            _ranges: &[Range<text::Anchor>],
-            _cx: &mut App,
-        ) -> Vec<Range<BufferRow>> {
-            Vec::new()
-        }
-
-        fn invalidate_inlay_hints(&self, _for_buffers: &HashSet<BufferId>, _cx: &mut App) {}
-
-        fn inlay_hints(
-            &self,
-            _invalidate: InvalidationStrategy,
-            _buffer: Entity<Buffer>,
-            _ranges: Vec<Range<text::Anchor>>,
-            _known_chunks: Option<(text::clock::Global, HashSet<Range<BufferRow>>)>,
-            _cx: &mut App,
-        ) -> Option<HashMap<Range<BufferRow>, Task<anyhow::Result<CacheInlayHints>>>> {
-            None
-        }
-
-        fn semantic_tokens(
-            &self,
-            _buffer: Entity<Buffer>,
-            _cx: &mut App,
-        ) -> Option<Shared<Task<std::result::Result<BufferSemanticTokens, Arc<anyhow::Error>>>>>
-        {
-            None
-        }
-
-        fn supports_inlay_hints(&self, _buffer: &Entity<Buffer>, _cx: &mut App) -> bool {
-            false
-        }
-
-        fn supports_semantic_tokens(&self, _buffer: &Entity<Buffer>, _cx: &mut App) -> bool {
-            false
-        }
-
-        fn document_highlights(
-            &self,
-            _buffer: &Entity<Buffer>,
-            _position: text::Anchor,
-            _cx: &mut App,
-        ) -> Option<Task<anyhow::Result<Vec<DocumentHighlight>>>> {
-            None
-        }
-
-        fn definitions(
-            &self,
-            _buffer: &Entity<Buffer>,
-            _position: text::Anchor,
-            _kind: crate::editor::GotoDefinitionKind,
-            _cx: &mut App,
-        ) -> Option<Task<anyhow::Result<Option<Vec<LocationLink>>>>> {
-            None
-        }
-
-        fn range_for_rename(
-            &self,
-            _buffer: &Entity<Buffer>,
-            _position: text::Anchor,
-            _cx: &mut App,
-        ) -> Task<anyhow::Result<Option<RenameTarget>>> {
-            Task::ready(Ok(None))
-        }
-
-        fn perform_rename(
-            &self,
-            _buffer: &Entity<Buffer>,
-            _position: text::Anchor,
-            _new_name: String,
-            _language_server_id: Option<LanguageServerId>,
-            _cx: &mut App,
-        ) -> Option<Task<anyhow::Result<ProjectTransaction>>> {
-            None
-        }
     }
 
     impl InfoPopover {
@@ -1997,159 +1842,6 @@ mod tests {
         cx.editor(|editor, _, _| {
             assert!(!editor.hover_state.visible());
         });
-    }
-
-    #[gpui::test]
-    async fn test_debugger_hover_separates_lsp_markdown_content(cx: &mut gpui::TestAppContext) {
-        init_test(cx, |_| {});
-
-        let mut editor_cx = EditorTestContext::new(cx).await;
-        editor_cx.set_state("let value = ˇpoint.x;\n");
-
-        editor_cx.update_editor(|editor, _, cx| {
-            let mut debugger_response = test_debugger_hover(editor, cx);
-            debugger_response.data.root.value = "Point { x: 42 }\n".repeat(40);
-            editor.set_semantics_provider(Some(Rc::new(TestHoverSemanticsProvider {
-                hover_response: vec![ProjectHover {
-                    contents: vec![HoverBlock {
-                        text: "Documentation for point\n\n".repeat(40),
-                        kind: HoverBlockKind::Markdown,
-                    }],
-                    range: None,
-                    language: None,
-                }],
-                debugger_response: Some(debugger_response),
-                lsp_gate: None,
-            })));
-        });
-
-        editor_cx.update_editor(|editor, window, cx| hover(editor, &Hover, window, cx));
-        editor_cx.run_until_parked();
-
-        editor_cx.update_editor(|editor, _, cx| {
-            assert_eq!(editor.hover_state.info_popovers.len(), 2);
-            let popover = editor
-                .hover_state
-                .info_popovers
-                .first()
-                .expect("expected debugger hover popover");
-
-            assert!(popover.debugger_hover.is_some());
-            assert!(popover.parsed_content.is_none());
-            let documentation = editor.hover_state.info_popovers.last().unwrap();
-            assert!(documentation.debugger_hover.is_none());
-            assert!(
-                documentation
-                    .get_rendered_text(cx)
-                    .contains("Documentation for point")
-            );
-        });
-
-        let handles = editor_cx.update_editor(|editor, _, _| {
-            editor
-                .hover_state
-                .info_popovers
-                .iter()
-                .map(|popover| popover.scroll_handle.clone())
-                .collect::<Vec<_>>()
-        });
-        for (index, handle) in handles.iter().enumerate() {
-            let viewport = handle.bounds();
-            let max_offset = handle.max_offset();
-            assert!(max_offset.y > px(20.));
-            let other_offset = handles[1 - index].offset();
-            let before = handle.offset();
-            editor_cx.simulate_event(gpui::ScrollEvent {
-                position: viewport.center(),
-                delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.), px(-20.))),
-                modifiers: Modifiers::none(),
-                touch_phase: gpui::TouchPhase::Moved,
-                source: gpui::ScrollSource::Pointer,
-            });
-            editor_cx.run_until_parked();
-            assert_eq!(handle.offset(), before + gpui::point(px(0.), px(-20.)));
-            assert_eq!(handle.bounds(), viewport);
-            assert_eq!(handle.max_offset(), max_offset);
-            assert_eq!(handles[1 - index].offset(), other_offset);
-        }
-    }
-
-    #[gpui::test]
-    async fn test_debugger_hover_keeps_tree_when_lsp_documentation_arrives_late(
-        cx: &mut gpui::TestAppContext,
-    ) {
-        init_test(cx, |_| {});
-        let mut editor_cx = EditorTestContext::new(cx).await;
-        editor_cx.set_state("let value = ˇpoint.x;\n");
-        let (send_lsp, receive_lsp) = oneshot::channel();
-        editor_cx.update_editor(|editor, _, cx| {
-            editor.set_semantics_provider(Some(Rc::new(TestHoverSemanticsProvider {
-                hover_response: vec![
-                    ProjectHover {
-                        contents: vec![HoverBlock {
-                            text: "Point is documented here".to_string(),
-                            kind: HoverBlockKind::Markdown,
-                        }],
-                        range: None,
-                        language: None,
-                    },
-                    ProjectHover {
-                        contents: vec![HoverBlock {
-                            text: "Additional type documentation".to_string(),
-                            kind: HoverBlockKind::Markdown,
-                        }],
-                        range: None,
-                        language: None,
-                    },
-                ],
-                debugger_response: Some(test_debugger_hover(editor, cx)),
-                lsp_gate: Some(Rc::new(RefCell::new(Some(receive_lsp)))),
-            })));
-        });
-
-        editor_cx.update_editor(|editor, window, cx| hover(editor, &Hover, window, cx));
-        editor_cx.run_until_parked();
-        let tree = editor_cx.update_editor(|editor, _, _cx| {
-            let popover = editor.hover_state.info_popovers.first().unwrap();
-            assert!(popover.parsed_content.is_none());
-            assert!(editor.hover_state.is_single_debugger_hover());
-            popover.debugger_hover.as_ref().unwrap().entity_id()
-        });
-
-        send_lsp.send(()).unwrap();
-        editor_cx.run_until_parked();
-        editor_cx.update_editor(|editor, _, cx| {
-            assert_eq!(editor.hover_state.info_popovers.len(), 2);
-            let popover = editor.hover_state.info_popovers.first().unwrap();
-            assert_eq!(popover.debugger_hover.as_ref().unwrap().entity_id(), tree);
-            assert!(popover.parsed_content.is_none());
-            let documentation = editor.hover_state.info_popovers.last().unwrap();
-            assert!(documentation.debugger_hover.is_none());
-            let rendered = documentation.get_rendered_text(cx);
-            assert!(rendered.contains("Point is documented here"));
-            assert!(rendered.contains("Additional type documentation"));
-        });
-    }
-
-    #[test]
-    fn test_debugger_hover_type_suffix_is_inline() {
-        assert_eq!(debugger_hover_type_suffix(0, None), None);
-        assert_eq!(
-            debugger_hover_type_suffix(0, Some("Point")),
-            Some(": Point".to_string())
-        );
-        assert_eq!(debugger_hover_type_suffix(1, Some("Point")), None);
-    }
-
-    #[gpui::test]
-    fn test_debugger_hover_variable_colors_use_theme_syntax(cx: &mut gpui::TestAppContext) {
-        init_test(cx, |_| {});
-
-        let colors = cx.read(|cx: &App| debugger_hover_variable_colors(cx));
-
-        assert!(colors.name.is_some());
-        assert!(colors.value.is_some());
-        assert!(colors.type_name.is_some());
     }
 
     #[gpui::test]

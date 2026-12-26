@@ -434,6 +434,9 @@ messages!(
     (KillKernel, Background),
     (GetRemoteProfilingData, Background),
     (GetRemoteProfilingDataResponse, Background),
+    (StageRemoteCommand, Background),
+    (StageRemoteCommandResponse, Background),
+    (ReleaseStagedCommand, Background),
 );
 
 request_messages!(
@@ -675,6 +678,7 @@ request_messages!(
     (SpawnKernel, SpawnKernelResponse),
     (KillKernel, Ack),
     (GetRemoteProfilingData, GetRemoteProfilingDataResponse),
+    (StageRemoteCommand, StageRemoteCommandResponse),
 );
 
 lsp_messages!(
@@ -854,6 +858,7 @@ entity_messages!(
     ToggleLspLogs,
     GetDirectoryEnvironment,
     GetTerminalShell,
+    ReleaseStagedCommand,
     GetGlobalSkills,
     GlobalSkillsChanged,
     CreateGlobalSkill,

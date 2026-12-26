@@ -7,7 +7,6 @@ use gpui::{
     MouseButton, ParentElement, StatefulInteractiveElement, Styled, WeakEntity, Window,
     WindowButtonLayout, WindowControlArea, div, px,
 };
-use project::DisableAiSettings;
 use settings::Settings;
 use smallvec::SmallVec;
 use std::mem;
@@ -159,9 +158,6 @@ impl PlatformTitleBar {
             .unwrap_or_default()
     }
 
-    pub fn is_multi_workspace_enabled(cx: &App) -> bool {
-        !DisableAiSettings::get_global(cx).disable_ai
-    }
 }
 
 /// Renders the platform-appropriate left-side window controls (e.g. Ubuntu/GNOME close button).

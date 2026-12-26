@@ -104,58 +104,8 @@ pub(crate) fn settings_popover_menu(view_entity: Entity<TableView>) -> PopoverMe
                         |settings| settings.multiline_cells_enabled = !settings.multiline_cells_enabled,
                     );
 
-                    #[cfg(feature = "dev-tools")]
-                    let menu = append_dev_only_entries(menu, &view_entity, &settings);
-
                     menu
                 },
             ))
         })
-}
-
-#[cfg(feature = "dev-tools")]
-fn append_dev_only_entries(
-    menu: ContextMenu,
-    view_entity: &Entity<TableView>,
-    settings: &TableViewSettings,
-) -> ContextMenu {
-    use crate::project_panel::tabular_data_preview::settings::RowRenderMechanism;
-
-    let menu = menu.separator().header("Dev-only: Rendering Mode");
-    let menu = toggle_entry(
-        menu,
-        "Variable Height",
-        Some(
-            "Dev-only section used for debugging purposes.\n\
-             Will be removed on public release of the tabular data preview feature",
-        ),
-        settings.rendering_with == RowRenderMechanism::VariableList,
-        view_entity,
-        |settings| settings.rendering_with = RowRenderMechanism::VariableList,
-    );
-    let menu = toggle_entry(
-        menu,
-        "Uniform Height",
-        None,
-        settings.rendering_with == RowRenderMechanism::UniformList,
-        view_entity,
-        |settings| settings.rendering_with = RowRenderMechanism::UniformList,
-    );
-
-    let menu = toggle_entry(
-        menu.separator(),
-        "Show perf metrics",
-        None,
-        settings.show_perf_metrics_overlay,
-        view_entity,
-        |settings| settings.show_perf_metrics_overlay = !settings.show_perf_metrics_overlay,
-    );
-    toggle_entry(
-        menu,
-        "Show cell positions",
-        None,
-        settings.show_debug_info,
-        view_entity,
-        |settings| settings.show_debug_info = !settings.show_debug_info,
-    )
 }

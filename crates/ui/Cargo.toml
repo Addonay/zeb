@@ -21,7 +21,7 @@ default = []
 
 [dependencies]
 anyhow.workspace = true
-chrono.workspace = true
+chrono = { workspace = true, features = ["clock"] }
 collections.workspace = true
 documented.workspace = true
 gpui.workspace = true

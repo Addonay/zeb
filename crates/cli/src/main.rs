@@ -845,7 +845,7 @@ mod linux {
     use std::{
         env,
         ffi::OsString,
-        io,
+        io::{self, ErrorKind},
         os::unix::net::{SocketAddr, UnixDatagram},
         path::{Path, PathBuf},
         process::{self, ExitStatus},
@@ -904,21 +904,27 @@ mod linux {
         }
 
         fn launch(&self, ipc_url: String, user_data_dir: Option<&str>) -> anyhow::Result<()> {
-            let data_dir = user_data_dir
-                .map(PathBuf::from)
-                .unwrap_or_else(|| paths::data_dir().clone());
+            if *util::zed_env_vars::ZED_STATELESS {
+                return self.boot_background(ipc_url, user_data_dir);
+            }
 
-            let sock_path = data_dir.join(format!(
+            let sock_path = paths::data_dir().join(format!(
                 "zeb-{}.sock",
                 *paths::release_channel::RELEASE_CHANNEL_NAME
             ));
             let sock = UnixDatagram::unbound()?;
-            if sock.connect(&sock_path).is_err() {
-                self.boot_background(ipc_url, user_data_dir)?;
-            } else {
-                sock.send(ipc_url.as_bytes())?;
+            match sock
+                .connect(&sock_path)
+                .and_then(|()| sock.send(ipc_url.as_bytes()))
+            {
+                Ok(_) => Ok(()),
+                Err(error)
+                    if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::ConnectionRefused) =>
+                {
+                    self.boot_background(ipc_url, user_data_dir)
+                }
+                Err(error) => Err(error).context("sending request to the running Zeb instance"),
             }
-            Ok(())
         }
 
         fn run_foreground(

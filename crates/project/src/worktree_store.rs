@@ -1098,6 +1098,7 @@ impl WorktreeStore {
                         worktree_id,
                     ));
                 }
+                crate::worktree::Event::UpdatedRootAbsPath { .. } => {}
             }
         })
         .detach();

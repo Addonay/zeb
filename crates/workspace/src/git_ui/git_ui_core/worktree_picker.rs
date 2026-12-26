@@ -4336,10 +4336,6 @@ mod tests {
     async fn test_opened_checkouts_stay_open_when_ai_is_disabled(cx: &mut TestAppContext) {
         init_test(cx);
         cx.update(|cx| {
-            project::DisableAiSettings::override_global(
-                project::DisableAiSettings { disable_ai: true },
-                cx,
-            )
         });
         let fs = FakeFs::new(cx.executor());
         cx.update(|cx| <dyn Fs>::set_global(fs.clone(), cx));

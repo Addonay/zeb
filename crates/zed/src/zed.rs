@@ -37,7 +37,7 @@ use project::markdown::{Markdown, MarkdownElement, MarkdownFont, MarkdownStyle};
 pub use open_listener::*;
 use workspace::project_panel::outline_panel::OutlinePanel;
 use paths::{
-    local_debug_file_relative_path, local_settings_file_relative_path,
+    local_settings_file_relative_path,
     local_tasks_file_relative_path,
 };
 use project::{
@@ -53,7 +53,7 @@ use workspace::picker::search::project_search::ProjectSearchBar;
 use settings::{
     BaseKeymap, DEFAULT_KEYMAP_PATH, DefaultOpenBehavior, InvalidSettingsError, KeybindSource,
     KeymapFile, KeymapFileLoadResult, SPECIFIC_OVERRIDES_KEYMAP_PATH, Settings,
-    SettingsFile, SettingsStore, initial_local_debug_tasks_content,
+    SettingsFile, SettingsStore,
     initial_project_settings_content, initial_tasks_content, update_settings_file,
 };
 #[cfg(debug_assertions)]
@@ -80,7 +80,7 @@ use workspace::{
     WorkspaceSettings, create_and_open_local_file,
     notifications::simple_message_notification::MessageNotification, open_new,
 };
-use workspace::{CloseProject, CloseWindow, RestoreBanner, with_active_or_new_workspace};
+use workspace::{CloseProject, CloseWindow, with_active_or_new_workspace};
 use workspace::{Pane, notifications::DetachAndPromptErr};
 use language::zed_actions::{
     About, GetMerch, OpenBrowser, OpenDocs, OpenProjectTasks, OpenServerSettings, OpenSettingsFile,
@@ -106,8 +106,6 @@ actions!(
         OpenProjectSettingsFile,
         /// Opens the tasks panel.
         OpenTasks,
-        /// Opens debug tasks configuration.
-        OpenDebugTasks,
         /// Shows the default semantic token rules (read-only).
         ShowDefaultSemanticTokenRules,
         /// Shows all hidden windows.
@@ -168,7 +166,6 @@ pub fn init(cx: &mut App) {
     cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
     cx.on_action(quit);
 
-    cx.on_action(|_: &RestoreBanner, cx| workspace::project_panel::title_bar::restore_banner(cx));
 
     // When Zed logs to stdout rather than the log file, avoid registering
     // handlers for both `OpenLog` and `RevealLogInFileManager`, as the log file
@@ -209,16 +206,6 @@ pub fn init(cx: &mut App) {
             open_settings_file(
                 paths::tasks_file(),
                 || settings::initial_tasks_content().as_ref().into(),
-                window,
-                cx,
-            );
-        });
-    })
-    .on_action(|_: &OpenDebugTasks, cx| {
-        with_active_or_new_workspace(cx, |_, window, cx| {
-            open_settings_file(
-                paths::debug_scenarios_file(),
-                || settings::initial_debug_tasks_content().as_ref().into(),
                 window,
                 cx,
             );
@@ -938,14 +925,10 @@ fn register_actions(
                     update_settings_file(fs.clone(), cx, move |settings, _| {
                         settings.theme.ui_font_size = None;
                         settings.theme.buffer_font_size = None;
-                        settings.theme.agent_ui_font_size = None;
-                        settings.theme.agent_buffer_font_size = None;
                     });
                 } else {
                     theme::theme_settings::reset_ui_font_size(cx);
                     theme::theme_settings::reset_buffer_font_size(cx);
-                    theme::theme_settings::reset_agent_ui_font_size(cx);
-                    theme::theme_settings::reset_agent_buffer_font_size(cx);
                 }
             }
         })
@@ -978,7 +961,6 @@ fn register_actions(
         .register_action(open_project_settings_file)
         .register_action(open_project_tasks_file)
         .register_action(open_worktree_setup_tasks_file)
-        .register_action(open_project_debug_tasks_file)
         .register_action(
             |workspace: &mut Workspace,
              _: &language::zed_actions::project_panel::ToggleFocus,
@@ -1648,11 +1630,6 @@ fn init_global_config_error_notifications(cx: &mut App) {
                         window.dispatch_action(OpenTasks.boxed_clone(), cx)
                     })
                 }
-                SettingsObserverEvent::GlobalDebugScenariosUpdated(result) => {
-                    (result, "debug scenarios", |window, cx| {
-                        window.dispatch_action(OpenDebugTasks.boxed_clone(), cx)
-                    })
-                }
                 _ => return,
             };
             let id = NotificationId::Named(format!("invalid-global-{file_kind}-file").into());
@@ -2089,23 +2066,6 @@ fn open_worktree_setup_tasks_file(
         })?
     })
     .detach_and_log_err(cx);
-}
-
-fn open_project_debug_tasks_file(
-    workspace: &mut Workspace,
-    _: &language::zed_actions::OpenProjectDebugTasks,
-    window: &mut Window,
-    cx: &mut Context<Workspace>,
-) {
-    if let Some(task) = open_local_file(
-        workspace,
-        local_debug_file_relative_path(),
-        initial_local_debug_tasks_content(),
-        window,
-        cx,
-    ) {
-        task.detach_and_log_err(cx);
-    }
 }
 
 fn open_local_file(
@@ -5397,29 +5357,45 @@ mod tests {
 
     /// The actions the emacs keymap resolves for `keystroke` in `context`.
     fn emacs_bindings_for(keystroke: &str, context: &str, cx: &mut TestAppContext) -> Vec<String> {
+        base_keymap_bindings_for(
+            "keymaps/default-linux.json",
+            "keymaps/linux/emacs.json",
+            keystroke,
+            context,
+            cx,
+        )
+    }
+
+    /// The actions `base_keymap`, layered over `default_keymap`, resolves for `keystroke` in
+    /// `context_stack`, which lists contexts outermost first, separated by ` > `.
+    fn base_keymap_bindings_for(
+        default_keymap: &str,
+        base_keymap: &str,
+        keystroke: &str,
+        context_stack: &str,
+        cx: &mut TestAppContext,
+    ) -> Vec<String> {
         cx.update(|cx| {
-            let mut bindings = settings::KeymapFile::load_asset_allow_partial_failure(
-                "keymaps/default-linux.json",
-                cx,
-            )
-            .unwrap();
+            let mut bindings =
+                settings::KeymapFile::load_asset_allow_partial_failure(default_keymap, cx).unwrap();
             for binding in &mut bindings {
                 binding.set_meta(settings::KeybindSource::Default.meta());
             }
-            let mut emacs_bindings = settings::KeymapFile::load_asset_allow_partial_failure(
-                "keymaps/linux/emacs.json",
-                cx,
-            )
-            .unwrap();
-            for binding in &mut emacs_bindings {
+            let mut base_bindings =
+                settings::KeymapFile::load_asset_allow_partial_failure(base_keymap, cx).unwrap();
+            for binding in &mut base_bindings {
                 binding.set_meta(settings::KeybindSource::Base.meta());
             }
-            bindings.extend(emacs_bindings);
+            bindings.extend(base_bindings);
 
+            let contexts = context_stack
+                .split(" > ")
+                .map(|context| gpui::KeyContext::parse(context).unwrap())
+                .collect::<Vec<_>>();
             gpui::Keymap::new(bindings)
                 .bindings_for_input(
                     &[gpui::Keystroke::parse_with_os(keystroke, cx.platform_info().os).unwrap()],
-                    &[gpui::KeyContext::parse(context).unwrap()],
+                    &contexts,
                 )
                 .0
                 .iter()
@@ -5481,6 +5457,40 @@ mod tests {
             emacs_bindings_for("ctrl-p", selection_mode, cx).first(),
             Some(&"editor::SelectUp".to_string())
         );
+    }
+
+    /// The jetbrains keymap's `"shift-escape": null` has no context, so it matches at the focused
+    /// element and hides any binding that only matches an ancestor, such as the panel around a
+    /// focused child.
+    #[gpui::test]
+    fn test_jetbrains_shift_escape_closes_active_dock(cx: &mut TestAppContext) {
+        init_keymap_test(cx);
+
+        for (default_keymap, jetbrains_keymap) in [
+            ("keymaps/default-linux.json", "keymaps/linux/jetbrains.json"),
+            ("keymaps/default-macos.json", "keymaps/macos/jetbrains.json"),
+        ] {
+            for context_stack in [
+                "Workspace > Dock > ProjectPanel",
+                "Workspace > Dock > GitPanel",
+                "Workspace > Dock > GitPanel CommitEditor > Editor",
+                "Workspace > Dock > DebugPanel > DebugSessionItem > Pane > DebugConsole > Editor",
+                "Workspace > Dock > DebugPanel > DebugSessionItem > Pane > VariableList",
+            ] {
+                let bindings = base_keymap_bindings_for(
+                    default_keymap,
+                    jetbrains_keymap,
+                    "shift-escape",
+                    context_stack,
+                    cx,
+                );
+                assert_eq!(
+                    bindings,
+                    ["workspace::CloseActiveDock"],
+                    "{jetbrains_keymap} in {context_stack}"
+                );
+            }
+        }
     }
 
     #[gpui::test]
@@ -5810,7 +5820,6 @@ mod tests {
                 "theme_selector",
                 "toast",
                 "toolchain",
-                "vim",
                 "which_key",
                 "window",
                 "workspace",
@@ -8419,7 +8428,7 @@ mod tests {
     }
 
     #[gpui::test]
-    async fn test_startup_folder_request_for_a_new_folder_opens_its_own_window(
+    async fn test_startup_explicit_existing_folder_opens_without_restoring_session(
         cx: &mut TestAppContext,
     ) {
         let app_state = save_project_and_other_session(cx).await;
@@ -8429,11 +8438,7 @@ mod tests {
 
         assert_eq!(
             startup_windows(cx),
-            vec![
-                (vec![PathBuf::from(path!("/new"))], Vec::new()),
-                other_window(),
-                project_window_with(&[("project draft", true)]),
-            ]
+            vec![(vec![PathBuf::from(path!("/new"))], Vec::new())]
         );
         assert_eq!(
             cli_environment_of(path!("/new"), cx),
@@ -8581,7 +8586,7 @@ mod tests {
     }
 
     #[gpui::test]
-    async fn test_startup_folder_request_does_not_join_an_open_window(cx: &mut TestAppContext) {
+    async fn test_startup_existing_folder_request_reuses_an_open_window(cx: &mut TestAppContext) {
         let app_state = init_startup_test(cx).await;
         app_state
             .fs
@@ -8597,10 +8602,7 @@ mod tests {
 
         assert_eq!(
             startup_windows(cx),
-            vec![
-                (vec![PathBuf::from(path!("/new"))], Vec::new()),
-                (vec![PathBuf::from(path!("/open"))], Vec::new()),
-            ]
+            vec![(vec![PathBuf::from(path!("/new"))], Vec::new())]
         );
     }
 

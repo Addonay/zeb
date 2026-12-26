@@ -59,25 +59,6 @@
     },
   },
   {
-    "context": "Workspace && debugger_running",
-    "use_key_equivalents": true,
-    "bindings": {
-      "f5": null,
-    },
-  },
-  {
-    "context": "Workspace && debugger_stopped",
-    "use_key_equivalents": true,
-    "bindings": {
-    },
-  },
-  {
-    "context": "Workspace && debugger_session",
-    "use_key_equivalents": true,
-    "bindings": {
-    },
-  },
-  {
     "context": "CallHierarchyPicker > Picker > Editor",
     "use_key_equivalents": true,
     "bindings": {

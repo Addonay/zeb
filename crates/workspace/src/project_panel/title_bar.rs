@@ -1,5 +1,4 @@
 mod application_menu;
-mod onboarding_banner;
 mod update_version;
 
 use crate::project_panel::title_bar::application_menu::{ApplicationMenu, show_menus};
@@ -25,7 +24,6 @@ use gpui::{
     InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Styled, Subscription,
     WeakEntity, Window, actions, div,
 };
-use onboarding_banner::OnboardingBanner;
 use project::{
     Project, git_store::GitStoreEvent, project_settings::ProjectSettings,
     trusted_worktrees::TrustedWorktrees,
@@ -45,7 +43,6 @@ use crate::{AccessibleMode, MultiWorkspace, ToggleWorktreeSecurity, Workspace};
 
 use language::zed_actions::OpenRemote;
 
-pub use onboarding_banner::restore_banner;
 
 const MAX_PROJECT_NAME_LENGTH: usize = 40;
 const MAX_BRANCH_NAME_LENGTH: usize = 40;
@@ -161,7 +158,6 @@ pub struct TitleBar {
     multi_workspace: Option<WeakEntity<MultiWorkspace>>,
     application_menu: Option<Entity<ApplicationMenu>>,
     _subscriptions: Vec<Subscription>,
-    banner: Option<Entity<OnboardingBanner>>,
     update_version: Entity<UpdateVersion>,
 }
 
@@ -305,12 +301,6 @@ impl Render for TitleBar {
                 .into_any_element(),
         );
 
-        if title_bar_settings.show_onboarding_banner {
-            if let Some(banner) = &self.banner {
-                children.push(banner.clone().into_any_element())
-            }
-        }
-
         children.push(
             h_flex()
                 .pr_1()
@@ -428,7 +418,6 @@ impl TitleBar {
             titlebar
         });
 
-        let banner = None;
 
         Self {
             platform_titlebar,
@@ -437,7 +426,6 @@ impl TitleBar {
             multi_workspace,
             project,
             _subscriptions: subscriptions,
-            banner,
             update_version,
         }
     }
@@ -668,8 +656,7 @@ impl TitleBar {
             .as_ref()
             .and_then(|mw| mw.upgrade())
             .map(|mw| mw.read(cx).sidebar_open())
-            .unwrap_or(false)
-            && PlatformTitleBar::is_multi_workspace_enabled(cx);
+            .unwrap_or(false);
 
         let is_threads_list_view_active = self
             .multi_workspace
@@ -1222,7 +1209,7 @@ mod tests {
             cx.set_global(settings);
             cx.set_global(db::AppDatabase::test_new());
             theme::theme_settings::init(theme::LoadThemes::JustBase, cx);
-            command_palette_hooks::init(cx);
+            crate::picker::command_palette_hooks::init(cx);
         });
         let project = Project::test(fs::FakeFs::new(cx.executor()), [], cx).await;
         cx.update(|cx| {

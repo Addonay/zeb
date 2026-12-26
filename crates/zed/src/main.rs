@@ -325,6 +325,32 @@ fn main() {
     #[cfg(windows)]
     check_for_conpty_dll();
 
+    let (open_listener, mut open_rx) = OpenListener::new();
+    let startup_cli_url = args
+        .paths_or_urls
+        .iter()
+        .find(|url| url.starts_with("zeb-cli://"));
+    // Source builds and foreground CLI launches need to keep their own process for debugging.
+    let standalone_dev = *paths::release_channel::RELEASE_CHANNEL == ReleaseChannel::Dev
+        && (!std::env::current_exe()
+            .is_ok_and(|path| path.ends_with("zeb.app/libexec/zeb-editor"))
+            || (startup_cli_url.is_some() && !*FORCE_CLI_MODE));
+    if !*util::zed_env_vars::ZED_STATELESS && !standalone_dev {
+        match crate::zed::listen_for_cli_connections(
+            open_listener.clone(),
+            startup_cli_url
+                .filter(|_| *FORCE_CLI_MODE)
+                .map(String::as_str),
+        ) {
+            Ok(true) => {}
+            Ok(false) => return,
+            Err(error) => {
+                log::error!("failed to start Zeb CLI listener: {error:#}");
+                return;
+            }
+        }
+    }
+
     let app = build_application()
         .with_assets(Assets)
         .with_restart_arguments(restart_arguments);
@@ -334,20 +360,6 @@ fn main() {
     let installation_id = app
         .background_executor()
         .spawn(installation_id(KeyValueStore::from_app_db(&app_db)));
-
-    let (open_listener, mut open_rx) = OpenListener::new();
-
-    let failed_single_instance_check = if *util::zed_env_vars::ZED_STATELESS
-        || *paths::release_channel::RELEASE_CHANNEL == ReleaseChannel::Dev
-    {
-        false
-    } else {
-        crate::zed::listen_for_cli_connections(open_listener.clone()).is_err()
-    };
-    if failed_single_instance_check {
-        println!("zed is already running");
-        return;
-    }
 
     let session_id = Uuid::new_v4().to_string();
     let session = app.background_executor().spawn(Session::new(
@@ -953,7 +965,8 @@ impl RequestedPaths {
         else {
             return None;
         };
-        if *wait {
+        // An explicit request to reuse a window should open directly on a cold start.
+        if *wait || *open_behavior == cli::OpenBehavior::ExistingWindow {
             return None;
         }
         if !urls.is_empty() {

@@ -42,6 +42,7 @@ http_client.workspace = true
 image.workspace = true
 language.workspace = true
 log.workspace = true
+parking_lot.workspace = true
 paths.workspace = true
 project.workspace = true
 rayon.workspace = true
@@ -77,4 +78,6 @@ workspace = { workspace = true, features = ["test-support"] }
 toml_edit.workspace = true
 
 [target.'cfg(unix)'.dependencies]
+ctor.workspace = true
 libc.workspace = true
+nix = { workspace = true, features = ["signal", "socket", "user"] }

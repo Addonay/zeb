@@ -71,8 +71,7 @@ impl Editor {
                 }
 
                 cx.spawn_in(window, {
-                    let buffer = buffer.clone();
-                    async move |editor, cx| {
+                    async move |_, cx| {
                         let task_context = match workspace {
                             Some(ws) => task_context_task
                                 .await
@@ -83,7 +82,7 @@ impl Editor {
 
                         let resolved_tasks =
                             tasks
-                                .zip(task_context.clone())
+                                .zip(task_context)
                                 .map(|(tasks, task_context)| ResolvedTasks {
                                     templates: tasks.resolve(&task_context).collect(),
                                     position: snapshot.buffer_snapshot().anchor_before(Point::new(
@@ -91,19 +90,14 @@ impl Editor {
                                         tasks.column,
                                     )),
                                 });
-                        let debug_scenarios = editor
-                            .update(cx, |editor, cx| {
-                                editor.debug_scenarios(&resolved_tasks, &buffer, cx)
-                            })?
-                            .await;
-                        anyhow::Ok((resolved_tasks, debug_scenarios, task_context))
+                        anyhow::Ok(resolved_tasks)
                     }
                 })
             }
         };
 
         let toggle_task = cx.spawn_in(window, async move |editor, cx| {
-            let (resolved_tasks, debug_scenarios, task_context) = runnable_task.await?;
+            let resolved_tasks = runnable_task.await?;
 
             let code_actions = if let Some(CodeActionSource::RunMenu(_)) = &deployed_from {
                 None
@@ -135,15 +129,12 @@ impl Editor {
                         .is_some_and(|tasks| tasks.templates.len() == 1)
                     && code_actions
                         .as_ref()
-                        .is_none_or(|actions| actions.is_empty())
-                    && debug_scenarios.is_empty();
+                        .is_none_or(|actions| actions.is_empty());
 
                 crate::editor::hover_popover::hide_hover(editor, cx);
                 let actions = CodeActionContents::new(
                     resolved_tasks,
                     code_actions,
-                    debug_scenarios,
-                    task_context.unwrap_or_default(),
                 );
 
                 // Don't show the menu if there are no actions available
@@ -274,21 +265,6 @@ impl Editor {
                     )
                     .await
                 }))
-            }
-            CodeActionsItem::DebugScenario(scenario) => {
-                let context = actions_menu.actions.context.into();
-
-                workspace.update(cx, |workspace, cx| {
-                    workspace.start_debug_session(
-                        scenario,
-                        context,
-                        Some(buffer),
-                        None,
-                        window,
-                        cx,
-                    );
-                });
-                Some(Task::ready(Ok(())))
             }
         }
     }
@@ -462,14 +438,6 @@ impl Editor {
         );
     }
 
-    fn debug_scenarios(
-        &mut self,
-        _resolved_tasks: &Option<ResolvedTasks>,
-        _buffer: &Entity<Buffer>,
-        _cx: &mut App,
-    ) -> Task<Vec<language::task::DebugScenario>> {
-        Task::ready(vec![])
-    }
 }
 
 pub trait CodeActionProvider {

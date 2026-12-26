@@ -34,14 +34,8 @@ use language::lsp::{
     LanguageServerId, LanguageServerName,
 };
 use project::node_runtime::NodeRuntime;
-#[cfg(not(windows))]
-use project::{
-    AgentId,
-    context_server_store::{ContextServerStatus, ServerStatusChangedEvent},
-};
 use project::{
     CompletionSource, LanguageServerLogType, ProgressToken, Project, ProjectPath,
-    agent_server_store::AgentServerCommand,
     buffer_store::BufferStoreEvent,
     image_store,
     lsp_store::log_store::{
@@ -896,7 +890,7 @@ async fn test_remote_buffer_transfer_owned_by_buffer_store(
     let (project, headless) = init_test(&fs, cx, server_cx).await;
     let buffer_store = headless.read_with(server_cx, |headless, _| headless.buffer_store.clone());
     let buffer = buffer_store.update(server_cx, |store, cx| {
-        store.create_local_buffer("needle", None, false, cx)
+        store.create_local_buffer("needle", None, None, false, cx)
     });
     let buffer_id = buffer.read_with(server_cx, |buffer, _| buffer.remote_id());
     buffer.update(server_cx, |buffer, cx| buffer.edit([(6..6, "!")], None, cx));
@@ -3979,6 +3973,31 @@ async fn test_open_server_settings(cx: &mut TestAppContext, server_cx: &mut Test
                 .replace("\r\n", "\n")
         )
     })
+}
+
+#[gpui::test(iterations = 10)]
+async fn test_quit_disconnects_released_project(
+    cx: &mut TestAppContext,
+    server_cx: &mut TestAppContext,
+) {
+    let fs = FakeFs::new(server_cx.executor());
+    let (project, _headless) = init_test(&fs, cx, server_cx).await;
+    let connection = project.read_with(cx, |project, cx| {
+        let client = project.remote_client().unwrap();
+        Arc::downgrade(&client.read(cx).connection().unwrap())
+    });
+    // The quit timeout is otherwise random, and can be too short for the shutdown to finish.
+    cx.executor().set_block_on_ticks(1000..=1000);
+
+    cx.update(|_| drop(project));
+    // Quitting must wait whether or not the task holding the quit subscription has run yet.
+    if cx.executor().rng().random_bool(0.5) {
+        cx.run_until_parked();
+    }
+    assert!(connection.upgrade().is_some());
+    cx.quit();
+
+    assert!(connection.upgrade().is_none());
 }
 
 #[gpui::test(iterations = 20)]

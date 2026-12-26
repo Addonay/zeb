@@ -12,7 +12,7 @@
 /// * For options, a None value is ignored, but Some values are merged recursively.
 /// * For other types (including Vec), a merge overwrites the current value.
 ///
-/// If you want to break the rules you can (e.g. ExtendingVec, or SaturatingBool).
+/// If you want to break the rules you can (e.g. ExtendingVec).
 pub trait MergeFrom {
     /// Merge from a source of the same type.
     fn merge_from(&mut self, other: &Self);

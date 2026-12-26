@@ -391,11 +391,6 @@ pub struct ToolbarContent {
     ///
     /// Default: true
     pub selections_menu: Option<bool>,
-    /// Whether to display Agent review buttons in the editor toolbar.
-    /// Only applicable while reviewing a file edited by the Agent.
-    ///
-    /// Default: true
-    pub agent_review: Option<bool>,
     /// Whether to display code action buttons in the editor toolbar.
     ///
     /// Default: false
@@ -537,10 +532,6 @@ pub struct GutterContent {
     ///
     /// Default: true
     pub runnables: Option<bool>,
-    /// Whether to show breakpoints in the gutter.
-    ///
-    /// Default: true
-    pub breakpoints: Option<bool>,
     /// Whether to show bookmarks in the gutter.
     ///
     /// Default: true
@@ -1020,6 +1011,8 @@ pub struct SearchSettingsContent {
     pub center_on_match: Option<bool>,
     /// Start searching as you type in project search, without pressing Enter.
     pub search_on_type: Option<bool>,
+    /// Whether to move focus to the results when confirming a project search with Enter.
+    pub focus_results_on_confirm: Option<bool>,
 }
 
 #[with_fallible_options]

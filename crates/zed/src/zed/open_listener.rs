@@ -206,11 +206,17 @@ impl OpenRequest {
     }
 
     fn parse_git_commit_url(&mut self, commit_path: &str) -> Result<()> {
-        // Format: <sha>?repo=<path>
+        // Format: <revision>?repo=<path>
         let (sha, query) = commit_path
             .split_once('?')
             .context("invalid git commit url: missing query string")?;
+        let sha = urlencoding::decode(sha)
+            .context("invalid git commit url: revision is not valid UTF-8")?;
         anyhow::ensure!(!sha.is_empty(), "invalid git commit url: missing sha");
+        anyhow::ensure!(
+            !sha.starts_with('-'),
+            "invalid git commit url: revision cannot start with '-'"
+        );
 
         let repo = url::form_urlencoded::parse(query.as_bytes())
             .find_map(|(key, value)| (key == "repo").then_some(value))
@@ -221,7 +227,7 @@ impl OpenRequest {
         self.open_paths.push(repo);
 
         self.kind = Some(OpenRequestKind::GitCommit {
-            sha: sha.to_string(),
+            sha: sha.into_owned(),
         });
 
         Ok(())
@@ -352,16 +358,32 @@ impl OpenListener {
 }
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-pub fn listen_for_cli_connections(opener: OpenListener) -> Result<()> {
+pub fn listen_for_cli_connections(opener: OpenListener, startup_cli_url: Option<&str>) -> Result<bool> {
     use paths::release_channel::RELEASE_CHANNEL_NAME;
-    use std::os::unix::net::UnixDatagram;
+    use std::{io::ErrorKind, os::unix::net::UnixDatagram};
 
     let sock_path = paths::data_dir().join(format!("zeb-{}.sock", *RELEASE_CHANNEL_NAME));
-    // remove the socket if the process listening on it has died
-    if let Err(e) = UnixDatagram::unbound()?.connect(&sock_path)
-        && e.kind() == std::io::ErrorKind::ConnectionRefused
-    {
-        std::fs::remove_file(&sock_path)?;
+    // Serialize stale socket removal and bind across simultaneous CLI launches.
+    let startup_lock = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(sock_path.with_extension("lock"))?;
+    startup_lock.lock()?;
+    let socket = UnixDatagram::unbound()?;
+    let handoff = socket.connect(&sock_path).and_then(|()| {
+        if let Some(url) = startup_cli_url {
+            socket.send(url.as_bytes())?;
+        }
+        Ok(())
+    });
+    match handoff {
+        Ok(()) => return Ok(false),
+        Err(error) if error.kind() == ErrorKind::ConnectionRefused => {
+            std::fs::remove_file(&sock_path)?;
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
     }
     let listener = UnixDatagram::bind(&sock_path)?;
     thread::spawn(move || {
@@ -373,7 +395,7 @@ pub fn listen_for_cli_connections(opener: OpenListener) -> Result<()> {
             });
         }
     });
-    Ok(())
+    Ok(true)
 }
 
 fn connect_to_cli(
@@ -785,6 +807,7 @@ pub(crate) fn open_options_for_behavior(
             cli::OpenBehavior::ExistingWindow => true,
             _ => false,
         },
+        reuse_window_without_sidebar: open_behavior == cli::OpenBehavior::ExistingWindow,
         requesting_window,
         ..Default::default()
     }
@@ -1559,6 +1582,42 @@ mod tests {
         }
         assert_eq!(request.open_paths, vec!["path with spaces"]);
 
+        let request = cx.update(|cx| {
+            OpenRequest::parse(
+                RawOpenRequest {
+                    urls: vec!["zeb://git/commit/HEAD~1?repo=path/to/repo".into()],
+                    ..Default::default()
+                },
+                cx,
+            )
+            .unwrap()
+        });
+
+        match request.kind.unwrap() {
+            OpenRequestKind::GitCommit { sha } => {
+                assert_eq!(sha, "HEAD~1");
+            }
+            _ => panic!("expected GitCommit variant"),
+        }
+
+        let request = cx.update(|cx| {
+            OpenRequest::parse(
+                RawOpenRequest {
+                    urls: vec!["zeb://git/commit/topic%231?repo=path/to/repo".into()],
+                    ..Default::default()
+                },
+                cx,
+            )
+            .unwrap()
+        });
+
+        match request.kind.unwrap() {
+            OpenRequestKind::GitCommit { sha } => {
+                assert_eq!(sha, "topic#1");
+            }
+            _ => panic!("expected GitCommit variant"),
+        }
+
         // Test with empty path
         cx.update(|cx| {
             assert!(
@@ -1572,6 +1631,40 @@ mod tests {
                 .unwrap_err()
                 .to_string()
                 .contains("missing repo")
+            );
+        });
+
+        cx.update(|cx| {
+            assert!(
+                OpenRequest::parse(
+                    RawOpenRequest {
+                        urls: vec![
+                            "zeb://git/commit/--output=/tmp/victim.txt?repo=path/to/repo".into()
+                        ],
+                        ..Default::default()
+                    },
+                    cx,
+                )
+                .unwrap_err()
+                .to_string()
+                .contains("revision cannot start with '-'")
+            );
+        });
+
+        cx.update(|cx| {
+            assert!(
+                OpenRequest::parse(
+                    RawOpenRequest {
+                        urls: vec![
+                            "zeb://git/commit/%2D-output=/tmp/victim.txt?repo=path/to/repo".into()
+                        ],
+                        ..Default::default()
+                    },
+                    cx,
+                )
+                .unwrap_err()
+                .to_string()
+                .contains("revision cannot start with '-'")
             );
         });
 

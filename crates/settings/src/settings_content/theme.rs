@@ -205,14 +205,6 @@ pub struct ThemeSettingsContent {
     /// The OpenType features to enable for rendering in text buffers.
     #[schemars(default = "default_font_features")]
     pub buffer_font_features: Option<FontFeaturesContent>,
-    /// The name of a font to use for agent responses in the agent panel. Falls back to the UI font if unset.
-    pub agent_ui_font_family: Option<FontFamilyName>,
-    /// The font size for agent responses in the agent panel. Falls back to the UI font size if unset.
-    pub agent_ui_font_size: Option<FontSize>,
-    /// The name of a font to use for user messages in the agent panel. Falls back to the buffer font if unset.
-    pub agent_buffer_font_family: Option<FontFamilyName>,
-    /// The font size for user messages in the agent panel.
-    pub agent_buffer_font_size: Option<FontSize>,
     pub git_commit_buffer_font_size: Option<FontSize>,
     /// The name of a font to use for rendering Mermaid diagrams in the agent
     /// panel and markdown preview. Falls back to the UI font if unset.
@@ -736,10 +728,6 @@ pub struct ThemeColorsContent {
     #[serde(rename = "icon.accent")]
     pub icon_accent: Option<ThemeColor>,
 
-    /// Color used to accent some of the debuggers elements
-    /// Only accent breakpoint & breakpoint related symbols right now
-    #[serde(rename = "debugger.accent")]
-    pub debugger_accent: Option<ThemeColor>,
 
     #[serde(rename = "status_bar.background")]
     pub status_bar_background: Option<ThemeColor>,
@@ -864,9 +852,6 @@ pub struct ThemeColorsContent {
     #[serde(rename = "editor.highlighted_line.background")]
     pub editor_highlighted_line_background: Option<ThemeColor>,
 
-    /// Background of active line of debugger
-    #[serde(rename = "editor.debugger_active_line.background")]
-    pub editor_debugger_active_line_background: Option<ThemeColor>,
 
     /// Text Color. Used for the text of the line number in the editor gutter.
     #[serde(rename = "editor.line_number")]
@@ -1111,60 +1096,6 @@ pub struct ThemeColorsContent {
     #[deprecated]
     pub version_control_conflict_theirs_background: Option<ThemeColor>,
 
-    /// Background color for Vim Normal mode indicator.
-    #[serde(rename = "vim.normal.background")]
-    pub vim_normal_background: Option<ThemeColor>,
-    /// Background color for Vim Insert mode indicator.
-    #[serde(rename = "vim.insert.background")]
-    pub vim_insert_background: Option<ThemeColor>,
-    /// Background color for Vim Replace mode indicator.
-    #[serde(rename = "vim.replace.background")]
-    pub vim_replace_background: Option<ThemeColor>,
-    /// Background color for Vim Visual mode indicator.
-    #[serde(rename = "vim.visual.background")]
-    pub vim_visual_background: Option<ThemeColor>,
-    /// Background color for Vim Visual Line mode indicator.
-    #[serde(rename = "vim.visual_line.background")]
-    pub vim_visual_line_background: Option<ThemeColor>,
-    /// Background color for Vim Visual Block mode indicator.
-    #[serde(rename = "vim.visual_block.background")]
-    pub vim_visual_block_background: Option<ThemeColor>,
-    /// Background color for Vim yank highlight.
-    #[serde(rename = "vim.yank.background")]
-    pub vim_yank_background: Option<ThemeColor>,
-    /// Foreground color for Helix jump labels.
-    #[serde(rename = "vim.helix_jump_label.foreground")]
-    pub vim_helix_jump_label_foreground: Option<ThemeColor>,
-    /// Background color for Vim Helix Normal mode indicator.
-    #[serde(rename = "vim.helix_normal.background")]
-    pub vim_helix_normal_background: Option<ThemeColor>,
-    /// Background color for Vim Helix Select mode indicator.
-    #[serde(rename = "vim.helix_select.background")]
-    pub vim_helix_select_background: Option<ThemeColor>,
-    /// Background color for Vim Normal mode indicator.
-    #[serde(rename = "vim.normal.foreground")]
-    pub vim_normal_foreground: Option<ThemeColor>,
-    /// Foreground color for Vim Insert mode indicator.
-    #[serde(rename = "vim.insert.foreground")]
-    pub vim_insert_foreground: Option<ThemeColor>,
-    /// Foreground color for Vim Replace mode indicator.
-    #[serde(rename = "vim.replace.foreground")]
-    pub vim_replace_foreground: Option<ThemeColor>,
-    /// Foreground color for Vim Visual mode indicator.
-    #[serde(rename = "vim.visual.foreground")]
-    pub vim_visual_foreground: Option<ThemeColor>,
-    /// Foreground color for Vim Visual Line mode indicator.
-    #[serde(rename = "vim.visual_line.foreground")]
-    pub vim_visual_line_foreground: Option<ThemeColor>,
-    /// Foreground color for Vim Visual Block mode indicator.
-    #[serde(rename = "vim.visual_block.foreground")]
-    pub vim_visual_block_foreground: Option<ThemeColor>,
-    /// Foreground color for Vim Helix Normal mode indicator.
-    #[serde(rename = "vim.helix_normal.foreground")]
-    pub vim_helix_normal_foreground: Option<ThemeColor>,
-    /// Foreground color for Vim Helix Select mode indicator.
-    #[serde(rename = "vim.helix_select.foreground")]
-    pub vim_helix_select_foreground: Option<ThemeColor>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema, MergeFrom, PartialEq)]

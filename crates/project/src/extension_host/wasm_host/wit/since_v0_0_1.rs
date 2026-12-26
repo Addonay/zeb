@@ -18,7 +18,7 @@ wasmtime::component::bindgen!({
     exports: {
         default: async,
     },
-    path: "../extension_api/wit/since_v0.0.1",
+    path: "wit/since_v0.0.1",
     with: {
         "worktree": ExtensionWorktree,
         "zed:extension/github": since_v0_6_0::zed::extension::github,
