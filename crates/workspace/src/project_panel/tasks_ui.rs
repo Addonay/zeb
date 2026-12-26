@@ -131,9 +131,6 @@ pub fn init(cx: &mut App) {
                                 let default_context = TaskContext::default();
                                 workspace
                                     .update_in(cx, |workspace, window, cx| {
-                                        if !workspace.can_schedule_tasks(cx) {
-                                            return;
-                                        }
                                         let task_context = task_contexts
                                             .context_for_task(&task_source_kind, &original_task)
                                             .unwrap_or(&default_context);

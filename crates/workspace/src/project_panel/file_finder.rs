@@ -919,14 +919,6 @@ impl FoundPath {
             let fs = project.fs().clone();
             let path = self.absolute.clone();
             cx.background_spawn(async move { fs.is_file(&path).await })
-        } else if project.is_via_remote_server() {
-            let Some(path) = self.absolute.to_str() else {
-                return Task::ready(false);
-            };
-            let resolve_path = project.resolve_abs_path(path, cx);
-            cx.background_spawn(
-                async move { resolve_path.await.is_some_and(|path| path.is_file()) },
-            )
         } else {
             Task::ready(true)
         }
@@ -2136,7 +2128,6 @@ impl PickerDelegate for FileFinderDelegate {
                             .worktree_for_id(history_item.project.worktree_id, cx)
                             .is_some()
                             || project.is_local()
-                            || project.is_via_remote_server()
                     }),
                     self.currently_opened_path.as_ref(),
                     None,

@@ -340,19 +340,13 @@ impl WelcomePage {
         &self,
         project_index: usize,
         tab_index: usize,
-        location: &SerializedWorkspaceLocation,
         paths: &PathList,
     ) -> impl IntoElement {
         let name = project_name(paths);
 
-        let (icon, title) = match location {
-            SerializedWorkspaceLocation::Local => (IconName::Folder, name),
-            SerializedWorkspaceLocation::Remote(_) => (IconName::Server, name),
-        };
-
         SectionButton::new(
-            title,
-            icon,
+            name,
+            IconName::Folder,
             &OpenRecentProject {
                 index: project_index,
             },
@@ -379,7 +373,6 @@ impl Render for WelcomePage {
                 self.render_recent_project(
                     index,
                     first_section_entries + index,
-                    &workspace.location,
                     &workspace.identity_paths,
                 )
             })

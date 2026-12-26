@@ -39,7 +39,7 @@ use language::{
     tree_sitter_python,
 };
 use language_settings::Formatter;
-use project::languages::{language, markdown_lang, rust_lang};
+use project::languages::{markdown_lang, rust_lang};
 use language::lsp::{self, CompletionParams, DEFAULT_LSP_REQUEST_TIMEOUT};
 use crate::multi_buffer::{IndentGuide, MultiBuffer, MultiBufferOffset, MultiBufferOffsetUtf16, PathKey};
 use parking_lot::Mutex;
@@ -47603,7 +47603,7 @@ async fn test_stay_in_restricted_mode_is_remembered(cx: &mut TestAppContext) {
     init_test(cx, |_| {});
     cx.update(|cx| {
         cx.set_global(db::AppDatabase::test_new());
-        project::trusted_worktrees::init(HashMap::default(), cx);
+        project::trusted_worktrees::init(HashSet::default(), cx);
     });
 
     let fs = FakeFs::new(cx.executor());
@@ -47675,7 +47675,7 @@ async fn test_stay_in_restricted_mode_is_remembered(cx: &mut TestAppContext) {
 #[gpui::test]
 async fn test_local_worktree_trust(cx: &mut TestAppContext) {
     init_test(cx, |_| {});
-    cx.update(|cx| project::trusted_worktrees::init(HashMap::default(), cx));
+    cx.update(|cx| project::trusted_worktrees::init(HashSet::default(), cx));
 
     cx.update(|cx| {
         SettingsStore::update_global(cx, |store, cx| {

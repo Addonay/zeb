@@ -2,10 +2,8 @@ use std::process::ExitStatus;
 
 use anyhow::Result;
 use collections::HashSet;
-use gpui::{App, AppContext, AsyncWindowContext, Context, Entity, Task, TaskExt, WeakEntity};
-use language::Buffer;
+use gpui::{AppContext, AsyncWindowContext, Context, Task, TaskExt, WeakEntity};
 use project::{TaskSourceKind, WorktreeId, trusted_worktrees::TrustedWorktrees};
-use project::remote::ConnectionState;
 use language::task::{
     ResolvedTask, SaveStrategy, SpawnInTerminal, TaskContext,
     TaskHook, TaskTemplate, TaskVariables, VariableName,
@@ -26,21 +24,6 @@ pub enum ScheduledTaskResult {
 type TaskCompletionHandler = Box<dyn FnOnce(ScheduledTaskResult, &mut AsyncWindowContext)>;
 
 impl Workspace {
-    pub fn can_schedule_tasks(&self, cx: &App) -> bool {
-        match self.project.read(cx).remote_connection_state(cx) {
-            None | Some(ConnectionState::Connected) => true,
-            Some(
-                ConnectionState::Connecting
-                | ConnectionState::Disconnected
-                | ConnectionState::HeartbeatMissed
-                | ConnectionState::Reconnecting,
-            ) => {
-                log::warn!("Cannot schedule tasks when disconnected from a remote host");
-                false
-            }
-        }
-    }
-
     pub fn schedule_task(
         self: &mut Workspace,
         task_source_kind: TaskSourceKind,
@@ -50,10 +33,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.can_schedule_tasks(cx) {
-            return;
-        }
-
         if let Some(spawn_in_terminal) =
             task_to_resolve.resolve_task(&task_source_kind.to_id_base(), task_cx)
         {
@@ -338,7 +317,7 @@ mod tests {
         item::test::{TestItem, TestProjectItem},
         register_serializable_item,
     };
-    use gpui::{App, TestAppContext};
+    use gpui::{App, Entity, TestAppContext};
     use parking_lot::Mutex;
     use project::{FakeFs, Project, TaskSourceKind};
     use serde_json::json;

@@ -153,9 +153,8 @@ pub struct WorkspaceSettingsContent {
     /// Window title template.
     ///
     /// Available variables are `${projectName}`, `${fileName}`,
-    /// `${filePath}`, `${relativePath}`, `${fileStem}`, `${remoteName}`,
-    /// `${remoteHost}`, `${appName}`, `${branch}`,
-    /// and `${separator}`.
+    /// `${filePath}`, `${relativePath}`, `${fileStem}`, `${appName}`,
+    /// `${branch}`, and `${separator}`.
     /// `${separator}` is omitted when adjacent variables are empty,
     /// but literal text is preserved.
     /// The collaboration indicator, when present, is appended after the

@@ -5317,7 +5317,6 @@ dependencies = [
  "cfg-if",
  "cfg_aliases",
  "libc",
- "memoffset",
 ]
 
 [[package]]
@@ -7707,53 +7706,6 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
-
-[[package]]
-name = "remote_server"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-channel",
- "clap",
- "collections",
- "ctor",
- "env_logger 0.11.13",
- "fs",
- "futures",
- "git",
- "gpui",
- "gpui_platform",
- "gpui_tokio",
- "http_client",
- "image",
- "language",
- "libc",
- "log",
- "nix 0.30.1",
- "parking_lot",
- "paths",
- "pretty_assertions",
- "project",
- "rayon",
- "rpc",
- "rust-embed",
- "semver",
- "serde_json",
- "settings",
- "shellexpand",
- "smol",
- "sysinfo 0.39.6",
- "tempfile",
- "terminal",
- "text",
- "theme",
- "thiserror 2.0.21",
- "toml_edit 0.22.27",
- "unindent",
- "util",
- "uuid",
- "workspace",
-]
 
 [[package]]
 name = "renderdoc-sys"
@@ -11808,7 +11760,6 @@ dependencies = [
  "rand 0.9.5",
  "rayon",
  "regex",
- "remote_server",
  "rpc",
  "schemars",
  "semver",
@@ -12231,7 +12182,6 @@ dependencies = [
  "profiling",
  "project",
  "rayon",
- "remote_server",
  "rpc",
  "schemars",
  "semver",

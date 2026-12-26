@@ -9,8 +9,7 @@ pub enum LibcType {
 }
 
 /// Detects the libc of the host system, which is not necessarily the libc this
-/// binary was built against: the remote server is statically linked with musl
-/// and runs on glibc hosts, so `cfg!(target_env = "musl")` can't be used to pick
+/// binary was built against, so `cfg!(target_env = "musl")` can't be used to pick
 /// binaries to download.
 pub async fn host_libc_type() -> LibcType {
     static HOST_LIBC_TYPE: OnceCell<LibcType> = OnceCell::new();

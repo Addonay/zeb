@@ -24,7 +24,6 @@ ignored = ["tracing"]
 [features]
 test-support = ["language/test-support", "settings/test-support", "text/test-support", "gpui/test-support", "collections/test-support", "rpc/test-support", "load-grammars", "util/test-support", "fs/test-support", "pretty_assertions"]
 load-grammars = ["language/load-grammars", "tree-sitter"]
-build-remote-server-binary = []
 
 [dependencies]
 gpui_tokio.workspace = true

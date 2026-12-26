@@ -8,7 +8,6 @@ use gpui::{
 };
 pub use project::ProjectGroupKey;
 use project::{Project, WorktreePaths};
-use project::remote::RemoteConnectionOptions;
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub enum SidebarSide {
     #[default]
@@ -25,7 +24,6 @@ use util::path_list::PathList;
 
 const SIDEBAR_RESIZE_HANDLE_SIZE: Pixels = px(6.0);
 
-use crate::open_remote_project_with_existing_connection;
 use crate::{
     CloseIntent, CloseWindow, DockPosition, Event as WorkspaceEvent, Item, ModalView, OpenMode,
     OpenOptions, OpenVisible, Panel, Workspace, WorkspaceId,
@@ -582,14 +580,8 @@ impl MultiWorkspace {
             move |this, _project, event, _window, cx| match event {
                 project::Event::WorktreePathsChanged { old_worktree_paths } => {
                     if let Some(workspace) = workspace.upgrade() {
-                        let host = workspace
-                            .read(cx)
-                            .project()
-                            .read(cx)
-                            .remote_connection_options(cx)
-                            .cloned();
                         let old_key =
-                            ProjectGroupKey::from_worktree_paths(old_worktree_paths, host);
+                            ProjectGroupKey::from_worktree_paths(old_worktree_paths);
                         this.handle_project_group_key_change(
                             &workspace,
                             &old_key,
@@ -796,18 +788,6 @@ impl MultiWorkspace {
         cx.emit(MultiWorkspaceEvent::WorkspaceAdded(
             self.held[index].workspace.clone(),
         ));
-    }
-
-    pub(crate) fn activate_provisional_workspace(
-        &mut self,
-        workspace: Entity<Workspace>,
-        provisional_key: ProjectGroupKey,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let index = self.hold(workspace.clone(), window, cx);
-        self.pin(index, provisional_key, cx);
-        self.activate(workspace, None, window, cx);
     }
 
     fn register_workspace(
@@ -1033,17 +1013,6 @@ impl MultiWorkspace {
         self.remove(workspaces, RemovalIntent::CloseProject, window, cx)
     }
 
-    /// Returns the nearest retained workspace outside the project group at
-    /// `group_index`.
-    ///
-    /// Searches project groups by increasing distance, preferring the following
-    /// group over the preceding group at equal distances. Within each group,
-    /// prefers its last active workspace before falling back to any retained
-    /// workspace. Workspaces in `excluded_workspaces` are ignored by both
-    /// lookups.
-    ///
-    /// The `group_index` must identify a project group that is still present in
-    /// [`Self::project_groups`].
     /// The keys of the other project groups, nearest first, preferring the
     /// following group over the preceding group at equal distances. Without an
     /// index, every group key in display order.
@@ -1064,6 +1033,17 @@ impl MultiWorkspace {
             .collect()
     }
 
+    /// Returns the nearest retained workspace outside the project group at
+    /// `group_index`.
+    ///
+    /// Searches project groups by increasing distance, preferring the following
+    /// group over the preceding group at equal distances. Within each group,
+    /// prefers its last active workspace before falling back to any retained
+    /// workspace. Workspaces in `excluded_workspaces` are ignored by both
+    /// lookups.
+    ///
+    /// The `group_index` must identify a project group that is still present in
+    /// [`Self::project_groups`].
     #[cfg(test)]
     pub(super) fn nearest_retained_workspace(
         &self,
@@ -1121,139 +1101,18 @@ impl MultiWorkspace {
         })
     }
 
-    /// Finds an existing workspace whose root paths and host exactly match.
+    /// Finds an existing workspace whose root paths exactly match.
     pub fn workspace_for_paths(
         &self,
         path_list: &PathList,
-        host: Option<&RemoteConnectionOptions>,
         cx: &App,
     ) -> Option<Entity<Workspace>> {
         self.workspaces()
             .find(|workspace| {
                 let workspace = workspace.read(cx);
-                workspace.project().read(cx).remote_connection_options(cx) == host
-                    && PathList::new(&workspace.root_paths(cx)) == *path_list
+                PathList::new(&workspace.root_paths(cx)) == *path_list
             })
             .cloned()
-    }
-
-    /// Finds an existing workspace whose paths match, or creates a new one.
-    ///
-    /// For local projects (`host` is `None`), this delegates to
-    /// [`Self::find_or_create_local_workspace`]. For remote projects, it
-    /// tries an exact path match and, if no existing workspace is found,
-    /// calls `connect_remote` to establish a connection and creates a new
-    /// remote workspace.
-    ///
-    /// The `connect_remote` closure is responsible for any user-facing
-    /// connection UI (e.g. password prompts). It receives the connection
-    /// options and should return a [`Task`] that resolves to the
-    /// [`RemoteClient`] session, or `None` if the connection was
-    /// cancelled.
-    pub fn find_or_create_workspace(
-        &mut self,
-        paths: PathList,
-        host: Option<RemoteConnectionOptions>,
-        provisional_project_group_key: Option<ProjectGroupKey>,
-        connect_remote: impl FnOnce(
-            RemoteConnectionOptions,
-            &mut Window,
-            &mut Context<Self>,
-        ) -> Task<Result<Option<Entity<project::remote::RemoteClient>>>>
-        + 'static,
-        init: Option<Box<dyn FnOnce(&mut Workspace, &mut Window, &mut Context<Workspace>) + Send>>,
-        open_mode: OpenMode,
-        source_workspace: Option<WeakEntity<Workspace>>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Task<Result<Entity<Workspace>>> {
-        if let Some(workspace) = self.workspace_for_paths(&paths, host.as_ref(), cx) {
-            self.activate(workspace.clone(), source_workspace, window, cx);
-            return Task::ready(Ok(workspace));
-        }
-
-        let Some(connection_options) = host else {
-            return self.find_or_create_local_workspace(
-                paths,
-                provisional_project_group_key,
-                init,
-                open_mode,
-                source_workspace,
-                window,
-                cx,
-            );
-        };
-
-        let app_state = self.workspace().read(cx).app_state().clone();
-        let window_handle = window.window_handle().downcast::<MultiWorkspace>();
-        let connect_task = connect_remote(connection_options.clone(), window, cx);
-        let paths_vec = paths.paths().to_vec();
-
-        cx.spawn(async move |_this, cx| {
-            let session = connect_task
-                .await?
-                .ok_or_else(|| anyhow::anyhow!("Remote connection was cancelled"))?;
-
-            let new_project = cx.update(|cx| {
-                Project::remote(
-                    session,
-                    app_state.client.clone(),
-                    app_state.node_runtime.clone(),
-                    app_state.user_store.clone(),
-                    app_state.languages.clone(),
-                    app_state.fs.clone(),
-                    true,
-                    cx,
-                )
-            });
-
-            let effective_paths_vec =
-                if let Some(project_group) = provisional_project_group_key.as_ref() {
-                    let resolve_tasks = cx.update(|cx| {
-                        let project = new_project.read(cx);
-                        paths_vec
-                            .iter()
-                            .map(|path| project.resolve_abs_path(&path.to_string_lossy(), cx))
-                            .collect::<Vec<_>>()
-                    });
-                    let resolved = futures::future::join_all(resolve_tasks).await;
-                    // `resolve_abs_path` returns `None` for both "definitely
-                    // absent" and transport errors (it swallows the error via
-                    // `log_err`). This is a weaker guarantee than the local
-                    // `Ok(None)` check, but it matches how the rest of the
-                    // codebase consumes this API.
-                    let all_paths_missing =
-                        !paths_vec.is_empty() && resolved.iter().all(|resolved| resolved.is_none());
-
-                    if all_paths_missing {
-                        project_group.path_list().paths().to_vec()
-                    } else {
-                        paths_vec
-                    }
-                } else {
-                    paths_vec
-                };
-
-            let window_handle =
-                window_handle.ok_or_else(|| anyhow::anyhow!("Window is not a MultiWorkspace"))?;
-
-            let (workspace, _items) = open_remote_project_with_existing_connection(
-                connection_options,
-                new_project,
-                effective_paths_vec,
-                app_state,
-                window_handle,
-                provisional_project_group_key,
-                source_workspace,
-                cx,
-            )
-            .await?;
-
-            window_handle.update(cx, |multi_workspace, window, cx| {
-                multi_workspace.add(workspace.clone(), window, cx);
-                workspace
-            })
-        })
     }
 
     /// Finds an existing workspace in this multi-workspace whose paths match,
@@ -1908,7 +1767,6 @@ impl MultiWorkspace {
                         .find(|workspace| workspace.read(cx).project_group_key(cx) == group_key);
                     if intent == RemovalIntent::KeepProject
                         && same_group.is_none()
-                        && group_key.host().is_none()
                         && !group_key.path_list().is_empty()
                     {
                         reopen_key = Some(group_key.clone());
@@ -1922,9 +1780,9 @@ impl MultiWorkspace {
                         })
                         .unwrap_or_else(|| {
                             if reopen_key.is_none() {
-                                reopen_key = adjacent_key.clone().filter(|key| {
-                                    key.host().is_none() && !key.path_list().is_empty()
-                                });
+                                reopen_key = adjacent_key
+                                    .clone()
+                                    .filter(|key| !key.path_list().is_empty());
                             }
                             let app_state = displayed_workspace.read(cx).app_state().clone();
                             let project = Project::local(

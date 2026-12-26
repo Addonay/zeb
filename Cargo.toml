@@ -16,7 +16,6 @@ members = [
     "crates/notebooks",
     "crates/paths",
     "crates/project",
-    "crates/remote_server",
     "crates/rpc",
     "crates/settings",
     "crates/terminal",
@@ -59,7 +58,6 @@ large_file = { path = "crates/large_file" }
 notebooks = { path = "crates/notebooks" }
 paths = { path = "crates/paths" }
 project = { path = "crates/project" }
-remote_server = { path = "crates/remote_server" }
 rpc = { path = "crates/rpc" }
 settings = { path = "crates/settings" }
 terminal = { path = "crates/terminal" }

@@ -2,7 +2,6 @@ mod app_menus;
 mod open_listener;
 mod open_url_modal;
 mod quick_action_bar;
-pub mod remote_debug;
 
 use anyhow::Context as _;
 pub use app_menus::*;
@@ -46,7 +45,6 @@ use project::{
 };
 use workspace::project_panel::ProjectPanel;
 use quick_action_bar::QuickActionBar;
-use workspace::project_panel::recent_projects::open_remote_project;
 use paths::release_channel::{AppCommitSha, AppVersion, ReleaseChannel};
 use text::rope::Rope;
 use workspace::picker::search::project_search::ProjectSearchBar;
@@ -83,7 +81,7 @@ use workspace::{
 use workspace::{CloseProject, CloseWindow, with_active_or_new_workspace};
 use workspace::{Pane, notifications::DetachAndPromptErr};
 use language::zed_actions::{
-    About, GetMerch, OpenBrowser, OpenDocs, OpenProjectTasks, OpenServerSettings, OpenSettingsFile,
+    About, GetMerch, OpenBrowser, OpenDocs, OpenProjectTasks, OpenSettingsFile,
     OpenStatusPage, OpenZedUrl, Quit,
 };
 
@@ -485,7 +483,7 @@ pub fn initialize_workspace(app_state: Arc<AppState>, cx: &mut App) {
 
         let panels_task = initialize_panels(window, cx);
         workspace.set_panels_task(panels_task);
-        register_actions(app_state.clone(), workspace, window, cx);
+        register_actions(app_state.clone(), workspace);
 
         if !workspace.has_active_modal(window, cx) {
             workspace.focus_handle(cx).focus(window, cx);
@@ -616,8 +614,6 @@ fn initialize_panels(window: &mut Window, cx: &mut Context<Workspace>) -> Task<a
 fn register_actions(
     app_state: Arc<AppState>,
     workspace: &mut Workspace,
-    _: &mut Window,
-    cx: &mut Context<Workspace>,
 ) {
     workspace
         .register_action(|_, _: &OpenDocs, _, cx| cx.open_url(DOCS_URL))
@@ -775,58 +771,6 @@ fn register_actions(
                 window,
                 cx,
             );
-        })
-        .register_action(|workspace, action: &language::zed_actions::OpenRemote, window, cx| {
-            if !action.from_existing_connection {
-                cx.propagate();
-                return;
-            }
-            // You need existing remote connection to open it this way
-            if workspace.project().read(cx).is_local() {
-                return;
-            }
-            let create_new_window = action.create_new_window.unwrap_or_else(|| {
-                matches!(
-                    WorkspaceSettings::get_global(cx).default_open_behavior,
-                    DefaultOpenBehavior::NewWindow
-                )
-            });
-            let paths = workspace.prompt_for_open_path(
-                PathPromptOptions {
-                    files: true,
-                    directories: true,
-                    multiple: true,
-                    prompt: None,
-                },
-                DirectoryLister::Project(workspace.project().clone()),
-                if create_new_window {
-                    OpenPathPromptMode::NewWindow
-                } else {
-                    OpenPathPromptMode::CurrentWindow
-                },
-                window,
-                cx,
-            );
-            cx.spawn_in(window, async move |this, cx| {
-                let Some(result) = paths.await.log_err().flatten() else {
-                    return;
-                };
-                if let Some(task) = this
-                    .update_in(cx, |this, window, cx| {
-                        open_new_ssh_project_from_project(
-                            this,
-                            result.paths,
-                            result.open_in_new_window,
-                            window,
-                            cx,
-                        )
-                    })
-                    .log_err()
-                {
-                    task.await.log_err();
-                }
-            })
-            .detach()
         })
         .register_action({
             let fs = app_state.fs.clone();
@@ -1033,38 +977,6 @@ fn register_actions(
 
     #[cfg(not(target_os = "windows"))]
     workspace.register_action(install_cli);
-
-    if workspace.project().read(cx).is_via_remote_server() {
-        workspace.register_action({
-            move |workspace, _: &OpenServerSettings, window, cx| {
-                let open_server_settings = workspace
-                    .project()
-                    .update(cx, |project, cx| project.open_server_settings(cx));
-
-                cx.spawn_in(window, async move |workspace, cx| {
-                    let buffer = open_server_settings.await?;
-
-                    workspace
-                        .update_in(cx, |workspace, window, cx| {
-                            workspace.open_path(
-                                buffer
-                                    .read(cx)
-                                    .project_path(cx)
-                                    .expect("Settings file must have a location"),
-                                None,
-                                true,
-                                window,
-                                cx,
-                            )
-                        })?
-                        .await?;
-
-                    anyhow::Ok(())
-                })
-                .detach_and_log_err(cx);
-            }
-        });
-    }
 
     #[cfg(debug_assertions)]
     workspace.register_action(|workspace, _: &ShowWorkspaceError, _, cx| {
@@ -1951,40 +1863,6 @@ fn initialize_new_window(
     workspace.add_item_to_active_pane(Box::new(editor), None, true, window, cx);
 }
 
-pub fn open_new_ssh_project_from_project(
-    workspace: &mut Workspace,
-    paths: Vec<PathBuf>,
-    create_new_window: bool,
-    window: &mut Window,
-    cx: &mut Context<Workspace>,
-) -> Task<anyhow::Result<()>> {
-    let app_state = workspace.app_state().clone();
-    let Some(ssh_client) = workspace.project().read(cx).remote_client() else {
-        return Task::ready(Err(anyhow::anyhow!("Not an ssh project")));
-    };
-    let connection_options = ssh_client.read(cx).connection_options().clone();
-    let requesting_window = if create_new_window {
-        None
-    } else {
-        window.window_handle().downcast::<MultiWorkspace>()
-    };
-    cx.spawn_in(window, async move |_, cx| {
-        open_remote_project(
-            connection_options,
-            paths,
-            app_state,
-            workspace::OpenOptions {
-                workspace_matching: workspace::WorkspaceMatching::None,
-                requesting_window,
-                ..Default::default()
-            },
-            cx,
-        )
-        .await
-        .map(|_| ())
-    })
-}
-
 fn open_project_settings_file(
     workspace: &mut Workspace,
     _: &OpenProjectSettingsFile,
@@ -2229,15 +2107,10 @@ fn open_settings_file(
     cx.spawn_in(window, async move |workspace, cx| {
         workspace
             .update_in(cx, |workspace, window, cx| {
-                workspace.with_local_or_wsl_workspace(window, cx, move |workspace, window, cx| {
+                workspace.with_local_workspace(window, cx, move |workspace, window, cx| {
                     let project = workspace.project().clone();
 
                     cx.spawn_in(window, async move |workspace, cx| {
-                        let config_dir = project
-                            .update(cx, |project, cx| {
-                                project.try_windows_path_to_wsl(paths::config_dir().as_path(), cx)
-                            })
-                            .await?;
                         // Set up a dedicated worktree for settings, since
                         // otherwise we're dropping and re-starting LSP servers
                         // for each file inside on every settings file
@@ -2249,7 +2122,7 @@ fn open_settings_file(
                         // restarts.
                         let (_worktree, _) = project
                             .update(cx, |project, cx| {
-                                project.find_or_create_worktree(&config_dir, false, cx)
+                                project.find_or_create_worktree(paths::config_dir(), false, cx)
                             })
                             .await?;
 
@@ -2390,8 +2263,6 @@ mod tests {
     use project::node_runtime::NodeRuntime;
     use pretty_assertions::{assert_eq, assert_ne};
     use project::{Project, ProjectPath};
-    use project::remote::RemoteClient;
-    use remote_server::{HeadlessAppState, HeadlessProject};
     use semver::Version;
     use serde_json::json;
     use settings::{SettingsStore, SplicingVec, watch_config_file};
@@ -2553,119 +2424,6 @@ mod tests {
                 });
             })
             .unwrap();
-    }
-
-    #[gpui::test]
-    async fn test_open_remote_from_existing_connection_reuses_window(
-        cx: &mut TestAppContext,
-        server_cx: &mut TestAppContext,
-    ) {
-        let app_state = init_test(cx);
-        let executor = cx.executor();
-
-        server_cx.update(|cx| {
-            paths::release_channel::init(Version::new(0, 0, 0), cx);
-        });
-
-        let (connection_options, server_session, connect_guard) =
-            RemoteClient::fake_server(cx, server_cx);
-        let remote_fs = FakeFs::new(server_cx.executor());
-        remote_fs
-            .insert_tree(
-                path!("/"),
-                json!({
-                    "project": {},
-                    "other-project": {},
-                }),
-            )
-            .await;
-
-        server_cx.update(HeadlessProject::init);
-        let http_client = Arc::new(BlockedHttpClient);
-        let node_runtime = NodeRuntime::unavailable();
-        let languages = Arc::new(LanguageRegistry::new(server_cx.executor()));
-        let extension_host_proxy = Arc::new(ExtensionHostProxy::new());
-        let _headless = server_cx.new(|cx| {
-            HeadlessProject::new(
-                HeadlessAppState {
-                    session: server_session,
-                    fs: remote_fs,
-                    http_client,
-                    node_runtime,
-                    languages,
-                    extension_host_proxy,
-                    startup_time: std::time::Instant::now(),
-                },
-                false,
-                cx,
-            )
-        });
-        drop(connect_guard);
-
-        let mut async_cx = cx.to_async();
-        open_remote_project(
-            connection_options,
-            vec![PathBuf::from(path!("/project"))],
-            app_state,
-            OpenOptions::default(),
-            &mut async_cx,
-        )
-        .await
-        .expect("opening the initial remote project should succeed");
-        executor.run_until_parked();
-
-        assert_eq!(cx.update(|cx| cx.windows().len()), 1);
-        let window = cx.update(|cx| cx.windows()[0].downcast::<MultiWorkspace>().unwrap());
-
-        window
-            .update(cx, |multi_workspace, _, cx| {
-                let workspace = multi_workspace.workspace().clone();
-                workspace.update(cx, |workspace, cx| {
-                    let remote_client = workspace
-                        .project()
-                        .read(cx)
-                        .remote_client()
-                        .expect("initial project should have a remote client");
-                    remote_client.update(cx, |remote_client, cx| {
-                        remote_client.force_server_not_running(cx);
-                    });
-                });
-            })
-            .unwrap();
-        executor.run_until_parked();
-
-        window
-            .update(cx, |multi_workspace, window, cx| {
-                multi_workspace.workspace().update(cx, |workspace, _cx| {
-                    workspace.set_prompt_for_open_path(Box::new(|_, _, mode, _, _| {
-                        let (sender, receiver) = futures::channel::oneshot::channel();
-                        sender
-                            .send(Some(OpenPathPromptResult {
-                                paths: vec![PathBuf::from(path!("/other-project"))],
-                                open_in_new_window: mode == OpenPathPromptMode::NewWindow,
-                            }))
-                            .expect("path prompt receiver should be open");
-                        receiver
-                    }));
-                });
-                window.dispatch_action(
-                    Box::new(language::zed_actions::OpenRemote {
-                        from_existing_connection: true,
-                        create_new_window: Some(false),
-                    }),
-                    cx,
-                );
-            })
-            .unwrap();
-        executor.run_until_parked();
-
-        assert_eq!(
-            cx.update(|cx| cx.windows().len()),
-            1,
-            "create_new_window: false should reuse the current window"
-        );
-        cx.simulate_prompt_answer("Cancel");
-        executor.run_until_parked();
     }
 
     #[gpui::test]
@@ -3494,79 +3252,6 @@ mod tests {
                 .window
                 .update(cx, |_, window, _| window.remove_window())
                 .expect("close workspace");
-            cx.run_until_parked();
-        }
-    }
-
-    #[gpui::test]
-    async fn test_open_remote_project_readme(
-        cx: &mut TestAppContext,
-        server_cx: &mut TestAppContext,
-    ) {
-        let app_state = init_test(cx);
-        set_on_new_window(Some(settings::OnNewWindow::Readme), cx);
-        server_cx.update(|cx| {
-            paths::release_channel::init(Version::new(0, 0, 0), cx);
-            HeadlessProject::init(cx);
-        });
-        let remote_fs = FakeFs::new(server_cx.executor());
-        for (name, explicit_file, expected_file) in [
-            ("directory", None, Some("README.md")),
-            ("explicit", Some("code.rs"), Some("code.rs")),
-            ("failed", Some(path!("/missing-parent/code.rs")), None),
-        ] {
-            let root = Path::new(path!("/root")).join(name);
-            remote_fs
-                .insert_tree(&root, json!({"README.md": "", "code.rs": ""}))
-                .await;
-            let (connection_options, server_session, connect_guard) =
-                RemoteClient::fake_server(cx, server_cx);
-            let languages = Arc::new(LanguageRegistry::new(server_cx.executor()));
-            let _headless = server_cx.new(|cx| {
-                HeadlessProject::new(
-                    HeadlessAppState {
-                        session: server_session,
-                        fs: remote_fs.clone(),
-                        http_client: Arc::new(BlockedHttpClient),
-                        node_runtime: NodeRuntime::unavailable(),
-                        languages,
-                        extension_host_proxy: Arc::new(ExtensionHostProxy::new()),
-                        startup_time: std::time::Instant::now(),
-                    },
-                    false,
-                    cx,
-                )
-            });
-            drop(connect_guard);
-            let mut paths = vec![root.clone()];
-            if let Some(explicit_file) = explicit_file {
-                paths.push(root.join(explicit_file));
-            }
-            let window = open_remote_project(
-                connection_options,
-                paths,
-                app_state.clone(),
-                OpenOptions {
-                    workspace_matching: workspace::WorkspaceMatching::None,
-                    ..OpenOptions::default()
-                },
-                &mut cx.to_async(),
-            )
-            .await
-            .expect("open remote project");
-            cx.run_until_parked();
-            let workspace = window
-                .read_with(cx, |multi_workspace, _| multi_workspace.workspace().clone())
-                .expect("remote workspace");
-            let expected_paths = expected_file
-                .into_iter()
-                .map(|path| root.join(path))
-                .collect::<Vec<_>>();
-            assert_workspace_item_paths(&workspace, &expected_paths, cx);
-            window
-                .update(cx, |_, window, _| window.remove_window())
-                .expect("close remote workspace");
-            drop(workspace);
             cx.run_until_parked();
         }
     }
@@ -5802,7 +5487,6 @@ mod tests {
                 "project_symbols",
                 "projects",
                 "recent_projects",
-                "remote_debug",
                 "search",
                 "settings_editor",
                 "settings_profile_selector",
@@ -7243,8 +6927,8 @@ mod tests {
                 assert_eq!(
                     mw.project_group_keys(),
                     vec![
-                        ProjectGroupKey::new(None, PathList::new(&[dir2])),
-                        ProjectGroupKey::new(None, PathList::new(&[dir1])),
+                        ProjectGroupKey::new(PathList::new(&[dir2])),
+                        ProjectGroupKey::new(PathList::new(&[dir1])),
                     ]
                 );
                 assert_eq!(mw.workspaces().count(), 1);
@@ -7256,7 +6940,7 @@ mod tests {
             .read_with(cx, |mw, _| {
                 assert_eq!(
                     mw.project_group_keys(),
-                    vec![ProjectGroupKey::new(None, PathList::new(&[dir3]))]
+                    vec![ProjectGroupKey::new(PathList::new(&[dir3]))]
                 );
                 assert_eq!(mw.workspaces().count(), 1);
             })
@@ -7593,8 +7277,8 @@ mod tests {
             .expect("failed to add root_c");
         cx.run_until_parked();
 
-        let key_b = ProjectGroupKey::new(None, PathList::new(&[path!("/root_b")]));
-        let key_c = ProjectGroupKey::new(None, PathList::new(&[path!("/root_c")]));
+        let key_b = ProjectGroupKey::new(PathList::new(&[path!("/root_b")]));
+        let key_c = ProjectGroupKey::new(PathList::new(&[path!("/root_c")]));
 
         // Make root_a the active workspace so it's the one eagerly restored.
         window
@@ -7719,7 +7403,7 @@ mod tests {
         window.update(cx, |mw, _, cx| mw.open_sidebar(cx)).unwrap();
         cx.background_executor.run_until_parked();
 
-        let project_key = ProjectGroupKey::new(None, PathList::new(&[path!("/my-project")]));
+        let project_key = ProjectGroupKey::new(PathList::new(&[path!("/my-project")]));
         let keys = window
             .read_with(cx, |mw, _| mw.project_group_keys())
             .unwrap();
@@ -8160,12 +7844,10 @@ mod tests {
             urls: urls.to_vec(),
             diff_paths: Vec::new(),
             diff_all: false,
-            wsl: None,
             wait: false,
             open_behavior,
             env,
             user_data_dir: None,
-            dev_container: false,
             cwd: None,
         }
     }
@@ -8756,8 +8438,8 @@ mod tests {
             })
             .unwrap();
         cx.run_until_parked();
-        let project_key = ProjectGroupKey::new(None, PathList::new(&[path!("/project")]));
-        let other_key = ProjectGroupKey::new(None, PathList::new(&[path!("/other")]));
+        let project_key = ProjectGroupKey::new(PathList::new(&[path!("/project")]));
+        let other_key = ProjectGroupKey::new(PathList::new(&[path!("/other")]));
         let sidebar_projects = |cx: &TestAppContext| {
             cx.windows()
                 .into_iter()
@@ -9648,78 +9330,6 @@ mod tests {
             active_window_roots(cx),
             vec![PathBuf::from(path!("/project/file.txt"))]
         );
-    }
-
-    #[gpui::test]
-    async fn test_startup_file_request_restores_local_windows_only(
-        cx: &mut TestAppContext,
-        server_cx: &mut TestAppContext,
-    ) {
-        let app_state = init_startup_test(cx).await;
-        server_cx.update(|cx| {
-            paths::release_channel::init(Version::new(0, 0, 0), cx);
-            HeadlessProject::init(cx);
-        });
-        let remote_fs = FakeFs::new(server_cx.executor());
-        remote_fs.insert_tree(path!("/remote"), json!({})).await;
-        let (connection_options, server_session, connect_guard) =
-            RemoteClient::fake_server(cx, server_cx);
-        let _headless = server_cx.new(|cx| {
-            HeadlessProject::new(
-                HeadlessAppState {
-                    session: server_session,
-                    fs: remote_fs,
-                    http_client: Arc::new(BlockedHttpClient),
-                    node_runtime: NodeRuntime::unavailable(),
-                    languages: Arc::new(LanguageRegistry::new(cx.background_executor().clone())),
-                    extension_host_proxy: Arc::new(ExtensionHostProxy::new()),
-                    startup_time: std::time::Instant::now(),
-                },
-                false,
-                cx,
-            )
-        });
-        drop(connect_guard);
-        workspace::project_panel::recent_projects::open_remote_project(
-            connection_options,
-            vec![PathBuf::from(path!("/remote"))],
-            app_state.clone(),
-            OpenOptions::default(),
-            &mut cx.to_async(),
-        )
-        .await
-        .unwrap();
-        app_state
-            .fs
-            .as_fake()
-            .insert_tree(
-                path!("/"),
-                json!({ "project": { "file.txt": "project file" } }),
-            )
-            .await;
-        open_test_workspace_paths(
-            vec![PathBuf::from(path!("/project"))],
-            app_state.clone(),
-            cx,
-        )
-        .await;
-        restart_startup_test_session(&app_state, cx).await;
-        cx.executor().advance_clock(Duration::from_millis(50));
-        cx.run_until_parked();
-        let saved = crate::restorable_workspaces(&mut cx.to_async(), &app_state)
-            .await
-            .unwrap();
-        assert_eq!(saved.len(), 2);
-
-        let (request, _cli) =
-            cli_request(&[path!("/project/file.txt")], cli::OpenBehavior::Default);
-        open_on_startup(request, &app_state, cx).await;
-
-        assert_eq!(
-            startup_windows(cx),
-            vec![project_window_with(&[("project file", false)])]
-        );
-        assert!(!cx.has_pending_prompt());
     }
 
     #[gpui::test]

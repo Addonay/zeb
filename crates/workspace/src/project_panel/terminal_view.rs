@@ -2345,7 +2345,6 @@ mod tests {
     use super::*;
     use gpui::{ScrollDelta, TestAppContext, UpdateGlobal, VisualTestContext};
     use project::{Entry, Project, ProjectPath, Worktree};
-    use project::remote::RemoteClient;
     use std::path::{Path, PathBuf};
     use util::paths::PathStyle;
     use util::rel_path::RelPath;
@@ -2967,22 +2966,6 @@ mod tests {
         });
     }
 
-    #[gpui::test]
-    async fn remote_no_worktree_uses_remote_shell_default_cwd(
-        cx: &mut TestAppContext,
-        server_cx: &mut TestAppContext,
-    ) {
-        let (_project, workspace) = init_remote_test(cx, server_cx).await;
-
-        cx.read(|cx| {
-            let workspace = workspace.read(cx);
-
-            assert!(workspace.project().read(cx).is_remote());
-            assert!(workspace.worktrees(cx).next().is_none());
-            assert_eq!(default_working_directory(workspace, cx), None);
-        });
-    }
-
     // No active entry, but a worktree, worktree is a file -> parent directory
     #[gpui::test]
     async fn no_active_entry_worktree_is_file(cx: &mut TestAppContext) {
@@ -3206,64 +3189,6 @@ mod tests {
             .unwrap();
 
         (project, workspace, window_handle)
-    }
-
-    async fn init_remote_test(
-        cx: &mut TestAppContext,
-        server_cx: &mut TestAppContext,
-    ) -> (Entity<Project>, Entity<Workspace>) {
-        cx.update(|cx| {
-            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
-        });
-        server_cx.update(|cx| {
-            paths::release_channel::init(semver::Version::new(0, 0, 0), cx);
-        });
-
-        let params = cx.update(AppState::test);
-        let (opts, server_session, connect_guard) = RemoteClient::fake_server(cx, server_cx);
-        let ping_handler = server_cx.new(|_| ());
-        server_session.add_request_handler::<rpc::proto::Ping, _, _, _>(
-            ping_handler.downgrade(),
-            |_entity, _envelope, _cx| async { Ok(rpc::proto::Ack {}) },
-        );
-        drop(connect_guard);
-
-        let remote_client = RemoteClient::connect_mock(opts, cx).await;
-        let project = cx.update(|cx| {
-            Project::remote(
-                remote_client,
-                params.client.clone(),
-                params.node_runtime.clone(),
-                params.user_store.clone(),
-                params.languages.clone(),
-                params.fs.clone(),
-                false,
-                cx,
-            )
-        });
-
-        let window_handle = cx.add_window({
-            let params = params.clone();
-            let project_for_workspace = project.clone();
-            move |window, cx| {
-                window.activate_window();
-                let workspace = cx.new(|cx| {
-                    Workspace::new(
-                        None,
-                        project_for_workspace.clone(),
-                        params.clone(),
-                        window,
-                        cx,
-                    )
-                });
-                MultiWorkspace::new(workspace, window, cx)
-            }
-        });
-        let workspace = window_handle
-            .read_with(cx, |mw, _| mw.workspace().clone())
-            .unwrap();
-
-        (project, workspace)
     }
 
     /// Creates a file in the given worktree and returns its entry.
