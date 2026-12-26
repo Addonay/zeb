@@ -639,11 +639,6 @@ impl Client {
         self.state.read().status.1.clone()
     }
 
-    /// Watches successful cloud websocket reconnections.
-    ///
-    /// The value is bumped each time the websocket handshake completes. The
-    /// initial `0` means no reconnection yet.
-
     fn set_status(self: &Arc<Self>, status: Status, cx: &AsyncApp) {
         log::info!("set status on client {}: {:?}", self.id(), status);
         let mut state = self.state.write();

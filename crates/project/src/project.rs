@@ -73,7 +73,7 @@ use debounced_delay::DebouncedDelay;
 pub use environment::ProjectEnvironment;
 
 use futures::{
-    FutureExt as _, StreamExt,
+    StreamExt,
     channel::mpsc::{self, UnboundedReceiver},
     future::try_join_all,
 };
