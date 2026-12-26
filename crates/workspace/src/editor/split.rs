@@ -6188,13 +6188,13 @@ mod tests {
             rhs_editor.splice_inlays(
                 &[],
                 vec![
-                    Inlay::text_inlay(0, snapshot.anchor_after(Point::new(0, 3)), "\nINLAY_WITHIN"),
-                    Inlay::text_inlay(
+                    Inlay::edit_prediction(0, snapshot.anchor_after(Point::new(0, 3)), "\nINLAY_WITHIN"),
+                    Inlay::edit_prediction(
                         1,
                         snapshot.anchor_after(Point::new(1, 3)),
                         "\nINLAY_MID_1\nINLAY_MID_2",
                     ),
-                    Inlay::text_inlay(
+                    Inlay::edit_prediction(
                         2,
                         snapshot.anchor_after(Point::new(3, 3)),
                         "\nINLAY_END_1\nINLAY_END_2",

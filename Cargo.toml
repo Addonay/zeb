@@ -4,6 +4,7 @@ members = [
     "crates/cli",
     "crates/collections",
     "crates/db",
+    "crates/edit_prediction",
     "crates/fs",
     "crates/fuzzy",
     "crates/git",
@@ -39,6 +40,7 @@ edition = "2024"
 cli = { path = "crates/cli", default-features = false }
 collections = { path = "crates/collections", version = "0.1.0" }
 db = { path = "crates/db" }
+edit_prediction = { path = "crates/edit_prediction" }
 zed_macros = { path = "crates/zed_macros" }
 fs = { path = "crates/fs" }
 fuzzy = { path = "crates/fuzzy" }
@@ -210,6 +212,7 @@ serde_json_lenient = { version = "0.2", features = [
     "raw_value",
 ] }
 serde_path_to_error = "0.1.17"
+serde_urlencoded = "0.7"
 serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
 sha2 = "0.10"
 shellexpand = "3.1"
@@ -227,6 +230,7 @@ sys-locale = "0.3.1"
 sysinfo = { version = "0.39", default-features = false, features = ["system"] }
 tempfile = "3.20.0"
 thiserror = "2.0.12"
+tiny_http = "0.12"
 time = { version = "0.3", features = [
     "macros",
     "parsing",

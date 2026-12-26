@@ -1,21 +1,26 @@
 #[cfg(any(test, feature = "test-support"))]
 pub mod test;
 
+mod cloud_api;
 pub mod user;
 
 use anyhow::{Context as _, Result, anyhow};
+use cloud_api::{CloudApiClient, LlmApiToken, needs_llm_token_refresh};
 use text::clock::SystemClock;
 use crate::credentials_provider::CredentialsProvider;
 use futures::{
-    FutureExt, Stream, StreamExt, TryFutureExt as _, future::BoxFuture, stream::BoxStream,
+    FutureExt, Stream, StreamExt, TryFutureExt as _,
+    channel::{mpsc, oneshot},
+    future::BoxFuture,
+    stream::BoxStream,
 };
-use gpui::{App, AsyncApp, Entity, Global, Task, WeakEntity};
-use http_client::{HttpClientWithUrl, read_proxy_from_env};
+use gpui::{App, AppContext as _, AsyncApp, Entity, Global, Task, WeakEntity, actions};
+use http_client::{AsyncBody, HttpClient as _, HttpClientWithUrl, read_proxy_from_env};
 use parking_lot::{Mutex, RwLock};
 use postage::watch;
 use rand::prelude::*;
 use rpc::proto::{AnyTypedEnvelope, EnvelopedMessage, PeerId, RequestMessage};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use settings::{RegisterSetting, Settings};
 use std::{
     any::TypeId,
@@ -33,6 +38,10 @@ use thiserror::Error;
 use url::Url;
 use util::{ConnectionResult, ResultExt};
 
+pub use cloud_api::{
+    ClientApiError, CloudAccount, CloudUrlExt, EditPredictionUsage, EditPredictionsUnavailable,
+    Organization, OrganizationId, Plan, UsageLimit,
+};
 pub use rpc::*;
 pub use user::*;
 
@@ -58,6 +67,16 @@ pub fn os_name(cx: &App) -> String {
         "Windows".to_string()
     }
 }
+
+actions!(
+    client,
+    [
+        /// Signs in to your Zed account.
+        SignIn,
+        /// Signs out of your Zed account.
+        SignOut,
+    ]
+);
 
 pub fn guessed_os_name() -> String {
     #[cfg(target_os = "macos")]
@@ -216,7 +235,10 @@ pub struct Client {
     id: AtomicU64,
     peer: Arc<Peer>,
     http: Arc<HttpClientWithUrl>,
+    cloud_client: CloudApiClient,
+    llm_token: LlmApiToken,
     credentials_provider: ClientCredentialsProvider,
+    sign_out_tx: Mutex<Option<mpsc::UnboundedSender<()>>>,
     state: RwLock<ClientState>,
     handler_set: Mutex<ProtoMessageHandlerSet>,
 
@@ -519,6 +541,9 @@ impl Client {
         Arc::new(Self {
             id: AtomicU64::new(0),
             peer: Peer::new(0),
+            cloud_client: CloudApiClient::new(http.clone()),
+            llm_token: LlmApiToken::default(),
+            sign_out_tx: Mutex::new(None),
             http,
             credentials_provider: ClientCredentialsProvider::new(cx),
             state: Default::default(),
@@ -827,6 +852,26 @@ impl Client {
         let mut credentials = self.state.read().credentials.clone();
         if credentials.is_none() && try_provider {
             credentials = self.credentials_provider.read_credentials(cx).await;
+            if let Some(stored) = &credentials {
+                let is_valid = match self
+                    .cloud_client
+                    .validate_credentials(stored.user_id, &stored.access_token)
+                    .await
+                {
+                    Ok(is_valid) => is_valid,
+                    Err(error) => {
+                        self.set_status(Status::AuthenticationError, cx);
+                        return Err(error.context("failed to validate credentials"));
+                    }
+                };
+                if !is_valid {
+                    self.credentials_provider
+                        .delete_credentials(cx)
+                        .await
+                        .log_err();
+                    credentials = None;
+                }
+            }
         }
 
         if credentials.is_none() {
@@ -857,6 +902,8 @@ impl Client {
 
         let credentials = credentials.unwrap();
         self.set_id(credentials.user_id);
+        self.cloud_client
+            .set_credentials(credentials.user_id, credentials.access_token.clone());
         self.state.write().credentials = Some(credentials.clone());
         self.set_status(
             if is_reauthenticating {
@@ -1040,13 +1087,137 @@ impl Client {
         Ok(())
     }
 
-    fn authenticate(self: &Arc<Self>, _cx: &AsyncApp) -> Task<Result<Credentials>> {
+    fn authenticate(self: &Arc<Self>, cx: &AsyncApp) -> Task<Result<Credentials>> {
         #[cfg(any(test, feature = "test-support"))]
         if let Some(callback) = self.authenticate.read().as_ref() {
-            return callback(_cx);
+            return callback(cx);
         }
 
-        Task::ready(Err(anyhow!("No Zed account credentials are available")))
+        self.authenticate_with_browser(cx)
+    }
+
+    fn authenticate_with_browser(self: &Arc<Self>, cx: &AsyncApp) -> Task<Result<Credentials>> {
+        #[derive(Serialize)]
+        struct SignInQuery {
+            native_app_port: u16,
+            native_app_public_key: String,
+        }
+
+        #[derive(Deserialize)]
+        struct CallbackQuery {
+            user_id: String,
+            access_token: String,
+        }
+
+        let http = self.http.clone();
+        cx.spawn(async move |cx| {
+            let (open_url_tx, open_url_rx) = oneshot::channel::<String>();
+            cx.update(|cx| {
+                cx.spawn(async move |cx| {
+                    if let Ok(url) = open_url_rx.await {
+                        cx.update(|cx| cx.open_url(&url));
+                    }
+                })
+                .detach();
+            });
+
+            let credentials = cx
+                .background_spawn(async move {
+                    // The server encrypts the access token with this key, so that other programs
+                    // on this device cannot read it from the redirect.
+                    let (public_key, private_key) =
+                        rpc::auth::keypair().context("failed to generate keypair for auth")?;
+                    let public_key = String::try_from(public_key)
+                        .context("failed to serialize public key for auth")?;
+
+                    let server = tiny_http::Server::http("127.0.0.1:0")
+                        .map_err(|error| anyhow!(error).context("failed to bind callback port"))?;
+                    let port = server
+                        .server_addr()
+                        .to_ip()
+                        .context("server not bound to a TCP address")?
+                        .port();
+                    let query = serde_urlencoded::to_string(SignInQuery {
+                        native_app_port: port,
+                        native_app_public_key: public_key,
+                    })?;
+                    open_url_tx
+                        .send(http.build_url(&format!("/native_app_signin?{query}")))
+                        .map_err(|_| anyhow!("sign-in was canceled"))?;
+
+                    for _ in 0..100 {
+                        let Some(request) = server.recv_timeout(Duration::from_secs(1))? else {
+                            continue;
+                        };
+                        let url = Url::parse(&format!("http://example.com{}", request.url()))
+                            .context("failed to parse login notification url")?;
+                        let callback: CallbackQuery =
+                            serde_urlencoded::from_str(url.query().unwrap_or_default())
+                                .context("failed to parse sign-in callback query parameters")?;
+                        let location = tiny_http::Header::from_bytes(
+                            "Location",
+                            http.build_url("/native_app_signin_succeeded"),
+                        )
+                        .map_err(|()| anyhow!("invalid sign-in redirect URL"))?;
+                        request
+                            .respond(tiny_http::Response::empty(302).with_header(location))
+                            .context("failed to respond to login http request")?;
+
+                        return Ok(Credentials {
+                            user_id: callback.user_id.parse()?,
+                            access_token: private_key
+                                .decrypt_string(&callback.access_token)
+                                .context("failed to decrypt access token")?,
+                        });
+                    }
+
+                    anyhow::bail!("didn't receive login redirect")
+                })
+                .await?;
+
+            cx.update(|cx| cx.activate(true));
+            Ok(credentials)
+        })
+    }
+
+    /// Whether the client is signed in to a Zed account.
+    pub fn has_cloud_credentials(&self) -> bool {
+        self.cloud_client.has_credentials()
+    }
+
+    /// Sends a request to Zed's prediction service, retrying once with a new token if the server
+    /// no longer accepts the cached one.
+    pub async fn authenticated_llm_request(
+        &self,
+        organization_id: OrganizationId,
+        build_request: impl Fn(&str) -> Result<http_client::Request<AsyncBody>>,
+    ) -> Result<http_client::Response<AsyncBody>> {
+        let token = self
+            .llm_token
+            .cached(&self.cloud_client, organization_id.clone())
+            .await;
+        let token = self.sign_out_if_unauthorized(token)?;
+        let response = self.http.send(build_request(&token)?).await?;
+        if !needs_llm_token_refresh(&response) {
+            return Ok(response);
+        }
+
+        log::info!("LLM token rejected; refreshing and retrying request");
+        let token = self
+            .llm_token
+            .refresh(&self.cloud_client, organization_id)
+            .await;
+        let token = self.sign_out_if_unauthorized(token)?;
+        self.http.send(build_request(&token)?).await
+    }
+
+    fn sign_out_if_unauthorized<T>(&self, result: Result<T, ClientApiError>) -> Result<T> {
+        if let Err(ClientApiError::Unauthorized) = &result
+            && let Some(sign_out_tx) = self.sign_out_tx.lock().as_ref()
+        {
+            sign_out_tx.unbounded_send(()).log_err();
+        }
+        Ok(result?)
     }
 
     fn establish_connection(
@@ -1066,6 +1237,8 @@ impl Client {
 
     pub async fn sign_out(self: &Arc<Self>, cx: &AsyncApp) {
         self.state.write().credentials = None;
+        self.cloud_client.clear_credentials();
+        self.llm_token.clear().await;
         self.disconnect(cx);
 
         if self.has_credentials(cx).await {
@@ -1075,8 +1248,6 @@ impl Client {
                 .log_err();
         }
     }
-
-    /// Requests a sign out to be performed asynchronously.
 
     pub fn disconnect(self: &Arc<Self>, cx: &AsyncApp) {
         self.peer.teardown();
@@ -1294,7 +1465,7 @@ mod tests {
     use crate::client::test::FakeServer;
 
     use text::clock::FakeSystemClock;
-    use gpui::{AppContext as _, BackgroundExecutor, TestAppContext};
+    use gpui::{BackgroundExecutor, TestAppContext};
     use http_client::FakeHttpClient;
     use parking_lot::Mutex;
     use proto::TypedEnvelope;

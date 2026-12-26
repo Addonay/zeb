@@ -91,9 +91,9 @@ impl Inlay {
         }
     }
 
-    pub fn text_inlay<T: Into<Rope>>(id: usize, position: Anchor, text: T) -> Self {
+    pub fn edit_prediction<T: Into<Rope>>(id: usize, position: Anchor, text: T) -> Self {
         Self {
-            id: InlayId::Text(id),
+            id: InlayId::EditPrediction(id),
             position,
             content: InlayContent::Text(text.into()),
         }

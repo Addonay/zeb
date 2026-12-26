@@ -1261,12 +1261,12 @@ mod tests {
             .flat_map(|offset| {
                 let offset = MultiBufferOffset(offset);
                 [
-                    Inlay::text_inlay(
+                    Inlay::edit_prediction(
                         post_inc(&mut id),
                         buffer_snapshot.anchor_before(offset),
                         "test",
                     ),
-                    Inlay::text_inlay(
+                    Inlay::edit_prediction(
                         post_inc(&mut id),
                         buffer_snapshot.anchor_after(offset),
                         "test",

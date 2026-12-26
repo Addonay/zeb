@@ -61,6 +61,7 @@ pub(crate) fn settings_data(cx: &App) -> Vec<SettingsPage> {
         panels_page(),
         terminal_page(),
         version_control_page(),
+        edit_predictions_page(),
         network_page(),
         developer_page(cx),
     ]
@@ -7639,6 +7640,147 @@ fn version_control_page() -> SettingsPage {
             git_graph_section(),
             git_hunks_section(),
         ],
+    }
+}
+
+fn edit_predictions_page() -> SettingsPage {
+    SettingsPage {
+        title: "Edit Predictions",
+        items: Box::new([
+        SettingsPageItem::SectionHeader("Edit Predictions"),
+        SettingsPageItem::SettingItem(SettingItem {
+            title: "Provider",
+            description: "Where edit predictions come from. Zed uses your Zed account and sends code around the cursor to Zed.",
+            field: Box::new(SettingField {
+                json_path: Some("edit_predictions.provider"),
+                pick: |settings_content| {
+                    settings_content
+                        .project
+                        .all_languages
+                        .edit_predictions
+                        .as_ref()?
+                        .provider
+                        .as_ref()
+                },
+                write: |settings_content, value, _| {
+                    settings_content
+                        .project
+                        .all_languages
+                        .edit_predictions
+                        .get_or_insert_default()
+                        .provider = value;
+                },
+            }),
+            metadata: None,
+            files: USER,
+        }),
+        SettingsPageItem::SettingItem(SettingItem {
+            title: "Show Edit Predictions",
+            description: "Controls whether edit predictions are shown immediately or manually.",
+            field: Box::new(SettingField {
+                json_path: Some("languages.$(language).show_edit_predictions"),
+                pick: |settings_content| {
+                    language_settings_field(settings_content, |language| {
+                        language.show_edit_predictions.as_ref()
+                    })
+                },
+                write: |settings_content, value, _| {
+                    language_settings_field_mut(settings_content, value, |language, value| {
+                        language.show_edit_predictions = value;
+                    })
+                },
+            }),
+            metadata: None,
+            files: USER | PROJECT,
+        }),
+        SettingsPageItem::SettingItem(SettingItem {
+            title: "Display Mode",
+            description: "When to show edit predictions. Eager shows them inline, while subtle shows them only when holding a modifier key.",
+            field: Box::new(SettingField {
+                json_path: Some("edit_predictions.mode"),
+                pick: |settings_content| {
+                    settings_content
+                        .project
+                        .all_languages
+                        .edit_predictions
+                        .as_ref()?
+                        .mode
+                        .as_ref()
+                },
+                write: |settings_content, value, _| {
+                    settings_content
+                        .project
+                        .all_languages
+                        .edit_predictions
+                        .get_or_insert_default()
+                        .mode = value;
+                },
+            }),
+            metadata: None,
+            files: USER,
+        }),
+        SettingsPageItem::SettingItem(SettingItem {
+            title: "Disable in Language Scopes",
+            description: "Disable edit predictions in these language scopes, such as \"comment\" and \"string\". Use \"...\" to add scopes without repeating the inherited list.",
+            field: Box::new(
+                SettingField {
+                    json_path: Some("languages.$(language).edit_predictions_disabled_in"),
+                    pick: |settings_content| {
+                        language_settings_field(settings_content, |language| {
+                            language.edit_predictions_disabled_in.as_ref()
+                        })
+                    },
+                    write: |settings_content, value, _| {
+                        language_settings_field_mut(settings_content, value, |language, value| {
+                            language.edit_predictions_disabled_in = value;
+                        })
+                    },
+                }
+                .unimplemented(),
+            ),
+            metadata: None,
+            files: USER | PROJECT,
+        }),
+        SettingsPageItem::SettingItem(SettingItem {
+            title: "Status Bar Button",
+            description: "Whether to show the edit prediction button in the status bar.",
+            field: Box::new(SettingField {
+                json_path: Some("edit_predictions.button"),
+                pick: |settings_content| {
+                    settings_content
+                        .project
+                        .all_languages
+                        .edit_predictions
+                        .as_ref()?
+                        .button
+                        .as_ref()
+                },
+                write: |settings_content, value, _| {
+                    settings_content
+                        .project
+                        .all_languages
+                        .edit_predictions
+                        .get_or_insert_default()
+                        .button = value;
+                },
+            }),
+            metadata: None,
+            files: USER,
+        }),
+        SettingsPageItem::SettingItem(SettingItem {
+                title: "Disable AI",
+                description: "Whether to disable all AI features, including edit predictions.",
+                field: Box::new(SettingField {
+                    json_path: Some("disable_ai"),
+                    pick: |settings_content| settings_content.project.disable_ai.as_ref(),
+                    write: |settings_content, value, _| {
+                        settings_content.project.disable_ai = value;
+                    },
+                }),
+                metadata: None,
+                files: USER | PROJECT,
+            }),
+        ]),
     }
 }
 

@@ -532,6 +532,22 @@
   // to use.
   //
   "allow_rewrap": "in_comments",
+  // Controls whether edit predictions are shown immediately (true)
+  // or manually by triggering `editor::ShowEditPrediction` (false).
+  "show_edit_predictions": true,
+  // Disable edit predictions in these language scopes, such as "comment" and
+  // "string".
+  //
+  // Use `"..."` to add scopes without repeating the inherited list. In project
+  // settings, it extends the user or parent configuration value. In
+  // language-specific settings, it extends the scopes inherited by that
+  // language. Omit `"..."` to replace the inherited list.
+  //
+  // Inherited scopes are inserted at `"..."`, and duplicates keep their first
+  // occurrence.
+  //
+  // Set `[]` to clear the inherited list. Omit this setting to inherit it unchanged.
+  "edit_predictions_disabled_in": [],
   // Whether to show tabs and spaces in the editor.
   // This setting can take four values:
   //
@@ -1625,6 +1641,59 @@
   // 3. Don't load direnv configuration at all.
   //      "load_direnv": "disabled"
   "load_direnv": "direct",
+  "edit_predictions": {
+    // Whether to show the edit prediction button in the status bar.
+    "button": true,
+    // Which edit prediction provider to use.
+    // 1. Use Zed's hosted model. This sends code around the cursor to Zed, and needs a Zed account:
+    //    run `client: sign in` from the command palette.
+    //      "provider": "zed"
+    // 2. Don't request edit predictions.
+    //      "provider": "none"
+    "provider": "zed",
+    // Disable edit predictions for files matching these glob patterns.
+    //
+    // Use `"..."` to add patterns without repeating the defaults. In project
+    // settings, it extends the user or parent configuration value. Omit
+    // `"..."` to replace the inherited list.
+    //
+    // Inherited patterns are inserted at `"..."`, and duplicates keep their first
+    // occurrence.
+    //
+    // Set `[]` to clear the inherited list. Omit this setting to inherit it unchanged.
+    //
+    // Relative patterns are matched against paths relative to the worktree root.
+    // Absolute patterns are matched against absolute paths.
+    // A leading `~` is expanded to your home folder.
+    "disabled_globs": [
+      "**/.env*",
+      "**/*.pem",
+      "**/*.key",
+      "**/*.cert",
+      "**/*.crt",
+      "**/.dev.vars",
+      "**/secrets.yml",
+      "**/.zed/settings.json", // project settings
+      "/**/zed/settings.json", // Zed user settings
+      "/**/zed/keymap.json",
+      "/**/zeb/settings.json", // Zeb user settings
+      "/**/zeb/keymap.json",
+    ],
+    // When to show edit predictions previews in buffer.
+    // This setting takes two possible values:
+    // 1. Display predictions inline when there are no language server completions available.
+    //     "mode": "eager"
+    // 2. Display predictions inline only when holding a modifier key (alt by default).
+    //     "mode": "subtle"
+    "mode": "eager",
+    "zed": {
+      // The delay in milliseconds before requesting a prediction after typing stops.
+      // Set to 0 to request predictions immediately.
+      "prediction_debounce": 0,
+    },
+  },
+  // Whether to disable all AI features, including edit predictions.
+  "disable_ai": false,
   // Settings specific to journaling
   "journal": {
     // The path of the directory where journal entries are stored
@@ -2075,6 +2144,7 @@
       "tab_size": 2,
     },
     "Diff": {
+      "show_edit_predictions": false,
       "remove_trailing_whitespace_on_save": false,
       "ensure_final_newline_on_save": false,
     },

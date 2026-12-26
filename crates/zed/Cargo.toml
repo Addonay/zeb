@@ -68,6 +68,7 @@ cli.workspace = true
 collections.workspace = true
 convert_case.workspace = true
 db.workspace = true
+edit_prediction.workspace = true
 encoding_rs.workspace = true
 fs.workspace = true
 futures.workspace = true

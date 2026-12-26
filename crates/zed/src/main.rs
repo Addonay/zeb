@@ -35,6 +35,8 @@ const _: () = assert!(
 use anyhow::{Context as _, Result};
 use clap::Parser;
 use cli::FORCE_CLI_MODE_ENV_VAR_NAME;
+use language::language_settings::{EditPredictionProvider, all_language_settings};
+use project::DisableAiSettings;
 use project::client::{Client, ProxySettings, UserStore};
 use collections::HashMap;
 use db::kvp::{GlobalKeyValueStore, KeyValueStore};
@@ -575,6 +577,11 @@ fn main() {
         prewarm_fonts(cx);
 
         workspace::editor::init(cx);
+        zed::edit_prediction_registry::init(
+            app_state.client.clone(),
+            app_state.user_store.clone(),
+            cx,
+        );
         large_file::init(cx);
         notebooks::init(cx);
         crate::image_viewer::init(cx);
@@ -672,6 +679,22 @@ fn main() {
         initialize_workspace(app_state.clone(), cx);
 
         cx.activate(true);
+
+        let uses_zed_account = all_language_settings(None, cx).edit_predictions.provider
+            == EditPredictionProvider::Zed
+            && !DisableAiSettings::get_global(cx).disable_ai;
+        if uses_zed_account {
+            cx.spawn({
+                let client = app_state.client.clone();
+                async move |cx| {
+                    if client.has_credentials(cx).await {
+                        client.sign_in(true, cx).await?;
+                    }
+                    anyhow::Ok(())
+                }
+            })
+            .detach_and_log_err(cx);
+        }
 
         let urls: Vec<_> = args
             .paths_or_urls

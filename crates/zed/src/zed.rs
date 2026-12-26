@@ -1,4 +1,5 @@
 mod app_menus;
+pub(crate) mod edit_prediction_registry;
 mod open_listener;
 mod open_url_modal;
 mod quick_action_bar;
@@ -459,6 +460,21 @@ pub fn initialize_workspace(app_state: Arc<AppState>, cx: &mut App) {
             }
         });
 
+        let edit_prediction_menu_handle = PopoverMenuHandle::default();
+        let edit_prediction_button = cx.new(|cx| {
+            edit_prediction::EditPredictionButton::new(
+                app_state.fs.clone(),
+                app_state.user_store.clone(),
+                edit_prediction_menu_handle.clone(),
+                cx,
+            )
+        });
+        workspace.register_action({
+            move |_, _: &edit_prediction::ToggleMenu, window, cx| {
+                edit_prediction_menu_handle.toggle(window, cx);
+            }
+        });
+
         let cursor_position =
             cx.new(|_| workspace::picker::go_to_line::cursor_position::CursorPosition::new(workspace));
         let line_ending_indicator =
@@ -471,6 +487,7 @@ pub fn initialize_workspace(app_state: Arc<AppState>, cx: &mut App) {
             status_bar.add_left_item(active_file_name, window, cx);
             status_bar.add_left_item(git_blame_status, window, cx);
             status_bar.add_left_item(activity_indicator, window, cx);
+            status_bar.add_right_item(edit_prediction_button, window, cx);
             status_bar.add_right_item(active_buffer_encoding, window, cx);
             status_bar.add_right_item(active_buffer_language, window, cx);
             status_bar.add_right_item(active_toolchain_language, window, cx);
@@ -615,6 +632,26 @@ fn register_actions(
     app_state: Arc<AppState>,
     workspace: &mut Workspace,
 ) {
+    workspace
+        .register_action({
+            let client = app_state.client.clone();
+            move |_, _: &project::client::SignIn, window, cx| {
+                let client = client.clone();
+                cx.spawn_in(window, async move |_, cx| {
+                    client.sign_in(true, cx).await?;
+                    anyhow::Ok(())
+                })
+                .detach_and_prompt_err("Failed to sign in", window, cx, |_, _, _| None);
+            }
+        })
+        .register_action({
+            let client = app_state.client.clone();
+            move |_, _: &project::client::SignOut, _, cx| {
+                let client = client.clone();
+                cx.spawn(async move |_, cx| client.sign_out(cx).await)
+                    .detach();
+            }
+        });
     workspace
         .register_action(|_, _: &OpenDocs, _, cx| cx.open_url(DOCS_URL))
         .register_action(|_, _: &OpenStatusPage, _, cx| cx.open_url(STATUS_URL))

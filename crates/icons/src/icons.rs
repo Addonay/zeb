@@ -254,6 +254,11 @@ pub enum IconName {
     WholeWord,
     XCircle,
     XCircleFilled,
+    ZedPredict,
+    ZedPredictDisabled,
+    ZedPredictDown,
+    ZedPredictError,
+    ZedPredictUp,
     ZedSrcCustom,
     ZedSrcExtension,
 }

@@ -1,4 +1,4 @@
-use super::{Client, Status, TypedEnvelope, proto};
+use super::{Client, CloudAccount, EditPredictionUsage, Status, TypedEnvelope, proto};
 use anyhow::{Context as _, Result};
 use collections::{HashMap, HashSet, hash_map::Entry};
 use futures::{Future, StreamExt, channel::mpsc};
@@ -95,6 +95,7 @@ pub struct UserStore {
     participant_indices: HashMap<u64, ParticipantIndex>,
     update_contacts_tx: mpsc::UnboundedSender<UpdateContacts>,
     current_user: watch::Receiver<Option<Arc<User>>>,
+    account: Option<CloudAccount>,
     contacts: Vec<Arc<Contact>>,
     incoming_contact_requests: Vec<Arc<User>>,
     outgoing_contact_requests: Vec<Arc<User>>,
@@ -102,6 +103,7 @@ pub struct UserStore {
     client: Weak<Client>,
     _maintain_contacts: Task<()>,
     _maintain_current_user: Task<Result<()>>,
+    _handle_sign_out: Task<()>,
     weak_self: WeakEntity<Self>,
 }
 
@@ -112,6 +114,7 @@ pub enum Event {
     },
     ShowContacts,
     ParticipantIndicesChanged,
+    AccountUpdated,
 }
 
 #[derive(Clone, Copy)]
@@ -132,6 +135,8 @@ impl UserStore {
     pub fn new(client: Arc<Client>, cx: &Context<Self>) -> Self {
         let (mut current_user_tx, current_user_rx) = watch::channel();
         let (update_contacts_tx, mut update_contacts_rx) = mpsc::unbounded();
+        let (sign_out_tx, mut sign_out_rx) = mpsc::unbounded();
+        client.sign_out_tx.lock().replace(sign_out_tx);
         let rpc_subscriptions = vec![
             client.add_message_handler(cx.weak_entity(), Self::handle_update_contacts),
             client.add_message_handler(cx.weak_entity(), Self::handle_show_contacts),
@@ -140,6 +145,7 @@ impl UserStore {
         Self {
             users: Default::default(),
             current_user: current_user_rx,
+            account: None,
             contacts: Default::default(),
             incoming_contact_requests: Default::default(),
             participant_indices: Default::default(),
@@ -167,6 +173,33 @@ impl UserStore {
                         return Ok(());
                     };
                     match status {
+                        Status::Authenticated | Status::Reauthenticated => {
+                            let Some(user_id) = client.user_id() else {
+                                continue;
+                            };
+                            let Some(response) = client
+                                .cloud_client
+                                .get_authenticated_user()
+                                .await
+                                .context("failed to load the Zed account")
+                                .log_err()
+                            else {
+                                continue;
+                            };
+                            let user = Arc::new(User {
+                                legacy_id: user_id,
+                                username: response.user.username.clone().into(),
+                                avatar_uri: response.user.avatar_url.clone().into(),
+                                name: response.user.name.clone(),
+                            });
+                            current_user_tx.send(Some(user.clone())).await.ok();
+                            this.update(cx, |this, cx| {
+                                this.users.insert(user_id, user);
+                                this.account = Some(CloudAccount::from_response(response));
+                                cx.emit(Event::AccountUpdated);
+                                cx.notify();
+                            })?;
+                        }
                         Status::Connected { .. } => {
                             if let Some(user_id) = client.user_id() {
                                 let task =
@@ -180,6 +213,8 @@ impl UserStore {
                         Status::SignedOut => {
                             current_user_tx.send(None).await.ok();
                             this.update(cx, |this, cx| {
+                                this.account = None;
+                                cx.emit(Event::AccountUpdated);
                                 cx.notify();
                                 this.clear_contacts()
                             })?
@@ -196,6 +231,18 @@ impl UserStore {
                     }
                 }
                 Ok(())
+            }),
+            _handle_sign_out: cx.spawn(async move |this, cx| {
+                while let Some(()) = sign_out_rx.next().await {
+                    let Some(client) = this
+                        .read_with(cx, |this, _| this.client.upgrade())
+                        .ok()
+                        .flatten()
+                    else {
+                        break;
+                    };
+                    client.sign_out(cx).await;
+                }
             }),
             pending_contact_requests: Default::default(),
             weak_self: cx.weak_entity(),
@@ -530,6 +577,21 @@ impl UserStore {
 
     pub fn current_user(&self) -> Option<Arc<User>> {
         self.current_user.borrow().clone()
+    }
+
+    pub fn account(&self) -> Option<&CloudAccount> {
+        self.account.as_ref()
+    }
+
+    pub fn update_edit_prediction_usage(
+        &mut self,
+        usage: EditPredictionUsage,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(account) = &mut self.account {
+            account.set_edit_prediction_usage(usage);
+            cx.notify();
+        }
     }
 
     pub fn watch_current_user(&self) -> watch::Receiver<Option<Arc<User>>> {
